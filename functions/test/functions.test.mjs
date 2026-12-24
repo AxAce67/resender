@@ -41,6 +41,8 @@ globalThis.fetch = async (input, init) => {
 const { default: api } = await import("../src/api.js");
 const { default: inbound } = await import("../src/inbound.js");
 const { default: wake } = await import("../src/wake.js");
+// Only findUnused and clean are called, with files made here. The handler itself would go through every real file
+const { clean } = await import("../src/clean.js");
 const { transport } = await import("../src/push.js");
 const { transport: web, isPublicAddress, readUnsubscribe } = await import("../src/unsubscribe.js");
 const { inspect } = await import("../src/spam.js");
@@ -1503,4 +1505,159 @@ test("only snoozed mail whose time has come returns to the inbox", async () => {
   assert.equal(Date.parse(woken.sorted_at), Date.parse(past));
   assert.equal(woken.date, due.date);
   assert.equal(waiting.folder, "snoozed");
+});
+
+async function makeUser(name) {
+  const userId = ID.unique();
+  const password = ID.unique() + ID.unique();
+  await users.create({ userId, email: `${name}-${userId}@example.com`, password });
+  const own = [Permission.read(Role.user(userId)), Permission.update(Role.user(userId))];
+  const add = (tableId, data) =>
+    db.createRow({ databaseId, tableId, rowId: ID.unique(), data: { user_id: userId, ...data }, permissions: own });
+  const upload = (bytes = 10) =>
+    storage.createFile({
+      bucketId: "attachments",
+      fileId: ID.unique(),
+      file: InputFile.fromBuffer(Buffer.alloc(bytes, "x"), "a.txt"),
+      permissions: own
+    });
+  const attach = (email_id, file) =>
+    add("attachments", {
+      email_id,
+      file_id: file.$id,
+      filename: "a.txt",
+      mime_type: "text/plain",
+      size: file.sizeOriginal
+    });
+  const mail = (data) => {
+    const now = new Date().toISOString();
+    return add("emails", { from_address: "a@example.net", folder: "inbox", date: now, sorted_at: now, ...data });
+  };
+  return { userId, password, add, upload, attach, mail };
+}
+const fileExists = (file) =>
+  storage.getFile({ bucketId: "attachments", fileId: file.$id }).then(
+    () => true,
+    () => false
+  );
+
+test("storage, cleanup and account deletion", async (t) => {
+  const carol = await makeUser("carol");
+  const { userId, password, add, upload, attach, mail } = carol;
+  t.after(async () => {
+    delete process.env.STORAGE_LIMIT_MB;
+    await users.delete({ userId }).catch(() => {});
+  });
+  const [attached, drafted, inBody, inTemplate, loose] = await Promise.all([1, 2, 3, 4, 5].map((n) => upload(n * 100)));
+  const [first, second] = await Promise.all([mail({ size: 1000 }), mail({ size: 24 })]);
+  await Promise.all([
+    attach(first.$id, attached),
+    attach(second.$id, attached),
+    add("drafts", { attachments: JSON.stringify([{ fileId: drafted.$id, size: 200 }]) }),
+    add("drafts", { attachments: "not json", body_html: `<img src="cid:${inBody.$id}">` }),
+    add("templates", { name: "a", body_html: `<img src="cid:${inTemplate.$id}">` })
+  ]);
+
+  await t.test("counts a file used by two emails once", async () => {
+    const { data } = await call(userId, "GET /usage");
+    assert.deepEqual(data, { used: 1000 + 24 + 100 + 200, limit: 500 * 1024 * 1024 });
+    assert.equal((await call(bob, "GET /usage")).data.used < data.used + 1e6, true);
+  });
+
+  await t.test("refuses to send or receive when full, and works again with room", async () => {
+    await call(userId, "PUT /config", { domain: "carol.example.com", apiKey: "re_carol", webhookSecret: secret });
+    const receiving = "GET /emails/receiving/in-carol";
+    resendMock.set(receiving, [
+      200,
+      { from: "a@example.net", to: ["x@carol.example.com"], subject: "s", text: "あ", html: null }
+    ]);
+    const box = await boxOf(userId);
+    process.env.STORAGE_LIMIT_MB = String(1000 / 1024 / 1024);
+    const sent = await call(userId, "POST /send", {
+      to: ["a@example.net"],
+      subject: "s",
+      text: "t",
+      requestId: "r-carol",
+      mailboxId: box.id,
+      fromLocal: "me"
+    });
+    assert.deepEqual([sent.status, sent.data.error], [400, ja.storageFull]);
+    assert.equal((await webhook("in-carol", { uid: userId })).status, 503);
+    assert.ok(!calls.some(({ key }) => key === receiving));
+    delete process.env.STORAGE_LIMIT_MB;
+    assert.equal((await webhook("in-carol", { uid: userId })).status, 200);
+    assert.equal((await list("emails", userId, Query.equal("resend_id", "in-carol")))[0].size, 3);
+  });
+
+  await t.test("deletes only files that nothing uses", async () => {
+    const files = [attached, drafted, inBody, inTemplate, loose];
+    assert.equal(await clean({ db, storage }, files, 0), 1);
+    assert.deepEqual(await Promise.all(files.map(fileExists)), [true, true, true, true, false]);
+  });
+
+  await t.test("keeps a file that is attached between the two checks", async () => {
+    const late = await upload();
+    const cleaning = clean({ db, storage }, [late], 3000);
+    await attach(first.$id, late);
+    assert.equal(await cleaning, 0);
+    assert.ok(await fileExists(late));
+  });
+
+  await t.test("does not delete the account without the right password", async () => {
+    for (const body of [{}, { password: "wrong-password" }]) {
+      const { status, data } = await call(userId, "POST /account/delete", body);
+      assert.deepEqual([status, data.error], [400, ja.wrongPassword]);
+    }
+    assert.equal((await list("emails", userId)).length, 3);
+  });
+
+  await t.test("deletes everything of the user, and nothing of others", async () => {
+    // A draft that names someone else's file must not delete it
+    const others = await storage.createFile({
+      bucketId: "attachments",
+      fileId: ID.unique(),
+      file: InputFile.fromBuffer(Buffer.from("bob"), "b.txt"),
+      permissions: [Permission.read(Role.user(bob))]
+    });
+    await add("drafts", { attachments: JSON.stringify([{ fileId: others.$id }]) });
+    await add("labels", { name: "a", color: "#112233" });
+    const before = (await list("emails", alice)).length;
+    const endpoint = `https://app.example.com/webhooks/resend?uid=${userId}`;
+    resendMock.set("GET /webhooks", [
+      200,
+      {
+        data: [
+          { id: "other", endpoint: "https://x.example" },
+          { id: "wc", endpoint }
+        ]
+      }
+    ]);
+    resendMock.set("DELETE /webhooks/wc", [200, {}]);
+
+    const { status, data, errors } = await call(userId, "POST /account/delete", { password });
+    assert.deepEqual([status, data, errors], [200, { isDone: true }, []]);
+    assert.ok(calls.some(({ key }) => key === "DELETE /webhooks/wc"));
+    assert.ok(!calls.some(({ key }) => key === "DELETE /webhooks/other"));
+    for (const tableId of [
+      "emails",
+      "attachments",
+      "drafts",
+      "templates",
+      "labels",
+      "senders",
+      "filters",
+      "deliveries",
+      "push_subscriptions"
+    ]) {
+      assert.equal((await list(tableId, userId)).length, 0, tableId);
+    }
+    await assert.rejects(users.get({ userId }), { code: 404 });
+    await assert.rejects(db.getRow({ databaseId, tableId: "resend_configs", rowId: userId }), { code: 404 });
+    assert.deepEqual(await Promise.all([attached, drafted, others].map(fileExists)), [false, false, true]);
+    assert.equal((await list("emails", alice)).length, before);
+    assert.equal((await webhook("in-later", { uid: userId })).status, 401);
+    // The rest is what the daily cleanup is for
+    assert.equal(await clean({ db, storage }, [inBody, inTemplate], 0), 2);
+    await storage.deleteFile({ bucketId: "attachments", fileId: others.$id });
+  });
 });

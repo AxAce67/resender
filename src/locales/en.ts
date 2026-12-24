@@ -683,7 +683,7 @@ export const en: Messages = {
         "Stored encrypted and never shown again after you save it. It is used only inside the server to send and receive.",
       mail: "Your mail",
       mailText:
-        "Emails and attachments are stored on Resender’s server. Other users can’t read them. Unlike the API key, the contents are not individually encrypted.",
+        "Emails and attachments are stored on Resender’s server. Other users can’t read them. Unlike the API key, the contents are not individually encrypted. Deleting your account deletes all of it.",
       webhookText: "Only notices whose Resend signature is verified are accepted.",
       spam: "Spam",
       spamText:
@@ -1124,6 +1124,24 @@ export const en: Messages = {
     resent: "We sent a new email. Use the button in it to confirm your address.",
     toInbox: "Go to inbox",
     toLogin: "Go to log in"
+  },
+  usage: {
+    title: "Storage",
+    of: (used: string, limit: string) => `${used} of ${limit} used`,
+    nearlyFull: "You’re running out of storage. Move email you don’t need to Trash, then delete it forever.",
+    full: "Your storage is full, so sending and receiving are paused. Move email you don’t need to Trash, then delete it forever.",
+    check: "View usage"
+  },
+  deleteAccount: {
+    heading: "Delete account",
+    summary: "Deletes your email, attachments, settings and saved API key.",
+    open: "Delete account",
+    title: "Delete your account?",
+    text: (email: string) =>
+      `This deletes all email, drafts, attachments, settings and the API key saved for ${email}. You can’t undo this.`,
+    resend: "Your Resend account, its domains and its API keys stay as they are. Scheduled emails will still be sent.",
+    action: "Delete everything",
+    done: "Your account and all its data have been deleted."
   },
   passwordRules: {
     length: "Use at least 8 characters",

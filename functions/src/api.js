@@ -1,4 +1,6 @@
 // API for signed-in users. Only "users" can execute it, so Appwrite has already verified x-appwrite-user-id.
+import { deleteAccount } from "./account.js";
+import { byteSize, getUsage, requireSpace } from "./usage.js";
 import { SENT_TAG, sentRowId } from "./deliveries.js";
 import { unsubscribe } from "./unsubscribe.js";
 import { deletePush, savePush, testPush } from "./push.js";
@@ -128,6 +130,7 @@ async function send({ db, storage, users, userId, body, lang, error }) {
       parent.message_id = await fillMessageId(db, config.apiKey, parent).catch(() => null);
     }
   }
+  await requireSpace(db, userId);
   const references = parent
     ? [...new Set([...(parent.references ?? []), parent.message_id].filter(Boolean))].slice(-20)
     : [];
@@ -218,6 +221,7 @@ async function send({ db, storage, users, userId, body, lang, error }) {
           snippet: makeSnippet(text),
           text_body: text,
           html_body: html || null,
+          size: byteSize(text, html),
           folder: "sent",
           is_read: true,
           has_attachments: attachments.length > inlineIds.length,
@@ -417,6 +421,8 @@ const routes = {
   "PUT /push": savePush,
   "POST /push/delete": deletePush,
   "POST /push/test": testPush,
+  "GET /usage": getUsage,
+  "POST /account/delete": deleteAccount,
   "GET /config": async ({ db, userId }) =>
     publicConfig(await getRowOrNull(db, "resend_configs", userId), userId),
   "PUT /config": saveConfig,

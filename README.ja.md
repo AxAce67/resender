@@ -46,6 +46,8 @@ Node.js 24と、Appwrite 2.8（セルフホスト）が必要です。
 6. `npm run appwrite:add-user -- you@example.com`（アカウントを作る）
 7. `npm run dev`
 
+1人が保存できる容量は500MBです。変えるときは `.env.local` に `STORAGE_LIMIT_MB` を書き、手順4をもう一度実行します。
+
 `RESEND_CONFIG_ENC_KEY` を失うと、保存済みのAPIキーを復号できません。安全な場所に控えてください。
 
 パスワードはログイン画面の「パスワードを忘れた場合」から決めます。AppwriteにSMTPの設定が必要です。
@@ -70,6 +72,7 @@ docker build -t resender-web \
 | `functions/src/api.js` | ログインした人からの操作（設定、送信、整理） |
 | `functions/src/inbound.js` | ResendのWebhook（受信と配達結果） |
 | `functions/src/wake.js` | 5分ごとの処理（スヌーズ、返信のつながり） |
+| `functions/src/clean.js` | 1日1回の処理（使われていないファイルの削除） |
 | `scripts/` | Appwriteのテーブル作成と関数のデプロイ |
 | `deploy/`、`Dockerfile` | 画面の配信 |
 

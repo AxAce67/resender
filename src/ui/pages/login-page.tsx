@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { toErrorMessage } from "../../lib/appwrite";
 import { useAuth } from "../../lib/auth-context";
 import { isSignupOpen } from "../../lib/signup";
@@ -21,6 +21,7 @@ export function LoginPage() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [search] = useSearchParams();
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
@@ -46,6 +47,7 @@ export function LoginPage() {
 
   return (
     <AuthLayout title={t.common.logIn} footer={isSignupOpen && <Link to="/signup">{t.login.createAccount}</Link>}>
+      {search.has("deleted") && <p className="alert mb-4">{t.deleteAccount.done}</p>}
       <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
         <FormField
           {...register("email")}

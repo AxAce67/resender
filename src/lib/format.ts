@@ -62,3 +62,9 @@ export function parseAddress(value: string) {
 
 export const joinList = (items: Array<string | null | false | undefined>) =>
   items.filter(Boolean).join(t.dates.listSeparator);
+
+export function formatSize(bytes: number) {
+  return bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))}KB`
+    : `${Number((bytes / 1024 / 1024).toFixed(1))}MB`;
+}

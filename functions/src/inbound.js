@@ -29,6 +29,7 @@ import { applyFilters, listOwn } from "./rules.js";
 import { judge } from "./spam.js";
 import { readUnsubscribe } from "./unsubscribe.js";
 import { say } from "./i18n.js";
+import { byteSize, isFull } from "./usage.js";
 
 const TOLERANCE_SECONDS = 5 * 60;
 const MAX_HTML_CHARS = 4 * 1024 * 1024;
@@ -162,6 +163,12 @@ export default async ({ req, res, log, error }) => {
     const rowId = stableId(userId, "received", emailId);
     if (await getRowOrNull(db, "emails", rowId)) return res.json({ duplicate: true });
 
+    if (await isFull(db, userId)) {
+      // Resend tries again for several hours, so the email arrives if the user makes room
+      log("Not saved: the storage is full");
+      return res.json({ error: "Storage is full" }, 503);
+    }
+
     const apiKey = decrypt(config.api_key, userId);
     const path = `/emails/receiving/${encodeURIComponent(emailId)}`;
     let email = await fetchJson(apiKey, path);
@@ -192,6 +199,8 @@ export default async ({ req, res, log, error }) => {
         ? applyFilters(await listOwn(db, "filters", userId), { ...email, from })
         : { folder, is_read: false, labels: [] };
     const date = email.created_at ?? new Date().toISOString();
+    // The account may have been deleted in the meantime
+    if (!(await getRowOrNull(db, "resend_configs", userId))) return res.json({ ignored: true });
     // Save the email last: if it exists, its attachments are complete.
     await createOnce(() =>
       db.createRow({
@@ -219,6 +228,7 @@ export default async ({ req, res, log, error }) => {
           snippet: makeSnippet(email.text, email.html),
           text_body: email.text || null,
           html_body: email.html || null,
+          size: byteSize(email.text, email.html),
           ...sorted,
           auth_result: authResult,
           spam_reason,

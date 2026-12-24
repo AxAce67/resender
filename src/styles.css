@@ -95,6 +95,18 @@
   .btn-primary {
     @apply border-ink bg-ink text-surface hover:bg-ink/85;
   }
+  .usage-bar {
+    @apply block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-hover;
+  }
+  .usage-bar::-webkit-progress-bar {
+    @apply bg-hover;
+  }
+  .usage-bar::-webkit-progress-value {
+    background: currentColor;
+  }
+  .usage-bar::-moz-progress-bar {
+    background: currentColor;
+  }
   .icon-btn {
     @apply inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-default disabled:opacity-40;
   }

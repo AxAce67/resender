@@ -99,6 +99,11 @@ export const hasUnsentMail = () => pending.size + sending.size > 0;
 
 export const isSending = (draftId: string) => sending.has(draftId);
 
+/** For a deleted account, which can no longer send */
+export function discardOutbox() {
+  for (const draftId of [...pending.keys()]) cancelSend(draftId);
+}
+
 export async function flushOutbox() {
   for (const draftId of [...pending.keys()]) start(draftId);
   await Promise.all(sending.values());

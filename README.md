@@ -14,7 +14,7 @@ This is a personal project, not an official Resend service. The interface is ava
 
 Live site: https://resender.aki.sh (sign-up is closed)
 
-<img src="public/lp/app-light.webp" width="100%" alt="The Resender inbox">
+<img src="public/lp/en/app-light.webp" width="100%" alt="The Resender inbox">
 
 ## Features
 
@@ -22,6 +22,7 @@ Live site: https://resender.aki.sh (sign-up is closed)
 - A mailbox per address, labels, rules, snooze and search
 - Delivery results, and notifications that arrive while the page is closed
 - Spam detection, sender blocking and newsletter unsubscribe
+- Delete your account together with everything stored for it
 
 ## How keys and mail are handled
 
@@ -45,6 +46,8 @@ You need Node.js 24 and a self-hosted Appwrite 2.8.
 5. `npm run appwrite:emails` (registers the verification and password reset emails)
 6. `npm run appwrite:add-user -- you@example.com` (creates an account)
 7. `npm run dev`
+
+Each user can store 500 MB. To change it, set `STORAGE_LIMIT_MB` in `.env.local` and run step 4 again.
 
 If you lose `RESEND_CONFIG_ENC_KEY`, the stored API keys cannot be decrypted. Keep a copy somewhere safe.
 
@@ -70,6 +73,7 @@ The container serves the app on port 8080 and forwards `/webhooks/resend` to the
 | `functions/src/api.js` | Requests from signed-in users (settings, sending, organizing) |
 | `functions/src/inbound.js` | Resend webhooks (incoming mail and delivery results) |
 | `functions/src/wake.js` | Runs every 5 minutes (snooze, reply threading) |
+| `functions/src/clean.js` | Runs once a day (deletes files that nothing uses) |
 | `scripts/` | Creates the Appwrite tables and deploys the functions |
 | `deploy/`, `Dockerfile` | Serves the interface |
 

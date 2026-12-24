@@ -12,10 +12,13 @@ import { needsHomeScreen, testPush } from "../../lib/push";
 import { listBlockedSenders, setSenderRule } from "../../lib/senders";
 import { applyTheme, getTheme, type Theme } from "../../lib/theme";
 import { FormField } from "../components/form-field";
+import { DeleteAccountDialog } from "../components/delete-account-dialog";
 import { SignOutDialog } from "../components/sign-out-dialog";
 import { EmptyNote, SettingsSection } from "./section";
 import { changeLang, getLangSetting, languages, t, type LangSetting } from "../../lib/i18n";
 import { flushOutbox } from "../../lib/outbox";
+import { formatSize } from "../../lib/format";
+import { useUsage } from "../../lib/usage";
 
 export function BlockedSettings() {
   const { user } = useAuth();
@@ -225,8 +228,34 @@ export function DisplaySettings() {
   );
 }
 
+function StorageRow() {
+  const { data, error, ratio, isNearlyFull } = useUsage();
+  return (
+    <div className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-1 border-line px-4 py-3">
+      <dt className="w-32 text-muted">{t.usage.title}</dt>
+      <dd className="min-w-0 flex-1 basis-48">
+        {error ? (
+          toErrorMessage(error)
+        ) : !data ? (
+          t.common.loading
+        ) : (
+          <>
+            <p>{t.usage.of(formatSize(data.used), formatSize(data.limit))}</p>
+            <progress
+              aria-label={t.usage.title}
+              value={Math.min(ratio, 1)}
+              className={`usage-bar mt-2 ${isNearlyFull ? "text-danger" : ""}`}
+            />
+          </>
+        )}
+      </dd>
+    </div>
+  );
+}
+
 export function AccountSettings() {
   const { user } = useAuth();
+  const [isDeleting, setIsDeleting] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   return (
     <SettingsSection title={t.generalSettings.account} description={t.generalSettings.accountText}>
@@ -243,12 +272,21 @@ export function AccountSettings() {
             </Link>
           </dd>
         </div>
+        <StorageRow />
       </dl>
       <button onClick={() => setIsLeaving(true)} className="btn mt-6">
         <LogOut size={16} />
         {t.common.logOut}
       </button>
       {isLeaving && <SignOutDialog onClose={() => setIsLeaving(false)} />}
+      <div className="mt-10 border-t border-line pt-6">
+        <h3 className="text-sm font-semibold">{t.deleteAccount.heading}</h3>
+        <p className="mt-1 text-sm leading-6 text-muted">{t.deleteAccount.summary}</p>
+        <button onClick={() => setIsDeleting(true)} className="btn mt-4 text-danger">
+          {t.deleteAccount.open}
+        </button>
+      </div>
+      {isDeleting && <DeleteAccountDialog onClose={() => setIsDeleting(false)} />}
     </SettingsSection>
   );
 }

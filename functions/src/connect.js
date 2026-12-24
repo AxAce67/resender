@@ -104,6 +104,11 @@ async function findWebhook(apiKey, userId) {
   return data.find((webhook) => webhook.endpoint === webhookUrlFor(userId)) ?? null;
 }
 
+export async function deleteWebhook(apiKey, userId) {
+  const webhook = await findWebhook(apiKey, userId);
+  if (webhook) await request(apiKey, `/webhooks/${webhook.id}`, { method: "DELETE" });
+}
+
 const isListening = (webhook) => webhook?.status === "enabled" && webhook.events?.includes(EVENT);
 const hearsDeliveries = (webhook) =>
   isListening(webhook) && DELIVERY_EVENTS.every((name) => webhook.events.includes(name));

@@ -4,7 +4,7 @@ import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
 import { unfinishedDomains, useConnection } from "../../lib/connection";
 import { useLabels } from "../../lib/labels";
-import { emptyFolder, listFolder, listLabeled, listStarred, refreshMails } from "../../lib/mail";
+import { emptyFolder, listFolder, listLabeled, listStarred, refreshAfterDeleting } from "../../lib/mail";
 import { notify } from "../../lib/notify";
 import { useMailboxes } from "../../lib/mailboxes";
 import { isSetupPostponed, resumePath } from "../../lib/setup";
@@ -45,7 +45,7 @@ function EmptyFolder({ folder, title }: { folder: "trash" | "spam"; title: strin
           busyLabel={t.common.deleting}
           onClose={() => setIsAsking(false)}
           onConfirm={async () => {
-            await emptyFolder(folder).finally(() => refreshMails(queryClient));
+            await emptyFolder(folder).finally(() => refreshAfterDeleting(queryClient));
             notify(t.folders.emptied(title));
           }}
         >

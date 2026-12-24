@@ -1,4 +1,7 @@
 export const en = {
+  storageFull: "Your storage is full. Move email you don’t need to Trash, then delete it forever.",
+  wrongPassword: "The password is incorrect.",
+  tooManyTries: "Too many attempts. Wait a while and try again.",
   badAddresses: (label) => `${label}: the addresses aren’t valid.`,
   enterResendKey: "Enter your Resend API key.",
   badWebhookSecret: "Enter a webhook secret that starts with whsec_.",

@@ -1,4 +1,7 @@
 export const ja = {
+  storageFull: "保存できる容量がいっぱいです。いらないメールをゴミ箱に移して、完全に削除してください。",
+  wrongPassword: "パスワードが正しくありません。",
+  tooManyTries: "何度も試したため、しばらく受け付けられません。時間をおいてやり直してください。",
   badAddresses: (label) => `${label}の形式が正しくありません。`,
   enterResendKey: "Resend APIキーを入力してください。",
   badWebhookSecret: "Webhookシークレットは whsec_ で始まる値を入力してください。",

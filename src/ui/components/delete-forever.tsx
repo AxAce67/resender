@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { deleteForever, refreshMails, type EmailSummary } from "../../lib/mail";
+import { deleteForever, refreshAfterDeleting, type EmailSummary } from "../../lib/mail";
 import { notify } from "../../lib/notify";
 import { ConfirmDialog } from "./confirm-dialog";
 import { t } from "../../lib/i18n";
@@ -18,7 +18,7 @@ export function DeleteForeverDialog({ mails, onClose, onDone }: DeleteForeverDia
         const ids = mails.map(({ $id }) => $id);
         for (let i = 0; i < ids.length; i += 100) await deleteForever(ids.slice(i, i + 100));
         onDone();
-        refreshMails(queryClient);
+        refreshAfterDeleting(queryClient);
         notify(t.deleteForever.done);
       }}
     >

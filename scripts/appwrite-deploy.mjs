@@ -50,7 +50,7 @@ const targets = [
     name: "Mail API",
     entrypoint: "src/api.js",
     execute: ["users"],
-    scopes: ["rows.read", "rows.write", "files.read", "files.write", "users.read"]
+    scopes: ["rows.read", "rows.write", "files.read", "files.write", "users.read", "users.write"]
   },
   {
     functionId: "resend-inbound",
@@ -66,13 +66,23 @@ const targets = [
     execute: [],
     schedule: "*/5 * * * *",
     scopes: ["rows.read", "rows.write"]
+  },
+  {
+    functionId: "clean-files",
+    name: "Clean up unused files",
+    entrypoint: "src/clean.js",
+    execute: [],
+    schedule: "30 18 * * *",
+    timeout: 300,
+    scopes: ["rows.read", "files.read", "files.write"]
   }
 ];
 const variables = {
   RESEND_CONFIG_ENC_KEY: encryptionKey,
   WEBHOOK_URL: `${appUrl}/webhooks/resend`,
   VAPID_PUBLIC_KEY,
-  VAPID_PRIVATE_KEY
+  VAPID_PRIVATE_KEY,
+  STORAGE_LIMIT_MB: process.env.STORAGE_LIMIT_MB || "500"
 };
 const secrets = ["RESEND_CONFIG_ENC_KEY", "VAPID_PRIVATE_KEY"];
 

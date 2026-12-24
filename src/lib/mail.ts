@@ -258,6 +258,12 @@ export function refreshMails(queryClient: QueryClient) {
   for (const key of ["emails", "thread", "sidebar-counts"]) void queryClient.invalidateQueries({ queryKey: [key] });
 }
 
+/** After deleting forever, which is what frees up storage */
+export function refreshAfterDeleting(queryClient: QueryClient) {
+  refreshMails(queryClient);
+  void queryClient.invalidateQueries({ queryKey: ["usage"] });
+}
+
 export const deleteForever = (ids: string[]) => callApi("POST", "/emails/delete", { ids });
 
 export async function emptyFolder(folder: "trash" | "spam") {
@@ -282,5 +288,7 @@ export const pendingSchedule = (mail: EmailSummary) =>
   mail.scheduled_at && Date.parse(mail.scheduled_at) > Date.now() ? mail.scheduled_at : null;
 
 export const cancelScheduled = (id: string) => callApi<{ draftId: string }>("POST", "/cancel", { id });
+
+export const getUsage = () => callApi<{ used: number; limit: number }>("GET", "/usage");
 
 export const getConfig = () => callApi<ResendConfig>("GET", "/config");

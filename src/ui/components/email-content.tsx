@@ -6,6 +6,7 @@ import { downloadFile } from "../../lib/files";
 import { fillImages, hasFiles, visibleAttachments } from "../../lib/mail-html";
 import { listAttachments, type Attachment, type Email } from "../../lib/mail";
 import { notify } from "../../lib/notify";
+import { formatSize } from "../../lib/format";
 import { t } from "../../lib/i18n";
 
 const REMOTE_IMAGE = /(?:src|srcset|background)\s*=\s*["']?\s*(?:https?:)?\/\/|url\(\s*["']?\s*(?:https?:)?\/\//i;
@@ -81,10 +82,6 @@ function HtmlBody({ email, attachments }: { email: Email; attachments: Attachmen
       </div>
     </>
   );
-}
-
-function formatSize(bytes: number) {
-  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))}KB` : `${(bytes / 1024 / 1024).toFixed(1)}MB`;
 }
 
 function AttachmentButton({ attachment }: { attachment: Attachment }) {

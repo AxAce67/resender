@@ -29,6 +29,7 @@ import { AccountMenu } from "../components/account-menu";
 import { Brand } from "../components/brand";
 import { CommandPalette } from "../components/command-palette";
 import { SearchForm } from "../components/search-form";
+import { useUsage } from "../../lib/usage";
 import { t } from "../../lib/i18n";
 
 const folders = [
@@ -144,6 +145,19 @@ function Sidebar({ counts, mailboxId, composePath }: SidebarProps) {
   );
 }
 
+function StorageNotice() {
+  const { isFull, isNearlyFull } = useUsage();
+  if (!isNearlyFull) return null;
+  return (
+    <aside aria-label={t.usage.title} className="border-b border-line bg-canvas px-5 py-2.5 text-xs leading-relaxed">
+      {isFull ? t.usage.full : t.usage.nearlyFull}{" "}
+      <Link to="/settings/account" className="font-semibold underline underline-offset-2">
+        {t.usage.check}
+      </Link>
+    </aside>
+  );
+}
+
 export function MainLayout() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -238,6 +252,7 @@ export function MainLayout() {
             <Keyboard size={19} />
           </button>
         </header>
+        <StorageNotice />
         <main className="min-h-0 flex-1 overflow-hidden bg-surface">
           <Outlet />
         </main>

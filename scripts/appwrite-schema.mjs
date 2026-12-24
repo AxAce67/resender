@@ -75,7 +75,9 @@ const tables = [
       // To and Cc joined into one string, because arrays can't be searched by substring
       text("recipients"),
       text("unsubscribe"),
-      varchar("spam_reason", 40)
+      varchar("spam_reason", 40),
+      // Bytes of text_body and html_body, for the storage limit
+      { method: "createIntegerColumn", key: "size", required: false, min: 0 }
     ],
     indexes: [
       { key: "user_folder_sorted", columns: ["user_id", "folder", "sorted_at"], orders: ["asc", "asc", "desc"] },
@@ -112,11 +114,7 @@ const tables = [
     tableId: "senders",
     name: "Senders",
     rowSecurity: true,
-    columns: [
-      varchar("user_id", 36, required),
-      varchar("address", 320, required),
-      varchar("rule", 16, required)
-    ],
+    columns: [varchar("user_id", 36, required), varchar("address", 320, required), varchar("rule", 16, required)],
     indexes: [{ key: "user_rule", columns: ["user_id", "rule"], orders: ["asc", "asc"] }]
   },
   {
@@ -200,6 +198,7 @@ const tables = [
       varchar("content_id", 255)
     ],
     indexes: [
+      { key: "user", columns: ["user_id"], orders: ["asc"] },
       { key: "email", columns: ["email_id"], orders: ["asc"] },
       { key: "file", columns: ["file_id"], orders: ["asc"] }
     ]
