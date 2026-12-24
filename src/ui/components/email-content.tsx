@@ -6,6 +6,7 @@ import { downloadFile } from "../../lib/files";
 import { fillImages, hasFiles, visibleAttachments } from "../../lib/mail-html";
 import { listAttachments, type Attachment, type Email } from "../../lib/mail";
 import { notify } from "../../lib/notify";
+import { t } from "../../lib/i18n";
 
 const REMOTE_IMAGE = /(?:src|srcset|background)\s*=\s*["']?\s*(?:https?:)?\/\/|url\(\s*["']?\s*(?:https?:)?\/\//i;
 
@@ -63,13 +64,13 @@ function HtmlBody({ email, attachments }: { email: Email; attachments: Attachmen
     <>
       {hasRemoteImages && !showImages && (
         <button onClick={() => setShowImages(true)} className="btn mb-3 h-8 px-3 text-xs">
-          外部の画像を表示
+          {t.emailContent.showImages}
         </button>
       )}
       <div className="rounded-lg bg-white dark:p-4">
         <iframe
           ref={frame}
-          title="メール本文"
+          title={t.emailContent.body}
           // allow-same-origin is needed to measure the height. Never combine it with allow-scripts
           sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
           srcDoc={document}
@@ -106,12 +107,12 @@ function AttachmentButton({ attachment }: { attachment: Attachment }) {
     <button
       onClick={() => void onDownload()}
       disabled={!fileId || isLoading}
-      title={fileId ? "ダウンロード" : "サイズの上限を超えたため保存されていません"}
+      title={fileId ? t.emailContent.download : t.emailContent.tooLarge}
       className="btn h-9 max-w-full px-3 text-xs"
     >
       <Paperclip size={14} className="shrink-0" />
       <span className="truncate">{filename}</span>
-      <span className="shrink-0 font-normal text-muted">{fileId ? formatSize(size) : "未保存"}</span>
+      <span className="shrink-0 font-normal text-muted">{fileId ? formatSize(size) : t.emailContent.notSaved}</span>
     </button>
   );
 }
@@ -131,7 +132,7 @@ export function EmailContent({ email }: { email: Email }) {
       {email.html_body ? (
         <HtmlBody email={email} attachments={attachmentsQuery.data ?? []} />
       ) : (
-        <p className="whitespace-pre-wrap text-sm leading-7 wrap-anywhere">{email.text_body || "(本文なし)"}</p>
+        <p className="whitespace-pre-wrap text-sm leading-7 wrap-anywhere">{email.text_body || t.common.noBody}</p>
       )}
       {listed.length ? (
         <div className="mt-5 flex flex-wrap gap-2">
@@ -140,7 +141,7 @@ export function EmailContent({ email }: { email: Email }) {
           ))}
         </div>
       ) : null}
-      {attachmentsQuery.error && <p className="mt-2 text-xs text-danger">添付ファイルを取得できませんでした。</p>}
+      {attachmentsQuery.error && <p className="mt-2 text-xs text-danger">{t.emailContent.attachmentsFailed}</p>}
     </>
   );
 }

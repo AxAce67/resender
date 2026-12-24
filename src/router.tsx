@@ -13,6 +13,7 @@ import { NewMailboxPage } from "./ui/pages/new-mailbox-page";
 import { AuthGuard } from "./ui/components/auth-guard";
 import { GuestGuard } from "./ui/components/guest-guard";
 import { LandingPage } from "./ui/pages/landing-page";
+import { t } from "./lib/i18n";
 
 const ComposePage = lazy(() => import("./ui/pages/compose-page").then(({ ComposePage }) => ({ default: ComposePage })));
 
@@ -44,7 +45,7 @@ export function AppRouter() {
           <Route
             path="/compose"
             element={
-              <Suspense fallback={<p className="p-6 text-sm text-muted">読み込み中...</p>}>
+              <Suspense fallback={<p className="p-6 text-sm text-muted">{t.common.loading}</p>}>
                 <ComposePage />
               </Suspense>
             }

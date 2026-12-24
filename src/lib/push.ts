@@ -1,4 +1,5 @@
 import { callApi, UserError } from "./appwrite";
+import { t } from "./i18n";
 
 export const isPushSupported = () =>
   "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -25,7 +26,7 @@ async function isSameKey(subscription: PushSubscription, key: Uint8Array) {
 
 export async function turnPushOn() {
   const { publicKey } = await callApi<{ publicKey: string }>("GET", "/push");
-  if (!publicKey) throw new UserError("通知の準備ができていません。");
+  if (!publicKey) throw new UserError(t.push.notReady);
   const key = toBytes(publicKey);
   await navigator.serviceWorker.register("/sw.js");
   const { pushManager } = await navigator.serviceWorker.ready;

@@ -37,13 +37,14 @@ import { Menu } from "./menu";
 import { UnsubscribeButton } from "./unsubscribe-button";
 import { DeliveryStatus } from "./delivery-status";
 import { EmailContent } from "./email-content";
+import { t } from "../../lib/i18n";
 
 const Composer = lazy(() => import("./composer").then(({ Composer }) => ({ default: Composer })));
 
 const replyActions = [
-  { mode: "reply", label: "返信", icon: Reply },
-  { mode: "replyAll", label: "全員に返信", icon: ReplyAll },
-  { mode: "forward", label: "転送", icon: Forward }
+  { mode: "reply", label: t.common.reply, icon: Reply },
+  { mode: "replyAll", label: t.common.replyAll, icon: ReplyAll },
+  { mode: "forward", label: t.common.forward, icon: Forward }
 ];
 
 const toolClass = "icon-btn @min-[700px]:w-auto @min-[700px]:gap-1.5 @min-[700px]:px-2";
@@ -61,16 +62,16 @@ function ScheduledNotice({ email, until }: { email: Email; until: string }) {
       for (const key of ["emails", "thread", "drafts", "sidebar-counts"]) {
         void queryClient.invalidateQueries({ queryKey: [key] });
       }
-      notify("予約を取り消し、下書きに戻しました");
+      notify(t.reader.canceled);
       navigate(`/compose?${new URLSearchParams({ draft: draftId })}`);
     }
   });
   return (
     <div className="alert mb-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p>{formatShortDateTime(until)}に送信します。</p>
+        <p>{t.reader.sendsAt(formatShortDateTime(until))}</p>
         <button disabled={cancel.isPending} onClick={() => cancel.mutate()} className="btn">
-          {cancel.isPending ? "取り消し中..." : "予約を取り消す"}
+          {cancel.isPending ? t.reader.canceling : t.reader.cancelSchedule}
         </button>
       </div>
       {cancel.error && <p className="mt-2 text-danger">{toErrorMessage(cancel.error)}</p>}
@@ -108,7 +109,10 @@ function Message({ email, startsOpen }: { email: Email; startsOpen: boolean }) {
           </span>
           <span className="mt-0.5 block truncate text-xs text-muted">
             {isOpen
-              ? `宛先: ${names(email.to_addresses)}${email.cc_addresses.length ? ` / Cc: ${names(email.cc_addresses)}` : ""}`
+              ? t.reader.recipients(
+                  names(email.to_addresses),
+                  email.cc_addresses.length ? ` / Cc: ${names(email.cc_addresses)}` : ""
+                )
               : email.snippet}
           </span>
         </span>
@@ -226,81 +230,85 @@ export function Reader({
     <div className="flex h-full min-h-0 flex-col">
       <div className="@container shrink-0 border-b border-line">
         <div className="flex h-13 items-center gap-0.5 px-2 sm:px-4">
-          <button onClick={onClose} aria-label="一覧に戻る" title="一覧に戻る" className="icon-btn lg:hidden">
+          <button onClick={onClose} aria-label={t.reader.back} title={t.reader.back} className="icon-btn lg:hidden">
             <ArrowLeft size={18} />
           </button>
           {isPutAway ? (
             <button
               onClick={putAway}
-              aria-label={isSpam ? "迷惑メールではない" : "元のフォルダに戻す"}
-              title={isSpam ? "迷惑メールではない" : "元のフォルダに戻す"}
+              aria-label={isSpam ? t.common.notSpam : t.common.restore}
+              title={isSpam ? t.common.notSpam : t.common.restore}
               className={toolClass}
             >
               {isSpam ? <ShieldCheck size={18} /> : <Inbox size={18} />}
-              <ToolLabel>{isSpam ? "迷惑メールではない" : "戻す"}</ToolLabel>
+              <ToolLabel>{isSpam ? t.common.notSpam : t.reader.restoreShort}</ToolLabel>
             </button>
           ) : (
-            <button onClick={putAway} aria-label="アーカイブ" title="アーカイブ" className={toolClass}>
+            <button onClick={putAway} aria-label={t.common.archive} title={t.common.archive} className={toolClass}>
               <Archive size={18} />
-              <ToolLabel>アーカイブ</ToolLabel>
+              <ToolLabel>{t.common.archive}</ToolLabel>
             </button>
           )}
           {folder !== "trash" && (
-            <button onClick={trash} aria-label="ゴミ箱に移動" title="ゴミ箱に移動" className={toolClass}>
+            <button onClick={trash} aria-label={t.common.toTrash} title={t.common.toTrash} className={toolClass}>
               <Trash2 size={18} />
-              <ToolLabel>ゴミ箱</ToolLabel>
+              <ToolLabel>{t.common.trash}</ToolLabel>
             </button>
           )}
           {canSnooze && (
             <>
-              <button onClick={markSpam} aria-label="迷惑メールにする" title="迷惑メールにする" className={toolClass}>
+              <button onClick={markSpam} aria-label={t.common.toSpam} title={t.common.toSpam} className={toolClass}>
                 <ShieldAlert size={18} />
-                <ToolLabel>迷惑メール</ToolLabel>
+                <ToolLabel>{t.common.spam}</ToolLabel>
               </button>
-              <button onClick={onSnooze} aria-label="スヌーズ" title="スヌーズ" className={toolClass}>
+              <button onClick={onSnooze} aria-label={t.common.snooze} title={t.common.snooze} className={toolClass}>
                 <Clock size={18} />
-                <ToolLabel>スヌーズ</ToolLabel>
+                <ToolLabel>{t.common.snooze}</ToolLabel>
               </button>
             </>
           )}
-          <button onClick={onLabel} aria-label="ラベル" title="ラベル" className={toolClass}>
+          <button onClick={onLabel} aria-label={t.common.labels} title={t.common.labels} className={toolClass}>
             <Tag size={18} />
-            <ToolLabel>ラベル</ToolLabel>
+            <ToolLabel>{t.common.labels}</ToolLabel>
           </button>
-          <button onClick={markUnread} aria-label="未読にする" title="未読にする" className={toolClass}>
+          <button
+            onClick={markUnread}
+            aria-label={t.common.markUnread}
+            title={t.common.markUnread}
+            className={toolClass}
+          >
             <Mail size={18} />
-            <ToolLabel>未読</ToolLabel>
+            <ToolLabel>{t.common.unread}</ToolLabel>
           </button>
           <button
             onClick={toggleStar}
-            aria-label={isStarred ? "スターを外す" : "スターを付ける"}
-            title={isStarred ? "スターを外す" : "スターを付ける"}
+            aria-label={isStarred ? t.common.unstar : t.common.star}
+            title={isStarred ? t.common.unstar : t.common.star}
             className="icon-btn ml-auto"
           >
             <Star size={18} className={isStarred ? "fill-ink text-ink" : ""} />
           </button>
           <Menu
-            label="その他の操作"
+            label={t.reader.moreActions}
             icon={<EllipsisVertical size={18} />}
             items={[
               {
-                label: "印刷する",
+                label: t.reader.print,
                 icon: Printer,
                 run: () => {
-                  if (data)
-                    printMails(data).catch((reason) => notify(`印刷できませんでした: ${toErrorMessage(reason)}`));
+                  if (data) printMails(data).catch((reason) => notify(t.reader.printFailed(toErrorMessage(reason))));
                 }
               },
               ...(folder === "trash" || isSpam
-                ? [{ label: "完全に削除する", icon: Trash2, run: () => setIsDeleting(true) }]
+                ? [{ label: t.common.deleteForever, icon: Trash2, run: () => setIsDeleting(true) }]
                 : [])
             ]}
           />
           <button
             onClick={onPrevious}
             disabled={!onPrevious}
-            aria-label="前のメール"
-            title="前のメール（k）"
+            aria-label={t.reader.previous}
+            title={t.reader.previousHint}
             className="icon-btn hidden lg:inline-flex"
           >
             <ChevronUp size={19} />
@@ -308,8 +316,8 @@ export function Reader({
           <button
             onClick={onNext}
             disabled={!onNext}
-            aria-label="次のメール"
-            title="次のメール（j）"
+            aria-label={t.reader.next}
+            title={t.reader.nextHint}
             className="icon-btn hidden lg:inline-flex"
           >
             <ChevronDown size={19} />
@@ -327,15 +335,17 @@ export function Reader({
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-4xl">
           <h1 className="px-5 pt-6 pb-3 text-xl leading-snug font-bold wrap-anywhere sm:px-8 sm:text-2xl">
-            {mails[0].subject || "(件名なし)"}
+            {mails[0].subject || t.common.noSubject}
           </h1>
           <div className="flex flex-wrap gap-1.5 px-5 pb-3 empty:hidden sm:px-8">
             <MailboxChips mails={mails} />
             <LabelChips mails={mails} />
           </div>
-          {isLoading && <p className="px-5 py-4 text-sm text-muted sm:px-8">読み込み中...</p>}
+          {isLoading && <p className="px-5 py-4 text-sm text-muted sm:px-8">{t.common.loading}</p>}
           {error && (
-            <p className="alert mx-5 text-danger sm:mx-8">本文を取得できませんでした: {toErrorMessage(error)}</p>
+            <p className="alert mx-5 text-danger sm:mx-8">
+              {t.reader.bodyFailed} {toErrorMessage(error)}
+            </p>
           )}
           {data?.map((email) => (
             <Message
@@ -346,7 +356,7 @@ export function Reader({
           ))}
           {reply.mode && reply.draftId && (
             <div className="px-5 pt-2 pb-8 sm:px-8">
-              <Suspense fallback={<p className="text-sm text-muted">読み込み中...</p>}>
+              <Suspense fallback={<p className="text-sm text-muted">{t.common.loading}</p>}>
                 <Composer
                   draftId={reply.draftId}
                   emailId={reply.emailId}

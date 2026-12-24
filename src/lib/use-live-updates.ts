@@ -10,6 +10,7 @@ import { notify } from "./notify";
 import { notifySetupQuery } from "./notify-setup";
 import { isPushOn } from "./push";
 import { isUpdatingMail } from "./use-mail-actions";
+import { t } from "./i18n";
 
 export function useLiveUpdates() {
   const queryClient = useQueryClient();
@@ -23,10 +24,10 @@ export function useLiveUpdates() {
       .subscribe<Email>("databases.mail.tables.emails.rows", ({ events, payload }) => {
         if (payload.folder === "inbox" && events.some((name) => name.endsWith(".create"))) {
           const { name } = parseAddress(payload.from_address);
-          notify(`${name}からメールが届きました`);
+          notify(t.liveUpdates.newMail(name));
           void isPushOn().then((isOn) => {
             if (isOn) return;
-            notifyDesktop(payload.$id, name, payload.subject || "(件名なし)", () =>
+            notifyDesktop(payload.$id, name, payload.subject || t.common.noSubject, () =>
               open(`/inbox?${new URLSearchParams({ open: payload.thread_id })}`)
             );
           });
@@ -45,7 +46,7 @@ export function useLiveUpdates() {
       .subscribe<Delivery>("databases.mail.tables.deliveries.rows", ({ events, payload }) => {
         void queryClient.invalidateQueries({ queryKey: ["deliveries", payload.email_id] });
         if (payload.status !== "bounced" || events.some((name) => name.endsWith(".delete"))) return;
-        notify(`${payload.address} にメールが届きませんでした`, { label: "確認する", run: () => open("/sent") });
+        notify(t.liveUpdates.bounced(payload.address), { label: t.liveUpdates.view, run: () => open("/sent") });
       })
       .catch(() => undefined);
 

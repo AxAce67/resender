@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../../lib/auth-context";
 import { splitAddresses } from "../../lib/format";
 import { listContacts } from "../../lib/mail";
+import { t } from "../../lib/i18n";
 
 type AddressInputProps = Omit<ComponentProps<"input">, "value" | "onChange"> & {
   value: string;
@@ -78,7 +79,7 @@ export function AddressInput({ value, onChange, ...input }: AddressInputProps) {
         <ul
           id={listId}
           role="listbox"
-          aria-label="宛先の候補"
+          aria-label={t.addressInput.suggestions}
           className="absolute top-full left-0 z-20 w-full max-w-md overflow-hidden rounded-lg border border-line bg-surface py-1 shadow-lg"
         >
           {options.map(({ name, address }, index) => (

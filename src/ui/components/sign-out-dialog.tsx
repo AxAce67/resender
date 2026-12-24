@@ -3,28 +3,25 @@ import { useMutation } from "@tanstack/react-query";
 import { useAuth } from "../../lib/auth-context";
 import { hasUnsentMail } from "../../lib/outbox";
 import { Dialog } from "./dialog";
+import { t } from "../../lib/i18n";
 
 export function SignOutDialog({ onClose }: { onClose: () => void }) {
   const { user, signOut } = useAuth();
   const [isHoldingMail] = useState(hasUnsentMail);
   const leave = useMutation({ mutationFn: signOut });
   return (
-    <Dialog title="ログアウトしますか？" onClose={onClose}>
+    <Dialog title={t.signOut.title} onClose={onClose}>
       <div className="mt-3 space-y-2 text-sm leading-6 text-muted">
-        <p className="wrap-anywhere">次に使うときは、{user?.email} でログインします。</p>
-        {isHoldingMail && (
-          <p className="font-medium text-ink">
-            送信を取り消せるメールが残っています。ログアウトすると、すぐに送信されます。
-          </p>
-        )}
+        <p className="wrap-anywhere">{t.signOut.nextTime(user?.email ?? "")}</p>
+        {isHoldingMail && <p className="font-medium text-ink">{t.signOut.pendingMail}</p>}
       </div>
-      {leave.error && <p className="alert mt-4 text-danger">ログアウトできませんでした。もう一度お試しください。</p>}
+      {leave.error && <p className="alert mt-4 text-danger">{t.signOut.failed}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <button type="button" onClick={onClose} className="btn">
-          やめる
+          {t.common.cancel}
         </button>
         <button disabled={leave.isPending} onClick={() => leave.mutate()} className="btn btn-primary">
-          {leave.isPending ? "ログアウト中..." : "ログアウト"}
+          {leave.isPending ? t.signOut.pending : t.common.logOut}
         </button>
       </div>
     </Dialog>

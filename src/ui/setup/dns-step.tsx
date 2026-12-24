@@ -16,12 +16,14 @@ import {
 import { dnsGuides, fieldsOf, guideFor, zoneFile, type DnsGuide } from "../../lib/dns-guides";
 import { CopyValue, NumberedStep } from "../components/connection-parts";
 import { StepBody } from "./step-body";
+import { joinList } from "../../lib/format";
+import { t } from "../../lib/i18n";
 
 const recordNotes: Record<DnsRecord["status"], string> = {
-  verified: "確認できました",
-  pending: "確認中",
-  failed: "見つかりません",
-  new: "未確認"
+  verified: t.dnsStep.verified,
+  pending: t.dnsStep.pending,
+  failed: t.dnsStep.failed,
+  new: t.dnsStep.notStarted
 };
 
 function RecordRow({
@@ -70,7 +72,7 @@ function RecordRow({
         </dl>
         {guide.id === "cloudflare" && record.type === "CNAME" && (
           <p className="border-t border-line bg-canvas px-4 py-2.5 text-xs leading-5 text-muted">
-            プロキシは「DNSのみ（DNS only）」にします。雲の印がオレンジだと、確認できません。
+            {t.dnsStep.proxyNote}
           </p>
         )}
       </details>
@@ -89,7 +91,7 @@ function Records({
 }) {
   const group = useId();
   return (
-    <ul aria-label="登録するレコード" className="divide-y divide-line overflow-hidden rounded-xl border border-line">
+    <ul aria-label={t.dnsStep.records} className="divide-y divide-line overflow-hidden rounded-xl border border-line">
       {records.map((record, index) => (
         <RecordRow
           key={`${record.type} ${record.name} ${record.value}`}
@@ -115,7 +117,7 @@ const OpenService = ({ link }: { link: NonNullable<DnsGuide["link"]> }) => (
   <a href={link.href} target="_blank" rel="noreferrer" className="btn">
     {link.label}
     <ExternalLink size={15} aria-hidden />
-    <span className="sr-only">（新しいタブで開く）</span>
+    <span className="sr-only">{t.common.newTab}</span>
   </a>
 );
 
@@ -136,23 +138,20 @@ function RegisterView({
   const left = domain.records.filter(({ status }) => status !== "verified");
   const file = `data:text/plain;charset=utf-8,${encodeURIComponent(zoneFile(domain.name, domain.records))}`;
   return (
-    <StepBody
-      title="DNSを登録する"
-      lead={`${domain.name} でメールを使えるように、レコードを${left.length}件登録します。`}
-    >
+    <StepBody title={t.dnsStep.title} lead={t.dnsStep.lead(domain.name, left.length)}>
       {domain.otherServers.length > 0 && (
         <div className="mb-6 flex gap-3 rounded-xl border border-danger/40 bg-danger/5 p-4 text-sm leading-6">
           <TriangleAlert size={19} aria-hidden className="mt-0.5 shrink-0 text-danger" />
           <p className="wrap-anywhere">
-            {domain.name} は、今 {domain.otherServers.slice(0, 2).join("、")} で受信しています。受信用のMXを登録すると、
-            <strong>今のメールが届かなくなるおそれがあります。</strong>
+            {t.dnsStep.conflict(domain.name, joinList(domain.otherServers.slice(0, 2)))}
+            <strong>{t.common.mayStopMail}</strong>
           </p>
         </div>
       )}
       {isChoosing && (
         <div className="mb-7">
           <label className="mb-1.5 block text-sm font-medium" htmlFor="dns-service">
-            DNSを管理しているサービス
+            {t.dnsStep.service}
           </label>
           <select
             id="dns-service"
@@ -171,22 +170,20 @@ function RegisterView({
       <ol className="space-y-7">
         {guide.canImport ? (
           <>
-            <NumberedStep number={1} title="レコードの入ったファイルを保存する">
+            <NumberedStep number={1} title={t.dnsStep.saveFile}>
               <a href={file} download={`${domain.name}-dns.txt`} className="btn">
                 <Download size={16} aria-hidden />
-                ファイルをダウンロード
+                {t.dnsStep.download}
               </a>
             </NumberedStep>
-            <NumberedStep number={2} title={`${guide.name}の「インポート」で、そのファイルを選ぶ`}>
-              <p className="mb-2.5 leading-6 text-muted">
-                {zone} を選び、プロキシのチェックがあれば外してください。今あるレコードは消えません。
-              </p>
+            <NumberedStep number={2} title={t.dnsStep.importFile(guide.name)}>
+              <p className="mb-2.5 leading-6 text-muted">{t.dnsStep.importNote(zone)}</p>
               {guide.link && <OpenService link={guide.link} />}
             </NumberedStep>
           </>
         ) : (
           <>
-            <NumberedStep number={1} title="DNSの画面を開く">
+            <NumberedStep number={1} title={t.dnsStep.openDns}>
               <StepList steps={guide.steps(zone)} />
               {guide.link && (
                 <div className="mt-3">
@@ -194,19 +191,17 @@ function RegisterView({
                 </div>
               )}
             </NumberedStep>
-            <NumberedStep number={2} title="次の内容を登録する">
+            <NumberedStep number={2} title={t.dnsStep.addRecords}>
               <Records key={guide.id} records={domain.records} guide={guide} opensFirst />
               {guide.id === "other" && (
-                <p className="mt-2 text-xs leading-5 text-muted">
-                  名前に {zone} まで必要なサービスでは、後ろに「.{zone}」を付けてください。
-                </p>
+                <p className="mt-2 text-xs leading-5 text-muted">{t.dnsStep.fullNameNote(zone)}</p>
               )}
             </NumberedStep>
           </>
         )}
-        <NumberedStep number={3} title="登録できたか確かめる">
+        <NumberedStep number={3} title={t.dnsStep.check}>
           <button disabled={isVerifying} onClick={onVerify} className="btn btn-primary">
-            {isVerifying ? "確認中..." : "登録したので確認する"}
+            {isVerifying ? t.common.checking : t.dnsStep.added}
           </button>
           {error && <p className="alert mt-3 text-danger">{toErrorMessage(error)}</p>}
         </NumberedStep>
@@ -214,7 +209,7 @@ function RegisterView({
       <div className="mt-9 space-y-3 border-t border-line pt-5">
         {guide.canImport && (
           <details>
-            <summary className="cursor-pointer text-sm text-muted hover:text-ink">手動で登録する</summary>
+            <summary className="cursor-pointer text-sm text-muted hover:text-ink">{t.dnsStep.manual}</summary>
             <div className="mt-3 mb-5 space-y-4">
               <StepList steps={guide.steps(zone)} />
               <Records records={domain.records} guide={guide} />
@@ -223,7 +218,7 @@ function RegisterView({
         )}
         {!isChoosing && (
           <button onClick={() => setIsChoosing(true)} className={quietButton}>
-            {guide.name}以外で登録する
+            {t.dnsStep.otherService(guide.name)}
           </button>
         )}
       </div>
@@ -243,13 +238,10 @@ function WaitingView({
   const total = domain.records.length;
   const done = domain.records.filter(({ status }) => status === "verified").length;
   return (
-    <StepBody
-      title="DNSを確認しています"
-      lead="数分で終わることが多く、長いと数時間かかります。この画面を閉じても確認は続きます。"
-    >
+    <StepBody title={t.dnsStep.waitingTitle} lead={t.dnsStep.waitingLead}>
       <div role="status" className="flex items-center gap-2.5 text-sm font-medium">
         <LoaderCircle size={17} aria-hidden className="shrink-0 motion-safe:animate-spin" />
-        {total}件中 {done}件 が終わりました
+        {t.dnsStep.progress(done, total)}
       </div>
       <div aria-hidden className="mt-3 h-1.5 overflow-hidden rounded-full bg-line">
         <div className="h-full bg-ink" style={{ width: `${(done / total) * 100}%` }} />
@@ -257,21 +249,21 @@ function WaitingView({
       {error && <p className="alert mt-4 text-danger">{toErrorMessage(error)}</p>}
       <div className="mt-7 flex flex-wrap gap-2">
         <button onClick={onNext} className="btn btn-primary">
-          待つ間に差出人を決める
+          {t.dnsStep.setSender}
         </button>
         <button disabled={isVerifying} onClick={onVerify} className="btn">
-          {isVerifying ? "確認中..." : "今すぐ確認する"}
+          {isVerifying ? t.common.checking : t.dnsStep.checkNow}
         </button>
       </div>
       <div className="mt-9 space-y-3 border-t border-line pt-5">
         <details>
-          <summary className="cursor-pointer text-sm text-muted hover:text-ink">レコードごとの状態</summary>
+          <summary className="cursor-pointer text-sm text-muted hover:text-ink">{t.dnsStep.status}</summary>
           <div className="mt-3 mb-5">
             <Records records={domain.records} guide={guide} />
           </div>
         </details>
         <button onClick={onShowGuide} className={quietButton}>
-          登録の手順に戻る
+          {t.dnsStep.backToSteps}
         </button>
       </div>
     </StepBody>
@@ -290,23 +282,23 @@ function FailedView({
   const failed = domain.records.filter(({ status }) => status === "failed");
   return (
     <StepBody
-      title={`${failed.length}件のレコードが見つかりません`}
-      lead={`${guide.id === "other" ? "DNS" : guide.name}に登録した内容が、次と同じか見直してください。登録した直後なら、少し待ってから確認すると見つかることもあります。`}
+      title={t.dnsStep.failedTitle(failed.length)}
+      lead={t.dnsStep.failedLead(guide.id === "other" ? "DNS" : guide.name)}
     >
       <Records records={failed} guide={guide} opensFirst />
       {error && <p className="alert mt-4 text-danger">{toErrorMessage(error)}</p>}
       <div className="mt-6 flex flex-wrap gap-2">
         <button disabled={isVerifying} onClick={onVerify} className="btn btn-primary">
-          {isVerifying ? "確認中..." : "もう一度確認する"}
+          {isVerifying ? t.common.checking : t.dnsStep.checkAgain}
         </button>
         {guide.link && <OpenService link={guide.link} />}
       </div>
       <div className="mt-9 flex flex-wrap gap-x-6 gap-y-3 border-t border-line pt-5">
         <button onClick={onShowGuide} className={quietButton}>
-          登録の手順に戻る
+          {t.dnsStep.backToSteps}
         </button>
         <button onClick={onNext} className={quietButton}>
-          先に差出人を決める
+          {t.dnsStep.setSenderFirst}
         </button>
       </div>
     </StepBody>
@@ -339,9 +331,9 @@ function DnsRecords({
   });
   if (isDomainReady(domain)) {
     return (
-      <StepBody title="DNSの設定が終わりました" lead={`${domain.name} で、メールの送信と受信ができます。`}>
+      <StepBody title={t.dnsStep.doneTitle} lead={t.dnsStep.doneLead(domain.name)}>
         <button onClick={onNext} className="btn btn-primary px-6">
-          次へ
+          {t.common.next}
         </button>
       </StepBody>
     );
@@ -374,29 +366,24 @@ export function DnsStep({ name, onNext }: { name: string; onNext: () => void }) 
   };
   const receive = useMutation({ mutationFn: () => enableReceiving(name), onSuccess: onStatus });
 
-  if (isLoading) return <p className="mt-9 text-sm text-muted">Resendの状態を確かめています...</p>;
+  if (isLoading) return <p className="mt-9 text-sm text-muted">{t.common.checkingResend}</p>;
   const domain = status?.key === "ok" ? status.domains[0] : undefined;
   if (error || !status || status.key !== "ok" || !domain) {
     return (
-      <StepBody title="状態を確かめられませんでした">
-        <p className="alert text-danger">
-          {error ? toErrorMessage(error) : "APIキーと、追加したドメインを確認してください。"}
-        </p>
+      <StepBody title={t.dnsStep.statusFailed}>
+        <p className="alert text-danger">{error ? toErrorMessage(error) : t.dnsStep.statusFailedLead}</p>
         <Link to="/settings/connection" className="btn mt-5">
-          Resendとの接続を開く
+          {t.dnsStep.openConnection}
         </Link>
       </StepBody>
     );
   }
   if (!status.webhook || !domain.receiving) {
     return (
-      <StepBody
-        title={`${name} の受信を有効にする`}
-        lead="Resendにこのドメインと通知先を登録し、受信をオンにします。DNSを変えるまでは、今届いているメールに影響しません。"
-      >
+      <StepBody title={t.dnsStep.enableTitle(name)} lead={t.dnsStep.enableLead}>
         {receive.error && <p className="alert mb-5 text-danger">{toErrorMessage(receive.error)}</p>}
         <button disabled={receive.isPending} onClick={() => receive.mutate()} className="btn btn-primary">
-          {receive.isPending ? "設定中..." : "受信を有効にする"}
+          {receive.isPending ? t.common.settingUp : t.dnsStep.enable}
         </button>
       </StepBody>
     );

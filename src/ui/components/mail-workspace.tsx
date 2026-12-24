@@ -26,6 +26,7 @@ import { LabelChips, MailboxChips } from "./label-chips";
 import { LabelDialog } from "./label-dialog";
 import { Reader } from "./reader";
 import { SnoozeDialog } from "./snooze-dialog";
+import { t } from "../../lib/i18n";
 
 type MailWorkspaceProps = {
   title: string;
@@ -41,10 +42,10 @@ type MailWorkspaceProps = {
 };
 
 const hints = [
-  ["j / k", "次 / 前のメールを開く"],
-  ["c", "メールを作成する"],
-  ["/", "検索する"],
-  ["⌘K", "移動先や操作を探す"]
+  ["j / k", t.mailList.hintNextPrevious],
+  ["c", t.mailList.hintCompose],
+  ["/", t.common.runSearch],
+  ["⌘K", t.common.findAction]
 ];
 
 type Conversation = { id: string; mails: EmailSummary[]; isUnread: boolean; isStarred: boolean };
@@ -166,40 +167,44 @@ export function MailWorkspace({
     return [
       ...(folder === "inbox"
         ? [
-            { label: "アーカイブする", icon: Archive, run: run(actions.archive) },
-            { label: "スヌーズする", icon: Clock, run: () => setSnoozing(item.mails) }
+            { label: t.mailList.hintArchive, icon: Archive, run: run(actions.archive) },
+            { label: t.mailList.hintSnooze, icon: Clock, run: () => setSnoozing(item.mails) }
           ]
         : []),
       item.isUnread
-        ? { label: "既読にする", icon: MailOpen, run: () => void actions.update(item.mails, { is_read: true }) }
-        : { label: "未読に戻す", icon: Mail, run: run((mails) => actions.update([mails[0]], { is_read: false })) },
-      ...(folder === "trash" ? [] : [{ label: "ゴミ箱に入れる", icon: Trash2, run: run(actions.trash) }])
+        ? { label: t.common.markRead, icon: MailOpen, run: () => void actions.update(item.mails, { is_read: true }) }
+        : {
+            label: t.mailList.backToUnread,
+            icon: Mail,
+            run: run((mails) => actions.update([mails[0]], { is_read: false }))
+          },
+      ...(folder === "trash" ? [] : [{ label: t.mailList.moveToTrash, icon: Trash2, run: run(actions.trash) }])
     ];
   }
 
   const bulkActions = [
     isSpam
-      ? { label: "迷惑メールではない", icon: ShieldCheck, run: putAway }
+      ? { label: t.common.notSpam, icon: ShieldCheck, run: putAway }
       : canRestore
-        ? { label: "元のフォルダに戻す", icon: Inbox, run: putAway }
-        : { label: "アーカイブ", icon: Archive, run: putAway },
+        ? { label: t.common.restore, icon: Inbox, run: putAway }
+        : { label: t.common.archive, icon: Archive, run: putAway },
     canDelete
-      ? { label: "完全に削除する", icon: Trash2, run: setDeleting, keepsSelection: true }
-      : { label: "ゴミ箱に移動", icon: Trash2, run: actions.trash },
+      ? { label: t.common.deleteForever, icon: Trash2, run: setDeleting, keepsSelection: true }
+      : { label: t.common.toTrash, icon: Trash2, run: actions.trash },
     ...(canSnooze
       ? [
-          { label: "迷惑メールにする", icon: ShieldAlert, run: actions.markSpam },
-          { label: "スヌーズ", icon: Clock, run: (items: EmailSummary[]) => Promise.resolve(setSnoozing(items)) }
+          { label: t.common.toSpam, icon: ShieldAlert, run: actions.markSpam },
+          { label: t.common.snooze, icon: Clock, run: (items: EmailSummary[]) => Promise.resolve(setSnoozing(items)) }
         ]
       : []),
-    { label: "ラベル", icon: Tag, run: setLabeling, keepsSelection: true },
+    { label: t.common.labels, icon: Tag, run: setLabeling, keepsSelection: true },
     {
-      label: "既読にする",
+      label: t.common.markRead,
       icon: MailOpen,
       run: (items: EmailSummary[]) => actions.update(items, { is_read: true })
     },
     {
-      label: "未読にする",
+      label: t.common.markUnread,
       icon: Mail,
       run: (items: EmailSummary[]) => actions.update(items, { is_read: false })
     }
@@ -215,7 +220,7 @@ export function MailWorkspace({
           <label className="-ml-2 flex size-9 shrink-0 items-center justify-center">
             <input
               type="checkbox"
-              aria-label="すべて選択"
+              aria-label={t.mailList.selectAll}
               checked={visible.length > 0 && picked.length === visible.length}
               disabled={!visible.length}
               onChange={() =>
@@ -226,7 +231,7 @@ export function MailWorkspace({
           </label>
           {picked.length ? (
             <>
-              <p className="mr-auto text-sm font-medium whitespace-nowrap">{picked.length}件</p>
+              <p className="mr-auto text-sm font-medium whitespace-nowrap">{t.mailList.selected(picked.length)}</p>
               {bulkActions.map(({ label, icon: Icon, run, ...rest }) => (
                 <button
                   key={label}
@@ -249,10 +254,15 @@ export function MailWorkspace({
                   aria-pressed={showUnreadOnly}
                   className="h-8 rounded-full px-3 text-xs font-medium text-muted hover:bg-hover aria-pressed:bg-ink aria-pressed:text-surface"
                 >
-                  未読のみ
+                  {t.common.unreadOnly}
                 </button>
               )}
-              <button onClick={onRefresh} aria-label="更新" title="更新" className="icon-btn">
+              <button
+                onClick={onRefresh}
+                aria-label={t.mailList.refresh}
+                title={t.mailList.refresh}
+                className="icon-btn"
+              >
                 <RefreshCw size={17} className={isFetching ? "animate-spin" : ""} />
               </button>
             </>
@@ -272,11 +282,13 @@ export function MailWorkspace({
               </div>
             ))}
           {Boolean(error) && (
-            <p className="alert m-4 text-danger">メールを取得できませんでした: {toErrorMessage(error)}</p>
+            <p className="alert m-4 text-danger">
+              {t.mailList.failed} {toErrorMessage(error)}
+            </p>
           )}
           {!isLoading && !error && !visible.length && (
             <div className="px-6 py-20 text-center text-sm leading-relaxed text-muted">
-              {showUnreadOnly ? "未読のメールはありません。" : empty}
+              {showUnreadOnly ? t.mailList.noUnread : empty}
             </div>
           )}
           {groups.map(([period, items]) => (
@@ -294,7 +306,7 @@ export function MailWorkspace({
                     ? latest.to_addresses.map((address) => parseAddress(address).name).join(", ")
                     : parseAddress(latest.from_address).name;
                   const isSelected = selected.has(item.id);
-                  const subject = latest.subject || "(件名なし)";
+                  const subject = latest.subject || t.common.noSubject;
                   return (
                     <li
                       key={item.id}
@@ -308,7 +320,7 @@ export function MailWorkspace({
                       )}
                       <button
                         onClick={() => open(item)}
-                        aria-label={`${item.isUnread ? "未読 " : ""}${name} ${subject}`}
+                        aria-label={`${item.isUnread ? t.mailList.unreadPrefix : ""}${name} ${subject}`}
                         className="absolute inset-0 focus-visible:-outline-offset-2"
                       />
                       <label className="relative size-9 shrink-0 cursor-pointer">
@@ -320,7 +332,7 @@ export function MailWorkspace({
                         >
                           <input
                             type="checkbox"
-                            aria-label={`「${subject}」を選択`}
+                            aria-label={t.mailList.select(subject)}
                             checked={isSelected}
                             onChange={() => toggle(item.id)}
                             className="size-4"
@@ -330,7 +342,7 @@ export function MailWorkspace({
                       <div className="pointer-events-none min-w-0 flex-1">
                         <div className="flex items-baseline gap-2">
                           <p className={`truncate text-sm ${item.isUnread ? "font-bold" : "font-medium"}`}>
-                            {isSent && <span className="text-muted">宛先: </span>}
+                            {isSent && <span className="text-muted">{t.mailList.toPrefix} </span>}
                             {name}
                           </p>
                           {item.mails.length > 1 && (
@@ -343,9 +355,9 @@ export function MailWorkspace({
                             }`}
                           >
                             {latest.snoozed_until
-                              ? `${formatShortDateTime(latest.snoozed_until)}に戻る`
+                              ? t.mailList.returnsAt(formatShortDateTime(latest.snoozed_until))
                               : pendingSchedule(latest)
-                                ? `${formatShortDateTime(latest.scheduled_at!)}に送信`
+                                ? t.mailList.sendsAt(formatShortDateTime(latest.scheduled_at!))
                                 : formatListDate(latest.date)}
                           </time>
                         </div>
@@ -357,10 +369,10 @@ export function MailWorkspace({
                           <LabelChips mails={item.mails} />
                           <DeliveryBadge mails={item.mails} />
                           <p className="min-w-0 flex-1 truncate text-xs leading-5 text-muted">
-                            {latest.snippet || "本文なし"}
+                            {latest.snippet || t.mailList.noText}
                           </p>
                           {item.mails.some((mail) => mail.has_attachments) && (
-                            <Paperclip size={14} aria-label="添付あり" className="shrink-0 text-muted" />
+                            <Paperclip size={14} aria-label={t.common.hasAttachment} className="shrink-0 text-muted" />
                           )}
                           <button
                             onClick={() =>
@@ -369,7 +381,7 @@ export function MailWorkspace({
                                 { is_starred: !item.isStarred }
                               )
                             }
-                            aria-label={item.isStarred ? "スターを外す" : "スターを付ける"}
+                            aria-label={item.isStarred ? t.common.unstar : t.common.star}
                             aria-pressed={item.isStarred}
                             className="pointer-events-auto relative -m-1.5 shrink-0 p-1.5 text-muted hover:text-ink"
                           >
@@ -382,7 +394,7 @@ export function MailWorkspace({
                           <button
                             key={label}
                             onClick={run}
-                            aria-label={`「${subject}」を${label}`}
+                            aria-label={t.mailList.rowAction(subject, label)}
                             title={label}
                             className="icon-btn size-7.5"
                           >
@@ -399,7 +411,7 @@ export function MailWorkspace({
         </div>
       </section>
 
-      <section aria-label="メール" className={`min-h-0 ${opened ? "" : "hidden lg:block"}`}>
+      <section aria-label={t.mailList.mail} className={`min-h-0 ${opened ? "" : "hidden lg:block"}`}>
         {opened ? (
           <Reader
             key={opened.id}
@@ -416,8 +428,10 @@ export function MailWorkspace({
           <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted">
             {conversations.length > 0 && (
               <>
-                {unreadCount > 0 && <p className="text-2xl font-bold text-ink">未読 {unreadCount}件</p>}
-                <p>メールを選ぶと、ここに表示されます。</p>
+                {unreadCount > 0 && (
+                  <p className="text-2xl font-bold text-ink">{t.mailList.unreadCount(unreadCount)}</p>
+                )}
+                <p>{t.mailList.empty}</p>
                 <dl className="mt-5 grid grid-cols-[auto_auto] items-center gap-x-4 gap-y-2.5 text-xs">
                   {hints.map(([key, label]) => (
                     <Fragment key={key}>

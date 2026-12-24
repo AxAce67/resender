@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Brand } from "./brand";
+import { LanguageSwitch } from "./language-switch";
 
 export function AuthLayout({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
   return (
@@ -17,6 +18,9 @@ export function AuthLayout({ title, children, footer }: { title: string; childre
           {footer}
         </div>
       )}
+      <div className="mt-6">
+        <LanguageSwitch />
+      </div>
     </main>
   );
 }

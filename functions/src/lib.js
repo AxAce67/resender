@@ -6,9 +6,10 @@ export const BUCKET = "attachments";
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
 export class HttpError extends Error {
-  constructor(status, message) {
-    super(message);
+  constructor(status, key, ...args) {
+    super(key);
     this.status = status;
+    this.args = args;
   }
 }
 
@@ -33,8 +34,7 @@ export async function getRowOrNull(db, tableId, rowId) {
 }
 
 // The same input always gives the same ID, so a retried webhook is not stored twice.
-export const stableId = (...parts) =>
-  createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 36);
+export const stableId = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 36);
 
 export async function createOnce(create) {
   try {
@@ -70,7 +70,6 @@ export function decrypt(value, userId) {
   return Buffer.concat([decipher.update(Buffer.from(data, "base64")), decipher.final()]).toString("utf8");
 }
 
-
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function resend(apiKey, path, { method = "GET", body, headers } = {}) {
@@ -87,23 +86,18 @@ export async function resend(apiKey, path, { method = "GET", body, headers } = {
     await wait(1100);
     response = await request();
   }
-  if (!response) return { ok: false, status: 503, data: { message: "Resendに接続できませんでした。" } };
+  if (!response) return { ok: false, status: 503, data: { message: { key: "resendUnreachable" } } };
   const data = await response.json().catch(() => ({}));
   return { ok: response.ok, status: response.status, data };
 }
-
 
 /** Takes the address out of "Name <address>", ignoring a fake address written in the name */
 export const bareAddress = (value) =>
   (String(value).match(/<([^<>]*)>\s*$/)?.[1] ?? String(value)).trim().toLowerCase();
 export const senderRowId = (userId, address) => stableId(userId, "sender", address);
 
-
 export const readOnly = (userId) => [Permission.read(Role.user(userId))];
-export const emailPermissions = (userId) => [
-  Permission.read(Role.user(userId)),
-  Permission.update(Role.user(userId))
-];
+export const emailPermissions = (userId) => [Permission.read(Role.user(userId)), Permission.update(Role.user(userId))];
 
 function htmlToText(html) {
   const entities = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" };
@@ -115,7 +109,9 @@ function htmlToText(html) {
 }
 
 export const makeSnippet = (text, html) =>
-  Array.from((text || htmlToText(html ?? "")).replace(/\s+/g, " ").trim()).slice(0, 200).join("");
+  Array.from((text || htmlToText(html ?? "")).replace(/\s+/g, " ").trim())
+    .slice(0, 200)
+    .join("");
 
 export async function fillMessageId(db, apiKey, { $id, resend_id }) {
   const { ok, data } = await resend(apiKey, `/emails/${resend_id}`);

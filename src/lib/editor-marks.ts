@@ -1,13 +1,14 @@
 import { Mark, Node } from "@tiptap/react";
 import { loadImage } from "./files";
+import { t } from "./i18n";
 
 export const textColors = [
-  ["#c0392b", "赤"],
-  ["#b3591c", "橙"],
-  ["#2e7d4f", "緑"],
-  ["#2f6fc4", "青"],
-  ["#8450b5", "紫"],
-  ["#767676", "灰"]
+  ["#c0392b", t.editor.red],
+  ["#b3591c", t.editor.orange],
+  ["#2e7d4f", t.editor.green],
+  ["#2f6fc4", t.editor.blue],
+  ["#8450b5", t.editor.purple],
+  ["#767676", t.editor.gray]
 ] as const;
 
 function toHex(value: string) {
@@ -50,7 +51,7 @@ export const MailImage = Node.create({
       if (node.attrs.width) dom.width = Number(node.attrs.width);
       loadImage(node.attrs.fileId as string).then(
         (url) => (dom.src = url),
-        () => (dom.alt = "画像を表示できませんでした")
+        () => (dom.alt = t.editor.imageFailed)
       );
       return { dom };
     };

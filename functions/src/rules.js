@@ -30,20 +30,20 @@ async function save(db, tableId, userId, id, data) {
 
 export async function saveLabel({ db, userId, body }) {
   const name = trimmed(body.name);
-  if (!name || name.length > 40) throw new HttpError(400, "ラベル名は1〜40文字で入力してください。");
-  if (!/^#[0-9a-f]{6}$/.test(body.color ?? "")) throw new HttpError(400, "ラベルの色が正しくありません。");
-  if (body.id) await requireOwn(db, "labels", userId, body.id, "ラベルが見つかりません。");
+  if (!name || name.length > 40) throw new HttpError(400, "badLabelName");
+  if (!/^#[0-9a-f]{6}$/.test(body.color ?? "")) throw new HttpError(400, "badLabelColor");
+  if (body.id) await requireOwn(db, "labels", userId, body.id, "labelNotFound");
   const labels = await listOwn(db, "labels", userId);
   if (labels.some((label) => label.$id !== body.id && label.name.toLowerCase() === name.toLowerCase())) {
-    throw new HttpError(400, "同じ名前のラベルがあります。");
+    throw new HttpError(400, "labelNameTaken");
   }
-  if (!body.id && labels.length >= MAX_ROWS) throw new HttpError(400, `ラベルは${MAX_ROWS}個まで作れます。`);
+  if (!body.id && labels.length >= MAX_ROWS) throw new HttpError(400, "tooManyLabels", MAX_ROWS);
   return save(db, "labels", userId, body.id, { name, color: body.color });
 }
 
 // Delete the label row last, so that deleting again cleans up after an interruption.
 export async function deleteLabel({ db, userId, body }) {
-  const { $id: labelId } = await requireOwn(db, "labels", userId, body.id, "ラベルが見つかりません。");
+  const { $id: labelId } = await requireOwn(db, "labels", userId, body.id, "labelNotFound");
   for (;;) {
     const { rows } = await db.listRows({
       databaseId: DB,
@@ -87,19 +87,19 @@ export async function saveFilter({ db, userId, body }) {
     mark_read: body.markRead === true
   };
   const conditions = [data.from_text, data.to_text, data.subject_text];
-  if (!conditions.some(Boolean)) throw new HttpError(400, "条件を1つ以上入力してください。");
-  if (conditions.some((text) => text.length > 200)) throw new HttpError(400, "条件は200文字以内で入力してください。");
-  if (!data.label_id && !data.archive && !data.mark_read) throw new HttpError(400, "動作を1つ以上選んでください。");
-  if (data.label_id) await requireOwn(db, "labels", userId, data.label_id, "ラベルが見つかりません。");
-  if (body.id) await requireOwn(db, "filters", userId, body.id, "自動振り分けが見つかりません。");
+  if (!conditions.some(Boolean)) throw new HttpError(400, "noCondition");
+  if (conditions.some((text) => text.length > 200)) throw new HttpError(400, "conditionTooLong");
+  if (!data.label_id && !data.archive && !data.mark_read) throw new HttpError(400, "noAction");
+  if (data.label_id) await requireOwn(db, "labels", userId, data.label_id, "labelNotFound");
+  if (body.id) await requireOwn(db, "filters", userId, body.id, "ruleNotFound");
   else if ((await listOwn(db, "filters", userId)).length >= MAX_ROWS) {
-    throw new HttpError(400, `自動振り分けは${MAX_ROWS}件まで作れます。`);
+    throw new HttpError(400, "tooManyRules", MAX_ROWS);
   }
   return save(db, "filters", userId, body.id, data);
 }
 
 export async function deleteFilter({ db, userId, body }) {
-  const { $id } = await requireOwn(db, "filters", userId, body.id, "自動振り分けが見つかりません。");
+  const { $id } = await requireOwn(db, "filters", userId, body.id, "ruleNotFound");
   await db.deleteRow({ databaseId: DB, tableId: "filters", rowId: $id }).catch((error) => {
     if (!isStatus(error, 404)) throw error;
   });
@@ -107,7 +107,7 @@ export async function deleteFilter({ db, userId, body }) {
 }
 
 export async function applyFilterToExisting({ db, userId, body }) {
-  const filter = await requireOwn(db, "filters", userId, body.id, "自動振り分けが見つかりません。");
+  const filter = await requireOwn(db, "filters", userId, body.id, "ruleNotFound");
   const cursor = typeof body.cursor === "string" && /^\w{1,36}$/.test(body.cursor) ? body.cursor : null;
   const { rows } = await db.listRows({
     databaseId: DB,

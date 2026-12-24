@@ -23,19 +23,19 @@ export function publicConfig(row, userId) {
 
 export function localPart(value) {
   const local = trimmed(value);
-  if (local && !LOCAL_PART.test(local)) throw new HttpError(400, "差出人アドレスの形式が正しくありません。");
+  if (local && !LOCAL_PART.test(local)) throw new HttpError(400, "badLocalPart");
   return local;
 }
 
 export function addDomain(domains, domain) {
-  if (!DOMAIN.test(domain)) throw new HttpError(400, "ドメインの形式が正しくありません。");
+  if (!DOMAIN.test(domain)) throw new HttpError(400, "badDomain");
   const next = [...new Set([...domains, domain])];
-  if (next.length > MAX_DOMAINS) throw new HttpError(400, `ドメインは${MAX_DOMAINS}個まで追加できます。`);
+  if (next.length > MAX_DOMAINS) throw new HttpError(400, "tooManyDomains", MAX_DOMAINS);
   return next;
 }
 
 export function requireRoom(mailboxes) {
-  if (mailboxes.length >= MAX_MAILBOXES) throw new HttpError(400, `受信箱は${MAX_MAILBOXES}個まで作れます。`);
+  if (mailboxes.length >= MAX_MAILBOXES) throw new HttpError(400, "tooManyMailboxes", MAX_MAILBOXES);
 }
 
 export function newMailbox(userId, domain, local = "", name = "") {
@@ -88,7 +88,7 @@ export function storeConfig(db, userId, current, { mailboxes, ...data }) {
 
 async function requireRow(db, userId) {
   const row = await getRowOrNull(db, "resend_configs", userId);
-  if (!row?.api_key) throw new HttpError(400, "先に設定画面でResend APIキーを登録してください。");
+  if (!row?.api_key) throw new HttpError(400, "addKeyFirst");
   return row;
 }
 
@@ -96,28 +96,28 @@ export async function saveMailbox({ db, userId, body }) {
   const row = await requireRow(db, userId);
   const mailboxes = readMailboxes(row);
   const current = body.id ? mailboxes.find(({ id }) => id === body.id) : null;
-  if (body.id && !current) throw new HttpError(404, "受信箱が見つかりません。");
+  if (body.id && !current) throw new HttpError(404, "mailboxNotFound");
 
   const name = trimmed(body.name);
   const senderName = trimmed(body.senderName);
   const signature = typeof body.signature === "string" ? body.signature.trimEnd() : "";
-  if (!name || name.length > 40) throw new HttpError(400, "受信箱の名前は1〜40文字で入力してください。");
+  if (!name || name.length > 40) throw new HttpError(400, "badMailboxName");
   // Characters that separate parts of a From header could make it look like another address
   if (senderName.length > 78 || /[<>:;,"@\\\p{Cc}]/u.test(senderName)) {
-    throw new HttpError(400, "差出人の名前は78文字以内で、< > : ; , \" @ などの記号を使わずに入力してください。");
+    throw new HttpError(400, "badSenderName");
   }
-  if (signature.length > 2000) throw new HttpError(400, "署名は2000文字以内で入力してください。");
+  if (signature.length > 2000) throw new HttpError(400, "signatureTooLong");
   if (mailboxes.some((mailbox) => mailbox.id !== body.id && mailbox.name.toLowerCase() === name.toLowerCase())) {
-    throw new HttpError(400, "同じ名前の受信箱があります。");
+    throw new HttpError(400, "mailboxNameTaken");
   }
 
   let base = current;
   if (!base) {
     const domain = trimmed(body.domain).toLowerCase();
     const local = localPart(body.local).toLowerCase();
-    if (!(row.domains ?? []).includes(domain)) throw new HttpError(400, "先に、このドメインを接続の画面で追加してください。");
+    if (!(row.domains ?? []).includes(domain)) throw new HttpError(400, "addDomainInSettings");
     base = newMailbox(userId, domain, local);
-    if (mailboxes.some(({ id }) => id === base.id)) throw new HttpError(400, "このアドレスの受信箱は、もうあります。");
+    if (mailboxes.some(({ id }) => id === base.id)) throw new HttpError(400, "addressTaken");
     requireRoom(mailboxes);
   }
   const saved = { ...base, name, senderName, signature, senderLocal: base.local ? "" : localPart(body.senderLocal) };
@@ -132,8 +132,8 @@ export async function deleteMailbox({ db, userId, body }) {
   const row = await requireRow(db, userId);
   const mailboxes = readMailboxes(row);
   const next = mailboxes.filter(({ id }) => id !== body.id);
-  if (next.length === mailboxes.length) throw new HttpError(404, "受信箱が見つかりません。");
-  if (!next.length) throw new HttpError(400, "最後の受信箱は削除できません。");
+  if (next.length === mailboxes.length) throw new HttpError(404, "mailboxNotFound");
+  if (!next.length) throw new HttpError(400, "lastMailbox");
   return publicConfig(await saveMailboxes(db, userId, next), userId);
 }
 
@@ -146,7 +146,14 @@ export async function assignMailboxes({ db, userId, body }) {
     queries: [
       Query.equal("user_id", userId),
       Query.select([
-        "$id", "resend_id", "from_address", "to_addresses", "cc_addresses", "bcc_addresses", "delivered_to", "mailboxes"
+        "$id",
+        "resend_id",
+        "from_address",
+        "to_addresses",
+        "cc_addresses",
+        "bcc_addresses",
+        "delivered_to",
+        "mailboxes"
       ]),
       Query.orderAsc("$id"),
       ...(cursor ? [Query.greaterThan("$id", cursor)] : []),

@@ -181,7 +181,8 @@ const tables = [
       varchar("user_id", 36, required),
       text("endpoint"),
       varchar("p256dh", 128, required),
-      varchar("auth", 64, required)
+      varchar("auth", 64, required),
+      varchar("lang", 8)
     ],
     indexes: [{ key: "user", columns: ["user_id"], orders: ["asc"] }]
   },

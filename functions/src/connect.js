@@ -2,7 +2,15 @@
 import { resolve4, resolveMx, resolveNs } from "node:dns/promises";
 import { DELIVERY_EVENTS } from "./deliveries.js";
 import { DB, HttpError, decrypt, encrypt, getRowOrNull, resend } from "./lib.js";
-import { addDomain, localPart, newMailbox, publicConfig, readMailboxes, requireRoom, storeConfig } from "./mailboxes.js";
+import {
+  addDomain,
+  localPart,
+  newMailbox,
+  publicConfig,
+  readMailboxes,
+  requireRoom,
+  storeConfig
+} from "./mailboxes.js";
 
 const EVENT = "email.received";
 const EVENTS = [EVENT, ...DELIVERY_EVENTS];
@@ -14,8 +22,7 @@ function keyState({ ok, status, data }) {
   return status === 429 || status >= 500 ? "unreachable" : "invalid";
 }
 
-const refused = ({ status, data }) =>
-  new HttpError(status >= 500 ? 502 : 400, `Resendが受け付けませんでした: ${data.message ?? status}`);
+const refused = ({ status, data }) => new HttpError(status >= 500 ? 502 : 400, "resendRefused", data.message ?? status);
 
 async function request(apiKey, path, options) {
   const result = await resend(apiKey, path, options);
@@ -27,14 +34,14 @@ const isReady = (domain) => domain.status === "verified" || domain.status === "p
 
 async function openAccount(row, userId, body) {
   const typedKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
-  if (!typedKey && !row?.api_key) throw new HttpError(400, "APIキーを入力してください。");
+  if (!typedKey && !row?.api_key) throw new HttpError(400, "enterKey");
   const apiKey = typedKey || decrypt(row.api_key, userId);
   // Reject values with line breaks and the like before making a request
-  if (!/^[\x21-\x7e]{1,200}$/.test(apiKey)) throw new HttpError(400, "APIキーの形式が正しくありません。");
+  if (!/^[\x21-\x7e]{1,200}$/.test(apiKey)) throw new HttpError(400, "badKeyFormat");
   const result = await resend(apiKey, "/domains?limit=100");
   const state = keyState(result);
-  if (state === "invalid") throw new HttpError(400, "このAPIキーは使えません。コピーし直して、もう一度お試しください。");
-  if (state === "unreachable") throw new HttpError(502, "Resendに接続できませんでした。時間をおいてやり直してください。");
+  if (state === "invalid") throw new HttpError(400, "keyRejected");
+  if (state === "unreachable") throw new HttpError(502, "resendUnavailable");
   return { apiKey, typedKey, isRestricted: state === "restricted", listed: result.data.data ?? [] };
 }
 
@@ -49,7 +56,7 @@ export async function listDomains({ db, userId, body }) {
 
 export async function saveKey({ db, userId, body }) {
   const row = await getRowOrNull(db, "resend_configs", userId);
-  if (typeof body.apiKey !== "string" || !body.apiKey.trim()) throw new HttpError(400, "APIキーを入力してください。");
+  if (typeof body.apiKey !== "string" || !body.apiKey.trim()) throw new HttpError(400, "enterKey");
   const { typedKey } = await openAccount(row, userId, body);
   const saved = await storeConfig(db, userId, row, {
     mailboxes: readMailboxes(row),
@@ -62,9 +69,13 @@ const lookup = (query) =>
   Promise.race([query.catch(() => []), new Promise((resolve) => setTimeout(resolve, 3000, []))]);
 
 async function freeSubdomain(domain) {
-  const names = ["mail", "inbox", "post"].filter((name) => !domain.startsWith(`${name}.`)).map((name) => `${name}.${domain}`);
+  const names = ["mail", "inbox", "post"]
+    .filter((name) => !domain.startsWith(`${name}.`))
+    .map((name) => `${name}.${domain}`);
   const found = await Promise.all(
-    names.map((name) => Promise.all([lookup(resolveMx(name)), lookup(resolve4(name))]).then((lists) => lists.flat().length))
+    names.map((name) =>
+      Promise.all([lookup(resolveMx(name)), lookup(resolve4(name))]).then((lists) => lists.flat().length)
+    )
   );
   return names.find((_, index) => !found[index]) ?? names[0];
 }
@@ -94,7 +105,8 @@ async function findWebhook(apiKey, userId) {
 }
 
 const isListening = (webhook) => webhook?.status === "enabled" && webhook.events?.includes(EVENT);
-const hearsDeliveries = (webhook) => isListening(webhook) && DELIVERY_EVENTS.every((name) => webhook.events.includes(name));
+const hearsDeliveries = (webhook) =>
+  isListening(webhook) && DELIVERY_EVENTS.every((name) => webhook.events.includes(name));
 
 async function ensureWebhook(apiKey, userId) {
   const existing = await findWebhook(apiKey, userId);
@@ -111,7 +123,7 @@ async function ensureWebhook(apiKey, userId) {
       body: { endpoint: webhookUrlFor(userId), events: EVENTS }
     });
   }
-  if (!webhook.signing_secret) throw new HttpError(502, "ResendからWebhookの情報を受け取れませんでした。");
+  if (!webhook.signing_secret) throw new HttpError(502, "noWebhookSecret");
   return webhook.signing_secret;
 }
 
@@ -211,20 +223,25 @@ export async function connectionStatus({ db, userId, body }) {
   for (const name of names) domains.push(await domainStatus(apiKey, result.data.data ?? [], name));
   if (body?.domain && domains.length) domains[0].dns = await findDnsHost(body.domain);
   const hasSecret = Boolean(row.webhook_secret);
-  return { key, webhook: hasSecret && isListening(webhook), deliveries: hasSecret && hearsDeliveries(webhook), domains };
+  return {
+    key,
+    webhook: hasSecret && isListening(webhook),
+    deliveries: hasSecret && hearsDeliveries(webhook),
+    domains
+  };
 }
 
 async function requireDomain(db, userId, name) {
   const row = await getRowOrNull(db, "resend_configs", userId);
-  if (!row?.api_key) throw new HttpError(400, "先にAPIキーとドメインを登録してください。");
-  if (!row.domains.includes(name)) throw new HttpError(400, "先に、このドメインを追加してください。");
+  if (!row?.api_key) throw new HttpError(400, "connectFirst");
+  if (!row.domains.includes(name)) throw new HttpError(400, "addDomainFirst");
   const apiKey = decrypt(row.api_key, userId);
   return { apiKey, domain: await findDomain(apiKey, name) };
 }
 
 const refusalTexts = {
-  limit: "Resendのドメイン数が上限に達しているため、追加できませんでした。",
-  registered: "このドメインは、別のResendアカウントに登録されているため、追加できませんでした。"
+  limit: "domainLimit",
+  registered: "domainRegistered"
 };
 
 export async function enableReceiving({ db, userId, body }) {
@@ -243,7 +260,7 @@ export async function enableReceiving({ db, userId, body }) {
 
 export async function verifyReceiving({ db, userId, body }) {
   const { apiKey, domain } = await requireDomain(db, userId, body.domain);
-  if (!domain) throw new HttpError(400, `${body.domain} がResendに登録されていません。`);
+  if (!domain) throw new HttpError(400, "domainNotInResend", body.domain);
   const status = await connectionStatus({ db, userId, body });
   const current = status.domains?.[0];
   if (current?.state === "ready" && current.mx?.isVerified) return status;
@@ -257,14 +274,18 @@ export async function verifyReceiving({ db, userId, body }) {
  * With body.replaces, changes the address of that inbox instead of adding one.
  */
 export async function setupMailbox({ db, userId, body }) {
-  const [, typedLocal, domain] = String(body.address ?? "").trim().toLowerCase().match(/^([^@\s]+)@([^@\s]+)$/) ?? [];
-  if (!domain) throw new HttpError(400, "shop@example.com のような形で入力してください。");
+  const [, typedLocal, domain] =
+    String(body.address ?? "")
+      .trim()
+      .toLowerCase()
+      .match(/^([^@\s]+)@([^@\s]+)$/) ?? [];
+  if (!domain) throw new HttpError(400, "badAddress");
   const local = localPart(typedLocal);
   const row = await getRowOrNull(db, "resend_configs", userId);
   const known = row?.domains ?? [];
   let mailboxes = readMailboxes(row);
   const replaced = body.replaces ? mailboxes.find(({ id }) => id === body.replaces) : null;
-  if (body.replaces && !replaced) throw new HttpError(404, "受信箱が見つかりません。");
+  if (body.replaces && !replaced) throw new HttpError(404, "mailboxNotFound");
 
   const mailbox = {
     ...newMailbox(userId, domain, body.takesRest ? "" : local, `${local}@${domain}`.slice(0, 40)),
@@ -272,7 +293,7 @@ export async function setupMailbox({ db, userId, body }) {
   };
   if (replaced) {
     if (mailbox.id !== replaced.id && mailboxes.some(({ id }) => id === mailbox.id)) {
-      throw new HttpError(400, "このアドレスの受信箱は、もうあります。");
+      throw new HttpError(400, "addressTaken");
     }
     const oldName = `${replaced.local || replaced.senderLocal}@${replaced.domain}`.slice(0, 40);
     if (replaced.name !== oldName) mailbox.name = replaced.name;
@@ -284,7 +305,10 @@ export async function setupMailbox({ db, userId, body }) {
     mailboxes.push(mailbox);
   }
   const isUnused = replaced && !mailboxes.some((item) => item.domain === replaced.domain);
-  const domains = addDomain(known.filter((name) => !isUnused || name !== replaced.domain), domain);
+  const domains = addDomain(
+    known.filter((name) => !isUnused || name !== replaced.domain),
+    domain
+  );
 
   const data = { domains, mailboxes };
   if (!known.includes(domain) || !row?.api_key) {

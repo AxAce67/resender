@@ -7,16 +7,16 @@ import { ID } from "appwrite";
 import { account, toErrorMessage } from "../../lib/appwrite";
 import { useAuth } from "../../lib/auth-context";
 import { newPassword } from "../../lib/password";
-import { browserLang } from "../../lib/lang";
 import { isSignupOpen } from "../../lib/signup";
 import { AuthLayout } from "../components/auth-layout";
 import { FormField } from "../components/form-field";
+import { lang, t } from "../../lib/i18n";
 
 const schema = z.object({
-  email: z.string().email("メールアドレスが不正です"),
-  password: newPassword("ja"),
+  email: z.string().email(t.common.badEmail),
+  password: newPassword,
   agreed: z.literal(true, {
-    error: "利用規約への同意が必要です"
+    error: t.signUp.mustAgree
   })
 });
 
@@ -49,44 +49,44 @@ export function SignupPage() {
     }
 
     await account
-      .createEmailVerification({ url: `${window.location.origin}/verify-email?lang=${browserLang}` })
+      .createEmailVerification({ url: `${window.location.origin}/verify-email?lang=${lang}` })
       .catch((error) => console.warn("Could not send the verification email", error));
     navigate("/inbox", { replace: true });
   }
 
   if (!isSignupOpen) {
     return (
-      <AuthLayout title="アカウントを作成" footer={<Link to="/login">ログインへ戻る</Link>}>
-        <p className="text-sm leading-relaxed text-muted">現在、新規登録は受け付けていません。</p>
+      <AuthLayout title={t.signUp.title} footer={<Link to="/login">{t.common.backToLogIn}</Link>}>
+        <p className="text-sm leading-relaxed text-muted">{t.common.signUpClosed}</p>
       </AuthLayout>
     );
   }
 
   return (
-    <AuthLayout title="アカウントを作成" footer={<Link to="/login">ログインへ戻る</Link>}>
+    <AuthLayout title={t.signUp.title} footer={<Link to="/login">{t.common.backToLogIn}</Link>}>
       <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
         <FormField
           {...register("email")}
-          label="メールアドレス"
+          label={t.common.email}
           type="email"
           autoComplete="email"
           error={errors.email?.message}
         />
         <FormField
           {...register("password")}
-          label="パスワード"
+          label={t.common.password}
           type="password"
           autoComplete="new-password"
           error={errors.password?.message}
-          hint="8文字以上で、英字、数字、記号を含めてください。"
+          hint={t.common.passwordHint}
         />
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4" {...register("agreed")} /> 利用規約に同意する
+          <input type="checkbox" className="size-4" {...register("agreed")} /> {t.signUp.agree}
         </label>
         {errors.agreed && <p className="text-xs text-danger">{errors.agreed.message}</p>}
         {serverError && <p className="alert text-danger">{serverError}</p>}
         <button disabled={isSubmitting} className="btn btn-primary w-full">
-          作成
+          {t.common.create}
         </button>
       </form>
     </AuthLayout>

@@ -81,14 +81,14 @@ export const transport = {
 
 export async function unsubscribe({ db, userId, body }) {
   const email = await getRowOrNull(db, "emails", String(body.id ?? ""));
-  if (email?.user_id !== userId) throw new HttpError(404, "メールが見つかりません。");
+  if (email?.user_id !== userId) throw new HttpError(404, "emailNotFound");
   const { url, oneClick } = JSON.parse(email.unsubscribe || "{}");
   if (!oneClick || !url || !URL.canParse(url) || new URL(url).port) {
-    throw new HttpError(400, "このメールは、ここから配信を停止できません。");
+    throw new HttpError(400, "cannotUnsubscribe");
   }
   const status = await transport.post(url).catch(() => 0);
   if (status < 200 || status >= 400) {
-    throw new HttpError(502, "配信停止を受け付けてもらえませんでした。メールの中のリンクから手続きしてください。");
+    throw new HttpError(502, "unsubscribeRefused");
   }
   return { ok: true };
 }

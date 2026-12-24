@@ -5,6 +5,7 @@ import { labelColors, saveLabel, useLabels } from "../../lib/labels";
 import type { EmailSummary } from "../../lib/mail";
 import { useMailActions } from "../../lib/use-mail-actions";
 import { Dialog } from "./dialog";
+import { t } from "../../lib/i18n";
 
 export function LabelDialog({ mails: initial, onClose }: { mails: EmailSummary[]; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -34,9 +35,9 @@ export function LabelDialog({ mails: initial, onClose }: { mails: EmailSummary[]
   });
 
   return (
-    <Dialog title="ラベル" onClose={onClose}>
+    <Dialog title={t.common.labels} onClose={onClose}>
       <div className="mt-3 max-h-64 overflow-y-auto">
-        {isLoading && <p className="py-2 text-sm text-muted">読み込み中...</p>}
+        {isLoading && <p className="py-2 text-sm text-muted">{t.common.loading}</p>}
         {labels.map(({ $id, name, color }) => {
           const count = mails.filter((mail) => mail.labels?.includes($id)).length;
           return (
@@ -67,7 +68,7 @@ export function LabelDialog({ mails: initial, onClose }: { mails: EmailSummary[]
         className="mt-3 border-t border-line pt-4"
       >
         <label htmlFor="new-label" className="mb-1.5 block text-sm font-medium">
-          新しいラベルを作って付ける
+          {t.labelDialog.create}
         </label>
         <div className="flex gap-2">
           <input
@@ -79,7 +80,7 @@ export function LabelDialog({ mails: initial, onClose }: { mails: EmailSummary[]
             className="field min-w-0 flex-1"
           />
           <button disabled={create.isPending} className="btn btn-primary">
-            作成
+            {t.common.create}
           </button>
         </div>
         {create.error && <p className="mt-2 text-xs text-danger">{toErrorMessage(create.error)}</p>}

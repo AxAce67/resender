@@ -23,22 +23,23 @@ import { SignOutDialog } from "../components/sign-out-dialog";
 import { AddressStep, emptyDraft, type AddressDraft } from "../setup/address-step";
 import { DnsStep } from "../setup/dns-step";
 import { StepBody } from "../setup/step-body";
+import { locale, t } from "../../lib/i18n";
 
 type StepId = "welcome" | "key" | "address" | "dns" | "sender" | "done";
 
 const stepLabels: Record<StepId, string> = {
-  welcome: "はじめに",
-  key: "APIキー",
-  address: "アドレス",
+  welcome: t.newMailbox.steps.intro,
+  key: t.newMailbox.steps.key,
+  address: t.newMailbox.steps.address,
   dns: "DNS",
-  sender: "差出人",
-  done: "確認"
+  sender: t.newMailbox.steps.sender,
+  done: t.newMailbox.steps.check
 };
 
 function Progress({ steps, current }: { steps: StepId[]; current: StepId }) {
   const position = steps.indexOf(current);
   return (
-    <ol aria-label="手順" className="flex gap-1.5">
+    <ol aria-label={t.newMailbox.steps.label} className="flex gap-1.5">
       {steps.map((id, index) => (
         <li
           key={id}
@@ -48,7 +49,7 @@ function Progress({ steps, current }: { steps: StepId[]; current: StepId }) {
           } ${index === position ? "font-bold" : ""}`}
         >
           {stepLabels[id]}
-          {index < position && <span className="sr-only">（完了）</span>}
+          {index < position && <span className="sr-only">{t.newMailbox.steps.done}</span>}
         </li>
       ))}
     </ol>
@@ -63,11 +64,11 @@ function MailTest({ mailbox, address }: { mailbox: Mailbox; address: string }) {
   const [isLate, setIsLate] = useState(false);
   const send = useMutation({
     mutationFn: async () => {
-      const subject = `Resenderのテスト ${new Date().toLocaleString("ja-JP")}`;
+      const subject = t.newMailbox.test.subject(new Date().toLocaleString(locale));
       await callApi("POST", "/send", {
         to: [address],
         subject,
-        text: "このメールが届いたら、送信も受信も使えます。",
+        text: t.newMailbox.test.body,
         mailboxId: mailbox.id,
         fromLocal: address.split("@")[0],
         requestId: crypto.randomUUID()
@@ -95,28 +96,26 @@ function MailTest({ mailbox, address }: { mailbox: Mailbox; address: string }) {
 
   return (
     <div className="rounded-xl border border-line p-5">
-      <h2 className="font-bold">テストメールで確かめる</h2>
-      <p className="mt-1.5 text-sm leading-6 wrap-anywhere text-muted">
-        {address} から同じアドレスに1通送り、届くまでを確かめます。
-      </p>
+      <h2 className="font-bold">{t.newMailbox.test.title}</h2>
+      <p className="mt-1.5 text-sm leading-6 wrap-anywhere text-muted">{t.newMailbox.test.text(address)}</p>
       {subject && (
         <ul role="status" className="mt-4 space-y-2 text-sm">
           <li className="flex items-center gap-2">
-            <Check size={17} strokeWidth={3} aria-hidden /> 送信しました
+            <Check size={17} strokeWidth={3} aria-hidden /> {t.newMailbox.test.sent}
           </li>
           <li className="flex items-center gap-2">
             {hasArrived ? (
               <>
-                <Check size={17} strokeWidth={3} aria-hidden /> 届きました。送信も受信も使えます
+                <Check size={17} strokeWidth={3} aria-hidden /> {t.newMailbox.test.arrived}
               </>
             ) : isLate ? (
               <>
                 <CircleAlert size={17} aria-hidden className="shrink-0 text-danger" />
-                まだ届いていません。少し待ってから受信トレイを確認するか、もう一度送ってください
+                {t.newMailbox.test.late}
               </>
             ) : (
               <>
-                <LoaderCircle size={17} aria-hidden className="motion-safe:animate-spin" /> 届くのを待っています...
+                <LoaderCircle size={17} aria-hidden className="motion-safe:animate-spin" /> {t.newMailbox.test.waiting}
               </>
             )}
           </li>
@@ -125,7 +124,7 @@ function MailTest({ mailbox, address }: { mailbox: Mailbox; address: string }) {
       {send.error && <p className="alert mt-4 text-danger">{toErrorMessage(send.error)}</p>}
       {(!subject || isLate) && !hasArrived && (
         <button disabled={send.isPending} onClick={() => send.mutate()} className="btn mt-4">
-          {send.isPending ? "送信中..." : isLate ? "もう一度送る" : "テストメールを送る"}
+          {send.isPending ? t.newMailbox.test.sending : isLate ? t.newMailbox.test.again : t.newMailbox.test.send}
         </button>
       )}
     </div>
@@ -136,19 +135,19 @@ function DoneStep({ mailbox, dnsPath }: { mailbox: Mailbox; dnsPath: string }) {
   const { user } = useAuth();
   const { data: status, isLoading } = useDomainStatus(mailbox.domain);
   const address = senderAddress(mailbox, "", user?.email.split("@")[0] || "noreply");
-  if (isLoading) return <p className="mt-9 text-sm text-muted">Resendの状態を確かめています...</p>;
+  if (isLoading) return <p className="mt-9 text-sm text-muted">{t.common.checkingResend}</p>;
   const domain = status?.key === "ok" ? status.domains[0] : undefined;
   const isReady = Boolean(status?.key === "ok" && status.webhook && domain && isDomainReady(domain));
 
   return (
     <StepBody
-      title={isReady || !domain ? `「${mailbox.name}」ができました` : "あとは、DNSの確認を待つだけです"}
+      title={isReady || !domain ? t.newMailbox.ready(mailbox.name) : t.newMailbox.waitingTitle}
       lead={
         isReady
-          ? `${describeMailbox(mailbox)} 宛てのメールが、この受信箱に届きます。`
+          ? t.newMailbox.readyText(describeMailbox(mailbox))
           : domain
-            ? `受信箱「${mailbox.name}」はできています。DNSの確認が終わると、メールを送受信できます。`
-            : "送信専用のキーなので、送信だけができます。"
+            ? t.newMailbox.waitingText(mailbox.name)
+            : t.newMailbox.sendOnlyText
       }
     >
       {isReady ? (
@@ -156,16 +155,16 @@ function DoneStep({ mailbox, dnsPath }: { mailbox: Mailbox; dnsPath: string }) {
       ) : (
         domain && (
           <Link to={dnsPath} className="btn">
-            DNSレコードを見る
+            {t.newMailbox.viewRecords}
           </Link>
         )
       )}
       <div className="mt-7 flex flex-wrap gap-2">
         <Link to={`/inbox?box=${mailbox.id}`} className="btn btn-primary">
-          受信箱を開く
+          {t.newMailbox.openMailbox}
         </Link>
         <Link to="/mailboxes/new" className="btn">
-          別の受信箱を追加
+          {t.newMailbox.addAnother}
         </Link>
       </div>
     </StepBody>
@@ -173,22 +172,16 @@ function DoneStep({ mailbox, dnsPath }: { mailbox: Mailbox; dnsPath: string }) {
 }
 
 const needs = [
-  ["Resendのアカウント", "メールの配送に使います。APIキーを1つ作って、次の画面に貼り付けます。"],
-  [
-    "自分のドメイン",
-    "DNSを変更できるものが必要です。今のメールで使用中なら、サブドメインを使えます。持っていないときの買い方も、途中で案内します。"
-  ]
+  [t.newMailbox.needs.account, t.newMailbox.needs.accountText],
+  [t.newMailbox.needs.domain, t.newMailbox.needs.domainText]
 ];
 
 function Welcome({ onStart, onLater }: { onStart: () => void; onLater: () => void }) {
   return (
     <section>
-      <h1 className="text-3xl leading-tight font-bold">自分のドメインで、メールを始める</h1>
-      <p className="mt-4 text-sm leading-7 text-muted">
-        shop@example.com
-        のようなアドレスで、メールの受信、返信、送信ができるようになります。設定は、画面の案内どおりに1つずつ進めます。
-      </p>
-      <h2 className="mt-10 text-sm font-bold">用意するもの</h2>
+      <h1 className="text-3xl leading-tight font-bold">{t.newMailbox.introTitle}</h1>
+      <p className="mt-4 text-sm leading-7 text-muted">{t.newMailbox.introText}</p>
+      <h2 className="mt-10 text-sm font-bold">{t.newMailbox.needs.title}</h2>
       <dl className="mt-3 divide-y divide-line border-y border-line">
         {needs.map(([name, text]) => (
           <div key={name} className="gap-6 border-line py-4 text-sm leading-6 sm:grid sm:grid-cols-[10rem_1fr]">
@@ -197,15 +190,13 @@ function Welcome({ onStart, onLater }: { onStart: () => void; onLater: () => voi
           </div>
         ))}
       </dl>
-      <p className="mt-4 text-sm leading-7 text-muted">
-        DNSの反映には、数分から数時間かかることがあります。途中で閉じても、続きから再開できます。
-      </p>
+      <p className="mt-4 text-sm leading-7 text-muted">{t.newMailbox.introNote}</p>
       <div className="mt-8 flex flex-wrap gap-2">
         <button onClick={onStart} className="btn btn-primary px-8">
-          はじめる
+          {t.newMailbox.begin}
         </button>
         <button onClick={onLater} className="btn border-transparent">
-          あとで設定する
+          {t.newMailbox.later}
         </button>
       </div>
     </section>
@@ -221,17 +212,22 @@ function SetupFrame({ onLater, isFirst, children }: { onLater?: () => void; isFi
         <div className="ml-auto flex items-center gap-1">
           {onLater && (
             <button onClick={onLater} className="btn border-transparent px-3 text-muted">
-              あとで設定する
+              {t.newMailbox.later}
             </button>
           )}
           {isFirst ? (
-            <button onClick={() => setIsLeaving(true)} aria-label="ログアウト" title="ログアウト" className="icon-btn">
+            <button
+              onClick={() => setIsLeaving(true)}
+              aria-label={t.common.logOut}
+              title={t.common.logOut}
+              className="icon-btn"
+            >
               <LogOut size={17} />
             </button>
           ) : (
             <Link to={getLastPage()} className="btn border-transparent px-3 text-muted">
               <X size={17} />
-              閉じる
+              {t.common.close}
             </Link>
           )}
         </div>
@@ -246,26 +242,25 @@ function KeyStep({ hasKey, onNext }: { hasKey: boolean; onNext: () => void }) {
   const [isChanging, setIsChanging] = useState(false);
   if (hasKey && !isChanging) {
     return (
-      <StepBody
-        title="Resendとつながっています"
-        lead="APIキーは、使えることを確かめて保存してあります。安全のため、画面には表示しません。"
-      >
+      <StepBody title={t.newMailbox.connected} lead={t.newMailbox.connectedText}>
         <div className="flex flex-wrap gap-2">
           <button onClick={onNext} className="btn btn-primary px-6">
-            次へ
+            {t.common.next}
           </button>
           <button onClick={() => setIsChanging(true)} className="btn">
-            別のキーに変える
+            {t.newMailbox.changeKey}
           </button>
         </div>
       </StepBody>
     );
   }
   return (
-    <StepBody title="Resendとつなぐ" lead="メールの配送には、あなたのResendアカウントを使います。">
+    <StepBody title={t.common.connect} lead={t.newMailbox.connectLead}>
       <KeyForm onSaved={onNext} onCancel={hasKey ? () => setIsChanging(false) : undefined} />
       <p className="mt-8 text-sm text-muted">
-        アカウントがないときは、<ResendLink path="signup">Resendに登録</ResendLink> してください。
+        {t.newMailbox.noAccountBefore}
+        <ResendLink path="signup">{t.newMailbox.noAccountLink}</ResendLink>
+        {t.newMailbox.noAccountAfter}
       </p>
     </StepBody>
   );
@@ -306,12 +301,16 @@ export function NewMailboxPage() {
   const choices = useDomainChoices(Boolean(config?.hasApiKey) && step === "address");
 
   useEffect(() => {
-    document.title = `${isFirst ? "Resendとつなぐ" : "受信箱を追加"} - Resender`;
+    document.title = `${isFirst ? t.common.connect : t.common.addMailbox} - Resender`;
   }, [isFirst]);
 
-  if (isLoading) return <p className="p-6 text-sm text-muted">読み込み中...</p>;
+  if (isLoading) return <p className="p-6 text-sm text-muted">{t.common.loading}</p>;
   if (error || !config) {
-    return <p className="alert m-6 text-danger">設定を取得できませんでした: {toErrorMessage(error)}</p>;
+    return (
+      <p className="alert m-6 text-danger">
+        {t.common.settingsFailed} {toErrorMessage(error)}
+      </p>
+    );
   }
 
   const isSendOnly = choices.data?.restricted || connection?.key === "restricted";
@@ -365,7 +364,7 @@ export function NewMailboxPage() {
         {back && (
           <button onClick={() => go(back)} className="btn mb-3 -ml-3 h-9 border-transparent px-3 text-muted">
             <ArrowLeft size={16} />
-            戻る
+            {t.newMailbox.back}
           </button>
         )}
         {step === "welcome" ? (
@@ -375,24 +374,21 @@ export function NewMailboxPage() {
         )}
         {step === "key" && <KeyStep hasKey={config.hasApiKey} onNext={() => go("address")} />}
         {step === "address" && choices.isLoading && (
-          <p className="mt-9 text-sm text-muted">使えるドメインを調べています...</p>
+          <p className="mt-9 text-sm text-muted">{t.newMailbox.loadingDomains}</p>
         )}
         {step === "address" && !choices.isLoading && (
           <>
             {choices.data?.restricted && !config.mailboxes.length && (
               <div className="alert mt-9 text-sm leading-6">
-                <p>
-                  このキーは送信専用なので、メールを受け取れません。受信もするなら「Full
-                  access」のキーを使ってください。
-                </p>
+                <p>{t.newMailbox.restricted}</p>
                 <button onClick={() => go("key")} className="btn mt-3">
-                  別のキーに変える
+                  {t.newMailbox.changeKey}
                 </button>
               </div>
             )}
             {choices.error && (
               <p className="alert mt-9 leading-6 text-danger">
-                Resendのドメインを読み込めませんでした: {toErrorMessage(choices.error)}
+                {t.newMailbox.domainsFailed} {toErrorMessage(choices.error)}
               </p>
             )}
             <AddressStep
@@ -410,7 +406,7 @@ export function NewMailboxPage() {
           <DnsStep key={domain} name={domain} onNext={() => go(mailbox ? "sender" : "address")} />
         )}
         {step === "sender" && mailbox && (
-          <StepBody title="差出人の名前を決める" lead="相手に表示される名前です。あとから設定で変えられます。">
+          <StepBody title={t.newMailbox.senderTitle} lead={t.newMailbox.senderLead}>
             <MailboxForm
               key={mailbox.id}
               config={config}
@@ -418,7 +414,7 @@ export function NewMailboxPage() {
               draft={senderDraft ?? undefined}
               onDraft={setSenderDraft}
               isShort
-              submitLabel="次へ"
+              submitLabel={t.common.next}
               onSaved={() => {
                 setSenderDraft(null);
                 go("done");

@@ -1,5 +1,6 @@
 import { PlugZap } from "lucide-react";
 import { Link } from "react-router-dom";
+import { t } from "../../lib/i18n";
 
 type SetupNoticeProps = { title: string; description: string; to?: string; action?: string };
 
@@ -7,7 +8,7 @@ export function SetupNotice({
   title,
   description,
   to = "/mailboxes/new",
-  action = "Resendとつなぐ"
+  action = t.common.connect
 }: SetupNoticeProps) {
   return (
     <div className="flex h-full items-center justify-center p-6 text-center">

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { formatShortDateTime } from "../../lib/format";
 import { Dialog } from "./dialog";
+import { t } from "../../lib/i18n";
 
 function at(days: number, hour: number) {
   const date = new Date();
@@ -13,9 +14,9 @@ function choices() {
   const now = new Date();
   const untilMonday = (8 - now.getDay()) % 7 || 7;
   return [
-    ...(now.getHours() < 17 ? [{ label: "今日の夕方", date: at(0, 18) }] : []),
-    { label: "明日の朝", date: at(1, 8) },
-    ...(untilMonday > 1 ? [{ label: "来週の月曜の朝", date: at(untilMonday, 8) }] : [])
+    ...(now.getHours() < 17 ? [{ label: t.snoozeDialog.thisEvening, date: at(0, 18) }] : []),
+    { label: t.snoozeDialog.tomorrow, date: at(1, 8) },
+    ...(untilMonday > 1 ? [{ label: t.snoozeDialog.nextMonday, date: at(untilMonday, 8) }] : [])
   ];
 }
 
@@ -36,7 +37,7 @@ export function SnoozeDialog({ onPick, onClose }: SnoozeDialogProps) {
   }
 
   return (
-    <Dialog title="いつ受信トレイに戻しますか？" onClose={onClose}>
+    <Dialog title={t.snoozeDialog.title} onClose={onClose}>
       <div className="mt-3 space-y-1">
         {choices().map(({ label, date }) => (
           <button
@@ -57,7 +58,7 @@ export function SnoozeDialog({ onPick, onClose }: SnoozeDialogProps) {
         className="mt-3 border-t border-line pt-4"
       >
         <label htmlFor="snooze-until" className="mb-1.5 block text-sm font-medium">
-          日時を選ぶ
+          {t.snoozeDialog.choose}
         </label>
         <div className="flex gap-2">
           <input
@@ -71,9 +72,9 @@ export function SnoozeDialog({ onPick, onClose }: SnoozeDialogProps) {
             }}
             className="field min-w-0 flex-1"
           />
-          <button className="btn btn-primary">決定</button>
+          <button className="btn btn-primary">{t.snoozeDialog.confirm}</button>
         </div>
-        {error && <p className="mt-2 text-xs text-danger">これからの日時を選んでください。</p>}
+        {error && <p className="mt-2 text-xs text-danger">{t.snoozeDialog.pastTime}</p>}
       </form>
     </Dialog>
   );

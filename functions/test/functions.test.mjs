@@ -1,5 +1,8 @@
 // Fakes only Resend; the database and storage are the Appwrite project in .env.local.
 // Temporary users and their data are deleted at the end. Run: npm run test:functions
+import { readFileSync, readdirSync } from "node:fs";
+import { en } from "../src/locales/en.js";
+import { ja } from "../src/locales/ja.js";
 import assert from "node:assert/strict";
 import { createHmac, randomBytes } from "node:crypto";
 import { after, before, test } from "node:test";
@@ -143,6 +146,41 @@ after(async () => {
     await db.deleteRow({ databaseId, tableId: "resend_configs", rowId: userId }).catch(() => {});
     await users.delete({ userId });
   }
+});
+
+test("languages", async (t) => {
+  await t.test("both languages have the same texts, and every key exists", () => {
+    const kinds = (texts) => Object.fromEntries(Object.entries(texts).map(([key, text]) => [key, typeof text]));
+    assert.deepEqual(kinds(en), kinds(ja));
+    const folder = new URL("../src/", import.meta.url);
+    const source = readdirSync(folder)
+      .filter((name) => name.endsWith(".js"))
+      .map((name) => readFileSync(new URL(name, folder), "utf8"))
+      .join("\n");
+    const used = [
+      ...source.matchAll(
+        /(?:HttpError\([^"]*?|say\((?:row\.)?lang, |message: \{ key: |requireOwn\([^"]*"\w+", [^"]*)"(\w+)"/g
+      )
+    ];
+    assert.ok(used.length > 60);
+    for (const [, key] of used) assert.ok(key in ja, key);
+  });
+
+  await t.test("errors follow the language of the request", async () => {
+    const ask = async (lang) =>
+      (
+        await run(api, {
+          method: "PUT",
+          path: "/labels",
+          userId: alice,
+          body: {},
+          headers: { "x-resender-lang": lang }
+        })
+      ).data.error;
+    assert.equal(await ask("en"), en.badLabelName);
+    assert.equal(await ask("ja"), ja.badLabelName);
+    assert.equal(await ask("constructor"), ja.badLabelName);
+  });
 });
 
 test("settings", async (t) => {
@@ -674,6 +712,12 @@ test("push subscriptions", async (t) => {
     assert.equal((await list("push_subscriptions", alice)).length, 1);
     assert.equal((await call(alice, "POST /push/test", { endpoint })).status, 200);
     assert.equal(pushes.at(-1).tag, "test");
+    assert.equal(pushes.at(-1).title, ja.pushTestTitle);
+    const english = (method, path) =>
+      run(api, { method, path, userId: alice, body: { endpoint, keys }, headers: { "x-resender-lang": "en" } });
+    await english("PUT", "/push");
+    await english("POST", "/push/test");
+    assert.equal(pushes.at(-1).title, en.pushTestTitle);
   });
   await t.test("shows the sender and subject, and where to open", async () => {
     resendMock.set("GET /emails/receiving/push-1", [

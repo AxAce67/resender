@@ -1,4 +1,5 @@
 import type { JSONContent } from "@tiptap/react";
+import { t } from "./i18n";
 
 export const textToDoc = (text: string): JSONContent => ({
   type: "doc",
@@ -15,7 +16,7 @@ function inlineText(nodes: JSONContent[] = []) {
   return nodes
     .map((node, index) => {
       if (node.type === "hardBreak") return "\n";
-      if (node.type === "mailImage") return "[画像]";
+      if (node.type === "mailImage") return t.richText.image;
       const text = node.text ?? "";
       const href = linkOf(node);
       if (!href) return text;

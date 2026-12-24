@@ -28,6 +28,7 @@ import { mailboxIds, readMailboxes } from "./mailboxes.js";
 import { applyFilters, listOwn } from "./rules.js";
 import { judge } from "./spam.js";
 import { readUnsubscribe } from "./unsubscribe.js";
+import { say } from "./i18n.js";
 
 const TOLERANCE_SECONDS = 5 * 60;
 const MAX_HTML_CHARS = 4 * 1024 * 1024;
@@ -234,12 +235,12 @@ export default async ({ req, res, log, error }) => {
       await sendPush(
         db,
         userId,
-        {
+        (lang) => ({
           title: from.match(/^"?(.+?)"?\s*<[^<>]*>$/)?.[1] ?? from,
-          body: email.subject || "(件名なし)",
+          body: email.subject || say(lang, "noSubject"),
           url: `/inbox?${new URLSearchParams({ open: threadId ?? rowId })}`,
           tag: rowId
-        },
+        }),
         error
       );
     }

@@ -7,6 +7,7 @@ import { AccountSettings, BlockedSettings, DisplaySettings } from "../settings/g
 import { FilterSettings, LabelSettings } from "../settings/rule-settings";
 import { settingsSections } from "../settings/sections";
 import { MailboxSettings } from "../settings/mailbox-settings";
+import { t } from "../../lib/i18n";
 
 const TemplateSettings = lazy(() =>
   import("../settings/template-settings").then(({ TemplateSettings }) => ({ default: TemplateSettings }))
@@ -33,10 +34,10 @@ export function SettingsPage() {
   return (
     <div className="grid h-full min-h-0 lg:grid-cols-[248px_minmax(0,1fr)]">
       <nav
-        aria-label="設定の項目"
+        aria-label={t.settingsPage.sections}
         className={`min-h-0 overflow-y-auto border-line px-3 py-5 lg:block lg:border-r ${section ? "hidden" : ""}`}
       >
-        <h1 className="px-3 pb-3 text-xl font-bold lg:text-base">設定</h1>
+        <h1 className="px-3 pb-3 text-xl font-bold lg:text-base">{t.common.settings}</h1>
         <ul className="space-y-0.5">
           {settingsSections.map(({ id, label, icon: Icon }) => (
             <li key={id}>
@@ -54,7 +55,7 @@ export function SettingsPage() {
                 <span className="flex-1">{label}</span>
                 {id === "connection" && connection && connection.key !== "unreachable" && !isReceiving(connection) && (
                   <span className="rounded-full bg-ink px-2 py-0.5 text-[0.6875rem] font-semibold text-surface">
-                    未完了
+                    {t.settingsPage.unfinished}
                   </span>
                 )}
                 <ChevronRight size={17} aria-hidden className="text-muted lg:hidden" />
@@ -65,12 +66,12 @@ export function SettingsPage() {
       </nav>
       <div className={`min-h-0 overflow-y-auto lg:block ${section ? "" : "hidden"}`}>
         <div className="mx-auto max-w-2xl px-5 pt-4 pb-16 sm:px-8 lg:pt-9">
-          <h1 className="sr-only lg:hidden">設定</h1>
+          <h1 className="sr-only lg:hidden">{t.common.settings}</h1>
           <Link to="/settings" className="btn mb-5 -ml-3 border-transparent px-3 lg:hidden">
             <ArrowLeft size={17} />
-            設定
+            {t.common.settings}
           </Link>
-          <Suspense key={current.id} fallback={<p className="text-sm text-muted">読み込み中...</p>}>
+          <Suspense key={current.id} fallback={<p className="text-sm text-muted">{t.common.loading}</p>}>
             <Content />
           </Suspense>
         </div>

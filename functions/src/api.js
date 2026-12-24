@@ -14,6 +14,7 @@ import {
   saveMailboxes, storeConfig
 } from "./mailboxes.js";
 import { applyFilterToExisting, deleteFilter, deleteLabel, requireOwn, saveFilter, saveLabel } from "./rules.js";
+import { say, toLang } from "./i18n.js";
 
 const FOLDERS = ["inbox", "sent", "snoozed", "archive", "spam", "trash"];
 const WEBHOOK_SECRET = /^whsec_[A-Za-z0-9+/]+={0,2}$/;
@@ -23,7 +24,7 @@ const trimmed = (value) => (typeof value === "string" ? value.trim() : "");
 function addresses(value, label) {
   const list = value ?? [];
   if (!Array.isArray(list) || list.length > 50 || list.some((v) => typeof v !== "string" || !v.includes("@") || v.length > 512)) {
-    throw new HttpError(400, `${label}の形式が正しくありません。`);
+    throw new HttpError(400, "badAddresses", label);
   }
   return list;
 }
@@ -37,9 +38,9 @@ async function saveConfig({ db, userId, body }) {
   const webhookSecret = trimmed(body.webhookSecret);
   const domains = domain || !current ? addDomain(current?.domains ?? [], domain) : current.domains;
 
-  if (!apiKey && !current?.api_key) throw new HttpError(400, "Resend APIキーを入力してください。");
+  if (!apiKey && !current?.api_key) throw new HttpError(400, "enterResendKey");
   if (webhookSecret && !WEBHOOK_SECRET.test(webhookSecret)) {
-    throw new HttpError(400, "Webhookシークレットは whsec_ で始まる値を入力してください。");
+    throw new HttpError(400, "badWebhookSecret");
   }
 
   const mailboxes = readMailboxes(current);
@@ -54,8 +55,8 @@ async function saveConfig({ db, userId, body }) {
 async function removeDomain({ db, userId, body }) {
   const row = await getRowOrNull(db, "resend_configs", userId);
   const domains = (row?.domains ?? []).filter((domain) => domain !== body.domain);
-  if (!row || domains.length === row.domains.length) throw new HttpError(404, "ドメインが見つかりません。");
-  if (!domains.length) throw new HttpError(400, "最後のドメインは外せません。先に別のドメインを追加してください。");
+  if (!row || domains.length === row.domains.length) throw new HttpError(404, "domainNotFound");
+  if (!domains.length) throw new HttpError(400, "lastDomain");
   const mailboxes = readMailboxes(row).filter((mailbox) => mailbox.domain !== body.domain);
   if (!mailboxes.length) mailboxes.push(newMailbox(userId, domains[0]));
   return publicConfig(await saveMailboxes(db, userId, mailboxes, { domains }), userId);
@@ -63,13 +64,13 @@ async function removeDomain({ db, userId, body }) {
 
 async function requireConfig(db, userId) {
   const row = await getRowOrNull(db, "resend_configs", userId);
-  if (!row?.api_key) throw new HttpError(400, "先に設定画面でResend APIキーを登録してください。");
+  if (!row?.api_key) throw new HttpError(400, "addKeyFirst");
   return { ...row, apiKey: decrypt(row.api_key, userId) };
 }
 
 async function loadAttachments(storage, userId, fileIds) {
   if (!Array.isArray(fileIds) || fileIds.length > 50 || fileIds.some((id) => typeof id !== "string")) {
-    throw new HttpError(400, "添付ファイルの指定が正しくありません。");
+    throw new HttpError(400, "badAttachments");
   }
   const files = await Promise.all(
     fileIds.map(async (fileId) => {
@@ -79,13 +80,13 @@ async function loadAttachments(storage, userId, fileIds) {
       });
       // This reads with server privileges, so check here that the file belongs to the user
       if (!file?.$permissions.includes(Permission.read(Role.user(userId)))) {
-        throw new HttpError(400, "添付ファイルが見つかりません。");
+        throw new HttpError(400, "attachmentNotFound");
       }
       return file;
     })
   );
   if (files.reduce((sum, file) => sum + Number(file.sizeOriginal), 0) > MAX_FILE_BYTES) {
-    throw new HttpError(400, "添付ファイルは合計25MB以下にしてください。");
+    throw new HttpError(400, "attachmentsTooLarge");
   }
   return Promise.all(
     files.map(async (file) => ({
@@ -95,34 +96,34 @@ async function loadAttachments(storage, userId, fileIds) {
   );
 }
 
-async function send({ db, storage, users, userId, body, error }) {
-  const to = addresses(body.to, "宛先");
+async function send({ db, storage, users, userId, body, lang, error }) {
+  const to = addresses(body.to, say(lang, "to"));
   const cc = addresses(body.cc, "Cc");
   const bcc = addresses(body.bcc, "Bcc");
   const requestId = trimmed(body.requestId);
   const fromLocal = localPart(body.fromLocal);
   const text = typeof body.text === "string" ? body.text : "";
   const html = typeof body.html === "string" ? body.html : "";
-  if (text.length + html.length > MAX_BODY_CHARS) throw new HttpError(400, "本文が長すぎます。");
-  const subject = trimmed(body.subject) || "(件名なし)";
-  if (!to.length) throw new HttpError(400, "宛先を1件以上入力してください。");
-  if (!requestId) throw new HttpError(400, "requestId が必要です。");
+  if (text.length + html.length > MAX_BODY_CHARS) throw new HttpError(400, "bodyTooLong");
+  const subject = trimmed(body.subject) || say(lang, "noSubject");
+  if (!to.length) throw new HttpError(400, "noRecipient");
+  if (!requestId) throw new HttpError(400, "noRequestId");
 
   let scheduledAt = null;
   if (body.scheduledAt) {
     const time = new Date(body.scheduledAt).getTime();
-    if (!(time > Date.now())) throw new HttpError(400, "予約日時には未来の日時を指定してください。");
-    if (body.fileIds?.length || body.inlineFileIds?.length) throw new HttpError(400, "予約送信では、添付ファイルと画像を利用できません。");
+    if (!(time > Date.now())) throw new HttpError(400, "pastSchedule");
+    if (body.fileIds?.length || body.inlineFileIds?.length) throw new HttpError(400, "noScheduledFiles");
     scheduledAt = new Date(time).toISOString();
   }
 
   const config = await requireConfig(db, userId);
   const mailbox = readMailboxes(config).find(({ id }) => id === body.mailboxId);
-  if (!mailbox) throw new HttpError(400, "差出人の受信箱が見つかりません。選び直してください。");
+  if (!mailbox) throw new HttpError(400, "senderMailboxNotFound");
   let parent = null;
   if (body.replyToId) {
     parent = await getRowOrNull(db, "emails", String(body.replyToId));
-    if (parent?.user_id !== userId) throw new HttpError(400, "返信元のメールが見つかりません。");
+    if (parent?.user_id !== userId) throw new HttpError(400, "parentNotFound");
     if (!parent.message_id && parent.resend_id) {
       parent.message_id = await fillMessageId(db, config.apiKey, parent).catch(() => null);
     }
@@ -166,7 +167,7 @@ async function send({ db, storage, users, userId, body, error }) {
     }
   });
   if (!sent.ok) {
-    throw new HttpError(sent.status >= 500 ? 502 : 400, `Resendが送信を受け付けませんでした: ${sent.data.message ?? sent.status}`);
+    throw new HttpError(sent.status >= 500 ? 502 : 400, "sendRefused", sent.data.message ?? sent.status);
   }
 
   // The email is already sent, even if something below fails. An error would invite a second send, so report it through "saved".
@@ -237,14 +238,14 @@ async function send({ db, storage, users, userId, body, error }) {
 async function cancelScheduled({ db, userId, body }) {
   const email = await getRowOrNull(db, "emails", String(body.id ?? ""));
   if (email?.user_id !== userId || !email.scheduled_at || !email.resend_id) {
-    throw new HttpError(404, "予約したメールが見つかりません。");
+    throw new HttpError(404, "scheduledNotFound");
   }
   const { apiKey } = await requireConfig(db, userId);
   const canceled = await resend(apiKey, `/emails/${email.resend_id}/cancel`, { method: "POST" });
   if (!canceled.ok) {
     const current = await resend(apiKey, `/emails/${email.resend_id}`);
     if (current.data.last_event !== "canceled") {
-      throw new HttpError(400, `予約を取り消せませんでした: ${canceled.data.message ?? canceled.status}`);
+      throw new HttpError(400, "cancelFailed", canceled.data.message ?? canceled.status);
     }
   }
 
@@ -281,9 +282,9 @@ async function saveSenders({ db, userId, body }) {
   const { addresses: list, rule } = body;
   const valid = (value) => typeof value === "string" && value.length <= 320 && /^[^\s<>@]*@[^\s<>@]+\.[^\s<>@]+$/.test(value);
   if (!Array.isArray(list) || !list.length || list.length > 100 || !list.every(valid)) {
-    throw new HttpError(400, "差出人のアドレスが正しくありません。");
+    throw new HttpError(400, "badSender");
   }
-  if (rule !== null && rule !== "blocked" && rule !== "allowed") throw new HttpError(400, "指定が正しくありません。");
+  if (rule !== null && rule !== "blocked" && rule !== "allowed") throw new HttpError(400, "badSenderRule");
 
   const unique = [...new Set(list.map(bareAddress))];
   for (let i = 0; i < unique.length; i += 10) {
@@ -306,7 +307,7 @@ async function saveSenders({ db, userId, body }) {
 async function updateEmails({ db, userId, body }) {
   const { ids, changes } = body;
   if (!Array.isArray(ids) || !ids.length || ids.length > 500 || ids.some((id) => typeof id !== "string")) {
-    throw new HttpError(400, "対象のメールを指定してください。");
+    throw new HttpError(400, "noEmailsChosen");
   }
   const data = {};
   for (const key of ["is_read", "is_starred"]) {
@@ -316,20 +317,20 @@ async function updateEmails({ db, userId, body }) {
   if (changes?.snoozed_until === null) data.snoozed_until = null;
   else if (changes?.snoozed_until !== undefined) {
     const time = new Date(changes.snoozed_until).getTime();
-    if (Number.isNaN(time)) throw new HttpError(400, "変更内容が正しくありません。");
+    if (Number.isNaN(time)) throw new HttpError(400, "badChange");
     data.snoozed_until = new Date(time).toISOString();
   }
   const { id: labelId, on } = changes?.label ?? {};
   if (labelId !== undefined) {
-    if (typeof on !== "boolean") throw new HttpError(400, "変更内容が正しくありません。");
-    await requireOwn(db, "labels", userId, labelId, "ラベルが見つかりません。");
+    if (typeof on !== "boolean") throw new HttpError(400, "badChange");
+    await requireOwn(db, "labels", userId, labelId, "labelNotFound");
   }
   const changesFor = (row) => {
     if (labelId === undefined) return data;
     const others = (row.labels ?? []).filter((id) => id !== labelId);
     return { ...data, labels: on ? [...others, labelId] : others };
   };
-  if (!Object.keys(data).length && labelId === undefined) throw new HttpError(400, "変更内容が正しくありません。");
+  if (!Object.keys(data).length && labelId === undefined) throw new HttpError(400, "badChange");
 
   for (let i = 0; i < ids.length; i += 50) {
     const { rows } = await db.listRows({
@@ -357,7 +358,7 @@ async function deleteForever({ db, storage, userId, body }) {
   const { ids, folder } = body;
   const isAll = ids === undefined;
   if (isAll ? !["trash", "spam"].includes(folder) : !Array.isArray(ids) || !ids.length || ids.length > 100 || ids.some((id) => typeof id !== "string")) {
-    throw new HttpError(400, "対象のメールを指定してください。");
+    throw new HttpError(400, "noEmailsChosen");
   }
   const deadline = Date.now() + 15_000;
   for (;;) {
@@ -444,26 +445,27 @@ const routes = {
 };
 
 export default async ({ req, res, error }) => {
+  const lang = toLang(req.headers["x-resender-lang"]);
   try {
     const userId = req.headers["x-appwrite-user-id"];
-    if (!userId) throw new HttpError(401, "ログインしてください。");
+    if (!userId) throw new HttpError(401, "logIn");
     const route = routes[`${req.method} ${req.path}`];
-    if (!route) throw new HttpError(404, "Not found");
+    if (!route) throw new HttpError(404, "unknownRoute");
 
     let body = {};
     if (req.method !== "GET" && req.bodyText) {
       try {
         body = JSON.parse(req.bodyText) ?? {};
       } catch {
-        throw new HttpError(400, "Invalid JSON");
+        throw new HttpError(400, "badRequest");
       }
     }
 
-    const context = { ...services(req), userId, body, error };
+    const context = { ...services(req), userId, body, lang, error };
     return res.json(await route(context));
   } catch (e) {
-    if (e instanceof HttpError) return res.json({ error: e.message }, e.status);
+    if (e instanceof HttpError) return res.json({ error: say(lang, e.message, ...e.args) }, e.status);
     error(e.stack ?? String(e));
-    return res.json({ error: "サーバーでエラーが発生しました。" }, 500);
+    return res.json({ error: say(lang, "serverError") }, 500);
   }
 };

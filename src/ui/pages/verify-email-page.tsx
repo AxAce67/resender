@@ -2,37 +2,12 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { account, toErrorMessage } from "../../lib/appwrite";
 import { useAuth } from "../../lib/auth-context";
-import { usePageLang } from "../../lib/use-page-lang";
+import { lang, t } from "../../lib/i18n";
 import { AuthLayout } from "../components/auth-layout";
-
-const texts = {
-  ja: {
-    title: "メールアドレスの確認",
-    confirm: "メールアドレスを確認する",
-    done: "メールアドレスを確認しました。",
-    badLink: "リンクが正しくありません。",
-    resend: "確認メールをもう一度送る",
-    resent: "確認メールを送りました。届いたメールのボタンを押してください。",
-    toInbox: "受信トレイへ",
-    toLogin: "ログインへ"
-  },
-  en: {
-    title: "Confirm your email address",
-    confirm: "Confirm email address",
-    done: "Your email address is confirmed.",
-    badLink: "This link isn’t valid.",
-    resend: "Send the email again",
-    resent: "We sent a new email. Use the button in it to confirm your address.",
-    toInbox: "Go to inbox",
-    toLogin: "Go to log in"
-  }
-};
 
 export function VerifyEmailPage() {
   const { user, refreshUser } = useAuth();
   const [searchParams] = useSearchParams();
-  const lang = usePageLang();
-  const t = texts[lang];
   const userId = searchParams.get("userId");
   const secret = searchParams.get("secret");
   const [status, setStatus] = useState<"idle" | "working" | "done" | "resent">("idle");
@@ -47,7 +22,7 @@ export function VerifyEmailPage() {
       await action();
       setStatus(next);
     } catch (e) {
-      setError(toErrorMessage(e, lang));
+      setError(toErrorMessage(e));
       setStatus("idle");
     }
   }
@@ -62,17 +37,20 @@ export function VerifyEmailPage() {
     );
 
   return (
-    <AuthLayout title={t.title} footer={<Link to={user ? "/inbox" : "/login"}>{user ? t.toInbox : t.toLogin}</Link>}>
+    <AuthLayout
+      title={t.verifyEmail.title}
+      footer={<Link to={user ? "/inbox" : "/login"}>{user ? t.verifyEmail.toInbox : t.verifyEmail.toLogin}</Link>}
+    >
       {status === "done" || status === "resent" ? (
         <p role="status" className="alert">
-          {status === "done" ? t.done : t.resent}
+          {status === "done" ? t.verifyEmail.done : t.verifyEmail.resent}
         </p>
       ) : (
         <div className="space-y-4">
-          {(error || !hasLink) && <p className="alert text-danger">{error ?? t.badLink}</p>}
+          {(error || !hasLink) && <p className="alert text-danger">{error ?? t.verifyEmail.badLink}</p>}
           {canResend ? (
             <button onClick={() => void onResend()} disabled={status === "working"} className="btn btn-primary w-full">
-              {t.resend}
+              {t.verifyEmail.resend}
             </button>
           ) : (
             hasLink && (
@@ -81,7 +59,7 @@ export function VerifyEmailPage() {
                 disabled={status === "working"}
                 className="btn btn-primary w-full"
               >
-                {t.confirm}
+                {t.verifyEmail.confirm}
               </button>
             )
           )}

@@ -29,42 +29,43 @@ import { AccountMenu } from "../components/account-menu";
 import { Brand } from "../components/brand";
 import { CommandPalette } from "../components/command-palette";
 import { SearchForm } from "../components/search-form";
+import { t } from "../../lib/i18n";
 
 const folders = [
-  { label: "受信トレイ", href: "/inbox", icon: Inbox },
-  { label: "スター付き", href: "/starred", icon: Star },
-  { label: "スヌーズ中", href: "/snoozed", icon: Clock },
-  { label: "下書き", href: "/drafts", icon: FileText },
-  { label: "送信済み", href: "/sent", icon: Send },
-  { label: "アーカイブ", href: "/archive", icon: Archive },
-  { label: "迷惑メール", href: "/spam", icon: ShieldAlert },
-  { label: "ゴミ箱", href: "/trash", icon: Trash2 }
+  { label: t.common.inbox, href: "/inbox", icon: Inbox },
+  { label: t.common.starred, href: "/starred", icon: Star },
+  { label: t.common.snoozed, href: "/snoozed", icon: Clock },
+  { label: t.common.drafts, href: "/drafts", icon: FileText },
+  { label: t.common.sent, href: "/sent", icon: Send },
+  { label: t.common.archive, href: "/archive", icon: Archive },
+  { label: t.common.spam, href: "/spam", icon: ShieldAlert },
+  { label: t.common.trash, href: "/trash", icon: Trash2 }
 ];
 
 const pageTitles: Record<string, string> = {
   ...Object.fromEntries(folders.map(({ href, label }) => [href, label])),
-  "/compose": "作成",
-  "/settings": "設定",
-  "/search": "検索"
+  "/compose": t.layout.compose,
+  "/settings": t.common.settings,
+  "/search": t.common.search
 };
 
 const shortcuts = [
-  ["⌘ / Ctrl + K", "移動先や操作を探す"],
-  ["/", "検索する"],
-  ["c", "メールを作成する"],
-  ["⌘ / Ctrl + Enter", "作成中のメールを送信する"],
-  ["j / k", "次 / 前のメールを開く"],
-  ["e", "アーカイブする・元に戻す"],
-  ["#", "ゴミ箱に移動する"],
-  ["!", "迷惑メールにする"],
-  ["b", "スヌーズする"],
-  ["l", "ラベルを付ける・外す"],
-  ["s", "スターを付ける・外す"],
-  ["Shift + U", "未読にする"],
-  ["r / a / f", "返信 / 全員に返信 / 転送"],
-  ["x", "開いているメールを選択する"],
-  ["Esc", "選択を解除する・一覧に戻る"],
-  ["?", "この一覧を開く"]
+  ["⌘ / Ctrl + K", t.common.findAction],
+  ["/", t.common.runSearch],
+  ["c", t.layout.keyCompose],
+  ["⌘ / Ctrl + Enter", t.layout.keySend],
+  ["j / k", t.layout.keyNextPrevious],
+  ["e", t.layout.keyArchive],
+  ["#", t.layout.keyTrash],
+  ["!", t.layout.keySpam],
+  ["b", t.layout.keySnooze],
+  ["l", t.layout.keyLabel],
+  ["s", t.layout.keyStar],
+  ["Shift + U", t.layout.keyUnread],
+  ["r / a / f", t.layout.replyKeys],
+  ["x", t.layout.keySelect],
+  ["Esc", t.layout.keyEscape],
+  ["?", t.layout.keyHelp]
 ];
 
 const Count = ({ value }: { value: number | undefined }) =>
@@ -87,7 +88,7 @@ function Sidebar({ counts, mailboxId, composePath }: SidebarProps) {
         <Brand />
       </Link>
       <Link to={composePath} className="btn btn-primary mb-4">
-        <PenLine size={17} /> 作成
+        <PenLine size={17} /> {t.layout.compose}
       </Link>
       <nav className="-mx-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1 pb-3">
         {folders.map(({ label, href, icon: Icon }) => (
@@ -120,12 +121,12 @@ function Sidebar({ counts, mailboxId, composePath }: SidebarProps) {
             {href === "/inbox" && mailboxes.length > 0 && (
               <Link to="/mailboxes/new" className={`${linkClass({ isActive: false })} pl-10.5`}>
                 <Plus size={15} className="-mr-1.5" />
-                受信箱を追加
+                {t.common.addMailbox}
               </Link>
             )}
           </Fragment>
         ))}
-        {labels.length > 0 && <p className="px-3 pt-4 pb-1 text-xs font-semibold text-muted">ラベル</p>}
+        {labels.length > 0 && <p className="px-3 pt-4 pb-1 text-xs font-semibold text-muted">{t.common.labels}</p>}
         {labels.map(({ $id, name, color }) => (
           <NavLink key={$id} to={`/label/${$id}`} className={linkClass}>
             <span aria-hidden className="mx-[3px] size-3 shrink-0 rounded-full" style={{ backgroundColor: color }} />
@@ -135,7 +136,7 @@ function Sidebar({ counts, mailboxId, composePath }: SidebarProps) {
       </nav>
       <div className="space-y-0.5 border-t border-line pt-3">
         <NavLink to="/settings" className={linkClass}>
-          <Settings size={18} /> 設定
+          <Settings size={18} /> {t.common.settings}
         </NavLink>
         <AccountMenu />
       </div>
@@ -161,7 +162,7 @@ export function MainLayout() {
   const pageTitle =
     pageTitles[pathname.startsWith("/settings") ? "/settings" : pathname] ??
     labels?.find(({ $id }) => pathname === `/label/${$id}`)?.name ??
-    "メール";
+    t.layout.mail;
   const mailboxId = new URLSearchParams(search).get("box") ?? "";
   const composePath = mailboxId ? `/compose?box=${mailboxId}` : "/compose";
   const sidebarCounts = { ...counts?.byMailbox, "/inbox": unread, "/drafts": counts?.drafts, "/sent": counts?.failed };
@@ -199,7 +200,7 @@ export function MainLayout() {
 
       <dialog
         ref={drawer}
-        aria-label="メニュー"
+        aria-label={t.layout.menu}
         onClick={(event) => {
           if (event.target === event.currentTarget || (event.target as Element).closest("a")) {
             event.currentTarget.close();
@@ -216,22 +217,22 @@ export function MainLayout() {
             isMailOpen ? "hidden" : "flex"
           }`}
         >
-          <button onClick={() => drawer.current?.showModal()} aria-label="メニュー" className="icon-btn lg:hidden">
+          <button onClick={() => drawer.current?.showModal()} aria-label={t.layout.menu} className="icon-btn lg:hidden">
             <Menu size={20} />
           </button>
           <SearchForm />
           <button
             onClick={() => setIsPaletteOpen(true)}
-            title="移動先や操作を探す（⌘K / Ctrl+K）"
+            title={t.layout.paletteHint}
             className="btn ml-auto hidden h-9 px-3 text-xs text-muted lg:inline-flex"
           >
             <Command size={14} />
-            移動と操作
+            {t.common.goTo}
           </button>
           <button
             onClick={() => help.current?.showModal()}
-            aria-label="キーボードショートカット"
-            title="キーボードショートカット"
+            aria-label={t.layout.shortcuts}
+            title={t.layout.shortcuts}
             className="icon-btn hidden lg:inline-flex"
           >
             <Keyboard size={19} />
@@ -243,13 +244,13 @@ export function MainLayout() {
       </div>
 
       {pathname !== "/compose" && !pathname.startsWith("/settings") && !isMailOpen && (
-        <nav aria-label="メールの作成">
+        <nav aria-label={t.layout.composing}>
           <Link
             to={composePath}
-            aria-label="メールを作成"
+            aria-label={t.layout.composeMail}
             className="btn btn-primary fixed right-4 bottom-5 z-20 h-13 rounded-2xl px-5 shadow-lg lg:hidden"
           >
-            <PenLine size={18} /> 作成
+            <PenLine size={18} /> {t.layout.compose}
           </Link>
         </nav>
       )}
@@ -265,9 +266,9 @@ export function MainLayout() {
         <div className="p-5">
           <div className="flex items-center justify-between">
             <h2 id="shortcut-title" className="text-base font-bold">
-              キーボードショートカット
+              {t.layout.shortcuts}
             </h2>
-            <button onClick={() => help.current?.close()} aria-label="閉じる" className="icon-btn">
+            <button onClick={() => help.current?.close()} aria-label={t.common.close} className="icon-btn">
               <X size={18} />
             </button>
           </div>

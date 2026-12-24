@@ -2,6 +2,7 @@
 import { Query } from "node-appwrite";
 import { DB, bareAddress, getRowOrNull, readOnly, stableId } from "./lib.js";
 import { sendPush } from "./push.js";
+import { say } from "./i18n.js";
 
 const statuses = {
   "email.delivered": "delivered",
@@ -119,12 +120,12 @@ export async function recordDelivery(db, userId, event, error) {
     await sendPush(
       db,
       userId,
-      {
-        title: "メールが届きませんでした",
-        body: `${failedTo.join("、")}\n${email.subject || "(件名なし)"}`,
+      (lang) => ({
+        title: say(lang, "pushBounced"),
+        body: `${failedTo.join(say(lang, "listSeparator"))}\n${email.subject || say(lang, "noSubject")}`,
         url: `/sent?${new URLSearchParams({ open: email.thread_id })}`,
         tag: emailId
-      },
+      }),
       error
     );
   }

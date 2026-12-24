@@ -4,11 +4,12 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useMailboxes } from "../../lib/mailboxes";
 import { describeFilters, hasSearch, readSearch, searchPath } from "../../lib/search";
 import { FormField } from "./form-field";
+import { t } from "../../lib/i18n";
 
 const periods = [
-  { label: "1週間以内", days: 7 },
-  { label: "1か月以内", days: 30 },
-  { label: "1年以内", days: 365 }
+  { label: t.searchForm.week, days: 7 },
+  { label: t.searchForm.month, days: 30 },
+  { label: t.searchForm.year, days: 365 }
 ];
 
 function daysAgo(days: number) {
@@ -88,8 +89,8 @@ function SearchFields({ filters }: { filters: ReturnType<typeof readSearch> }) {
         data-mail-search
         maxLength={200}
         defaultValue={filters.text}
-        placeholder="メールを検索"
-        aria-label="メールを検索"
+        placeholder={t.searchForm.searchMail}
+        aria-label={t.searchForm.searchMail}
         className="field pr-12 pl-10"
       />
       <button
@@ -98,8 +99,8 @@ function SearchFields({ filters }: { filters: ReturnType<typeof readSearch> }) {
         onClick={() => setIsOpen(!isOpen)}
         aria-expanded={isOpen}
         aria-controls="search-filters"
-        aria-label={activeCount ? `検索を絞り込む（${activeCount}件の条件）` : "検索を絞り込む"}
-        title="検索を絞り込む"
+        aria-label={activeCount ? t.searchForm.filterCount(activeCount) : t.searchForm.filter}
+        title={t.searchForm.filter}
         className={`icon-btn absolute top-0.5 right-1 ${activeCount || isOpen ? "text-ink" : ""}`}
       >
         <SlidersHorizontal size={17} />
@@ -112,29 +113,29 @@ function SearchFields({ filters }: { filters: ReturnType<typeof readSearch> }) {
         <div className="space-y-5">
           <FormField
             name="from"
-            label="差出人"
+            label={t.common.from}
             maxLength={200}
             autoCapitalize="none"
             autoComplete="off"
             defaultValue={filters.from}
-            placeholder="名前かアドレスの一部"
+            placeholder={t.searchForm.partHint}
           />
           <FormField
             name="to"
-            label="宛先"
+            label={t.common.to}
             maxLength={200}
             autoCapitalize="none"
             autoComplete="off"
             defaultValue={filters.to}
-            placeholder="名前かアドレスの一部"
+            placeholder={t.searchForm.partHint}
           />
           {hasMany && (
             <div>
               <label htmlFor="search-box" className="mb-1.5 block text-sm font-medium">
-                受信箱
+                {t.common.mailbox}
               </label>
               <select id="search-box" name="box" defaultValue={filters.mailboxId} className="field">
-                <option value="">すべて</option>
+                <option value="">{t.common.all}</option>
                 {mailboxes.map(({ id, name }) => (
                   <option key={id} value={id}>
                     {name}
@@ -144,27 +145,27 @@ function SearchFields({ filters }: { filters: ReturnType<typeof readSearch> }) {
             </div>
           )}
           <fieldset>
-            <legend className="mb-1.5 text-sm font-medium">期間</legend>
+            <legend className="mb-1.5 text-sm font-medium">{t.searchForm.period}</legend>
             <div className="grid gap-2 sm:grid-cols-2 sm:gap-4">
               <div className="flex items-center gap-2 text-sm">
                 <input
                   name="after"
                   type="date"
-                  aria-label="この日から"
+                  aria-label={t.searchForm.after}
                   defaultValue={filters.after}
                   className="field min-w-0 flex-1"
                 />
-                から
+                {t.searchForm.afterSuffix}
               </div>
               <div className="flex items-center gap-2 text-sm">
                 <input
                   name="before"
                   type="date"
-                  aria-label="この日まで"
+                  aria-label={t.searchForm.before}
                   defaultValue={filters.before}
                   className="field min-w-0 flex-1"
                 />
-                まで
+                {t.searchForm.beforeSuffix}
               </div>
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -183,16 +184,16 @@ function SearchFields({ filters }: { filters: ReturnType<typeof readSearch> }) {
           <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <label className="flex min-h-8 items-center gap-2.5">
               <input type="checkbox" name="file" defaultChecked={filters.hasFile} className="size-4" />
-              添付ファイルあり
+              {t.searchForm.hasFile}
             </label>
             <label className="flex min-h-8 items-center gap-2.5">
               <input type="checkbox" name="unread" defaultChecked={filters.isUnread} className="size-4" />
-              未読のみ
+              {t.common.unreadOnly}
             </label>
           </div>
         </div>
         <div className="mt-5 flex justify-end border-t border-line pt-4">
-          <button className="btn btn-primary px-6">検索</button>
+          <button className="btn btn-primary px-6">{t.common.search}</button>
         </div>
       </div>
     </form>

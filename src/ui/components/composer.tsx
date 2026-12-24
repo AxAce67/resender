@@ -36,6 +36,7 @@ import { BodyEditor, EditorToolbar, insertBody, insertImage, replaceSignature, u
 import { MailboxSelect } from "./mailbox-select";
 import { SetupNotice } from "./setup-notice";
 import { TemplateDialog } from "./template-dialog";
+import { locale, t } from "../../lib/i18n";
 
 function parseAddresses(input: string): string[] {
   return splitAddresses(input)
@@ -46,10 +47,10 @@ function parseAddresses(input: string): string[] {
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 
 const titles: Record<DraftKind, string> = {
-  new: "新規メッセージ",
-  reply: "返信",
-  replyAll: "全員に返信",
-  forward: "転送"
+  new: t.composer.newMessage,
+  reply: t.common.reply,
+  replyAll: t.common.replyAll,
+  forward: t.common.forward
 };
 
 const emptyDraft: Draft = {
@@ -76,7 +77,7 @@ const bareAddress = (value: string) => (value.match(/<([^<>]+)>/)?.[1] ?? value)
 
 function plainText(email: Email) {
   if (email.text_body) return email.text_body;
-  if (!email.html_body) return "(本文なし)";
+  if (!email.html_body) return t.common.noBody;
   // Scripts don't run and images don't load in a document made by DOMParser
   const parsed = new DOMParser().parseFromString(email.html_body, "text/html");
   parsed.querySelectorAll("style, script, title").forEach((node) => node.remove());
@@ -113,14 +114,18 @@ function buildDraft(
     (received && findMailbox(mailboxes, received)) ||
     (mailboxes.find(({ id }) => email.mailboxes?.includes(id)) ?? mailboxes[0]);
   const ownAddress = received ? bareAddress(received) : "";
-  const subject = email.subject || "(件名なし)";
+  const subject = email.subject || t.common.noSubject;
   const quoted = plainText(email)
     .split("\n")
     .map((line) => `> ${line}`)
     .join("\n");
-  const body = `${signatureBlock(mailbox)}\n\n---- 元のメッセージ ----\n送信者: ${email.from_address}\n日時: ${new Date(
-    email.date
-  ).toLocaleString("ja-JP")}\n件名: ${subject}\n\n${quoted}`;
+  const body = t.composer.quote(
+    signatureBlock(mailbox),
+    email.from_address,
+    new Date(email.date).toLocaleString(locale),
+    subject,
+    quoted
+  );
 
   if (mode === "resend") {
     return {
@@ -180,7 +185,7 @@ export function Composer({ draftId, emailId, mode, mailboxId, isInline = false, 
     enabled: Boolean(user && canSend),
     queryFn: async (): Promise<Draft> => {
       cancelSend(draftId);
-      if (isSending(draftId)) throw new UserError("このメールは送信中です。");
+      if (isSending(draftId)) throw new UserError(t.composer.alreadySending);
       const unsaved = takeUnsavedDraft(draftId);
       if (unsaved) return { ...unsaved, isUnsaved: true };
       const saved = await getDraft(draftId);
@@ -210,19 +215,18 @@ export function Composer({ draftId, emailId, mode, mailboxId, isInline = false, 
   });
 
   if (!isLoading && !error && !canSend) {
-    return (
-      <SetupNotice
-        title="Resendとつなぐと、メールを送れます"
-        description="ResendのAPIキーと、使いたいアドレスを用意してください。"
-      />
-    );
+    return <SetupNotice title={t.composer.connectTitle} description={t.composer.connectText} />;
   }
   const loadError = error ?? draftQuery.error;
   if (loadError) {
-    return <p className="alert m-6 text-danger">読み込みに失敗しました: {toErrorMessage(loadError)}</p>;
+    return (
+      <p className="alert m-6 text-danger">
+        {t.composer.loadFailed} {toErrorMessage(loadError)}
+      </p>
+    );
   }
   if (!user || !config || !draftQuery.data) {
-    return <p className="p-6 text-sm text-muted">読み込み中...</p>;
+    return <p className="p-6 text-sm text-muted">{t.common.loading}</p>;
   }
   return (
     <ComposeForm
@@ -252,15 +256,15 @@ function useAutosave(userId: string, draftId: string, initial: Draft, draft: Dra
       if (isClosed.current || (!force && content === savedContent.current)) return queue.current;
       const snapshot = latest.current;
       savedContent.current = content;
-      setStatus("保存中...");
+      setStatus(t.common.saving);
       queue.current = queue.current.then(async () => {
         try {
           await saveDraft(userId, draftId, snapshot);
-          setStatus("下書きを保存しました");
+          setStatus(t.composer.saved);
           return true;
         } catch {
           savedContent.current = "";
-          setStatus("下書きを保存できませんでした");
+          setStatus(t.composer.notSaved);
           return false;
         }
       });
@@ -281,8 +285,7 @@ function useAutosave(userId: string, draftId: string, initial: Draft, draft: Dra
       void saveAfterLeaving(userId, draftId, latest.current, save()).then((isSaved) => {
         void queryClient.invalidateQueries({ queryKey: ["drafts"] });
         void queryClient.invalidateQueries({ queryKey: ["sidebar-counts"] });
-        if (!isSaved)
-          notify("書きかけのメールを保存できませんでした", { label: "開く", run: () => reopen(draftId) }, 60_000);
+        if (!isSaved) notify(t.composer.lost, { label: t.composer.open, run: () => reopen(draftId) }, 60_000);
       });
     },
     [save, queryClient, userId, draftId, reopen]
@@ -331,7 +334,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
     change({ mailboxId: id, fromLocal: "" });
     replaceSignature(editor, mailbox.signature, next.signature);
   }
-  const mailboxSelect = <MailboxSelect label="送信に使う受信箱" value={mailbox.id} onChange={onMailbox} />;
+  const mailboxSelect = <MailboxSelect label={t.composer.mailbox} value={mailbox.id} onChange={onMailbox} />;
 
   const form = useRef<HTMLFormElement>(null);
 
@@ -340,7 +343,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
   }, [isInline]);
 
   async function onExpand() {
-    if (!(await save(true))) return setError("下書きを保存できなかったため、広い画面に移れませんでした。");
+    if (!(await save(true))) return setError(t.composer.cannotExpand);
     queryClient.setQueryData<Draft>(["draft", userId, draftId], latest.current);
     navigate(`/compose?${new URLSearchParams({ draft: draftId })}`);
   }
@@ -349,7 +352,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
     if (!files.length) return;
     const total = [...attachments, ...files].reduce((sum, file) => sum + file.size, 0);
     if (total > MAX_ATTACHMENT_BYTES) {
-      setError(`添付ファイルは合計${bytesToLabel(MAX_ATTACHMENT_BYTES)}以下にしてください。`);
+      setError(t.composer.tooLarge(bytesToLabel(MAX_ATTACHMENT_BYTES)));
       return;
     }
     setError(null);
@@ -369,7 +372,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
           rememberImage(fileId, file);
           await insertImage(editor, file, fileId);
         } catch (uploadError) {
-          setError(`${file.name}を添付できませんでした: ${toErrorMessage(uploadError)}`);
+          setError(t.composer.attachFailed(file.name, toErrorMessage(uploadError)));
         } finally {
           setUploading((count) => count - 1);
         }
@@ -381,11 +384,11 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
     const to = parseAddresses(draft.to);
     // Don't send images that were pasted and then removed from the body
     const sent = attachments.filter((file) => !file.isInline || isUsed(file));
-    if (!to.length) return setError("宛先を1件以上入力してください。");
-    if (uploading) return setError("添付ファイルのアップロードが終わるまでお待ちください。");
-    if (scheduledAt && sent.length) return setError("予約送信では、添付ファイルと画像を利用できません。");
+    if (!to.length) return setError(t.composer.noRecipient);
+    if (uploading) return setError(t.composer.stillUploading);
+    if (scheduledAt && sent.length) return setError(t.composer.noScheduledFiles);
     if (scheduledAt && !(new Date(scheduledAt).getTime() > Date.now())) {
-      return setError("送信日時には、これからの日時を指定してください。");
+      return setError(t.composer.pastTime);
     }
 
     setError(null);
@@ -393,7 +396,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
     // Keep a draft first, so it can be restored after an undo or a failed send
     if (!(await save(true))) {
       setIsLeaving(false);
-      return setError("下書きを保存できなかったため、送信していません。接続を確認してやり直してください。");
+      return setError(t.composer.notSent);
     }
     void close();
     queueSend(draftId, {
@@ -431,7 +434,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
 
   const listed = attachments.filter(({ isInline }) => !isInline);
   const addressRows = [
-    { label: "宛先", key: "to" as const },
+    { label: t.common.to, key: "to" as const },
     ...(showCopyFields
       ? [
           { label: "Cc", key: "cc" as const },
@@ -469,14 +472,14 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
         <div className="flex items-center gap-3 pt-2 pr-2 pl-5">
           <h2 className="shrink-0 text-sm font-bold">{titles[draft.kind]}</h2>
           <p className="min-w-0 flex-1 truncate text-xs text-muted">
-            {senderAddress(mailbox, draft.fromLocal, loginLocal)} から送信
+            {t.composer.sendingFrom(senderAddress(mailbox, draft.fromLocal, loginLocal))}
           </p>
           {mailboxSelect}
           <button
             type="button"
             onClick={() => void onExpand()}
-            aria-label="広い画面で書く"
-            title="広い画面で書く（件名や差出人も変えられます）"
+            aria-label={t.composer.expand}
+            title={t.composer.expandHint}
             className="icon-btn"
           >
             <Maximize2 size={16} />
@@ -489,7 +492,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
       <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-5 ${isInline ? "max-h-96" : "sm:px-8"}`}>
         {!isInline && (
           <div className={`${rowClass} text-base focus-within:border-ink sm:text-sm`}>
-            <span className="w-12 shrink-0 text-sm text-muted">差出人</span>
+            <span className="w-12 shrink-0 text-sm text-muted">{t.common.from}</span>
             {mailbox.senderName && (
               <span className="hidden max-w-[35%] shrink-0 truncate sm:inline">{mailbox.senderName}</span>
             )}
@@ -498,7 +501,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
                 <span className="shrink-0">{mailbox.local}</span>
               ) : (
                 <input
-                  aria-label="差出人アドレスの@より前"
+                  aria-label={t.composer.localPart}
                   value={draft.fromLocal}
                   onChange={(event) => change({ fromLocal: event.target.value.trim() })}
                   placeholder={defaultLocal}
@@ -520,10 +523,10 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
               value={draft[key]}
               onChange={(value) => change({ [key]: value })}
               autoFocus={key === "to" && !initial.to}
-              placeholder={label === "宛先" ? "name@example.com, ..." : ""}
+              placeholder={key === "to" ? "name@example.com, ..." : ""}
               className={`${inputClass} w-full`}
             />
-            {label === "宛先" && !showCopyFields && (
+            {key === "to" && !showCopyFields && (
               <button
                 type="button"
                 onClick={() => setShowCopyFields(true)}
@@ -536,7 +539,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
         ))}
         {!isInline && (
           <label className={`${rowClass} focus-within:border-ink`}>
-            <span className="w-12 shrink-0 text-sm text-muted">件名</span>
+            <span className="w-12 shrink-0 text-sm text-muted">{t.common.subject}</span>
             <input
               value={draft.subject}
               onChange={(event) => change({ subject: event.target.value })}
@@ -561,7 +564,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
                     change({ attachments: attachments.filter((item) => item !== file) });
                     void deleteOwnFiles([file]);
                   }}
-                  aria-label={`${file.filename}を外す`}
+                  aria-label={t.composer.removeFile(file.filename)}
                   className="icon-btn size-7"
                 >
                   <X size={14} />
@@ -580,7 +583,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
         )}
         {showSchedule && (
           <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-            <label htmlFor="scheduled-at">送信日時</label>
+            <label htmlFor="scheduled-at">{t.composer.sendTime}</label>
             <input
               id="scheduled-at"
               type="datetime-local"
@@ -588,24 +591,24 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
               onChange={(event) => change({ scheduledAt: event.target.value })}
               className="field w-auto"
             />
-            <span className="text-xs text-muted">予約するときは、ファイルや画像を付けられません。</span>
+            <span className="text-xs text-muted">{t.composer.noScheduledFilesHint}</span>
           </div>
         )}
         <EditorToolbar editor={editor} onImages={(files) => void upload(files, true)} />
         <div className="flex items-center gap-1">
           <button disabled={isLeaving} className="btn btn-primary mr-2 px-5">
             <SendHorizontal size={16} />
-            {scheduledAt ? "予約する" : "送信"}
+            {scheduledAt ? t.composer.schedule : t.composer.send}
           </button>
           <label
-            title="ファイルを添付（合計25MBまで）"
+            title={t.composer.attachHint}
             className="icon-btn cursor-pointer focus-within:outline-2 focus-within:outline-ink"
           >
             <Paperclip size={18} />
             <input
               type="file"
               multiple
-              aria-label="ファイルを添付"
+              aria-label={t.composer.attach}
               onChange={(event) => {
                 void upload(Array.from(event.target.files ?? []));
                 event.target.value = "";
@@ -619,9 +622,9 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
               setShowSchedule(!showSchedule);
               change({ scheduledAt: "" });
             }}
-            aria-label="送信日時を指定"
+            aria-label={t.composer.chooseTime}
             aria-pressed={showSchedule}
-            title="送信日時を指定"
+            title={t.composer.chooseTime}
             className="icon-btn aria-pressed:bg-selected aria-pressed:text-ink"
           >
             <CalendarClock size={18} />
@@ -629,21 +632,21 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
           <button
             type="button"
             onClick={() => setIsPicking(true)}
-            aria-label="定型文を差し込む"
-            title="定型文を差し込む"
+            aria-label={t.common.insertTemplate}
+            title={t.common.insertTemplate}
             className="icon-btn"
           >
             <NotebookPen size={18} />
           </button>
           <p role="status" className="ml-auto truncate text-xs text-muted">
-            {uploading ? "アップロード中..." : status}
+            {uploading ? t.composer.uploading : status}
           </p>
           <button
             type="button"
             disabled={isLeaving}
             onClick={() => void onDiscard()}
-            aria-label="下書きを破棄"
-            title="下書きを破棄"
+            aria-label={t.composer.discard}
+            title={t.composer.discard}
             className="icon-btn"
           >
             <Trash2 size={18} />

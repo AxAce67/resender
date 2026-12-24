@@ -4,10 +4,13 @@ import { ExternalLink } from "lucide-react";
 import { toErrorMessage } from "../../lib/appwrite";
 import { parseAddress } from "../../lib/format";
 import type { Email } from "../../lib/mail";
-import { useMailboxes } from "../../lib/mailboxes";
+import { useMailboxes, type Mailbox } from "../../lib/mailboxes";
 import { notify } from "../../lib/notify";
 import { unsubscribeAtOnce, unsubscribeByMail, unsubscribeWay } from "../../lib/unsubscribe";
 import { Dialog } from "./dialog";
+import { t } from "../../lib/i18n";
+
+const sendingAddress = ({ local, senderLocal, domain }: Mailbox) => `${local || senderLocal || "noreply"}@${domain}`;
 
 export function UnsubscribeButton({ email }: { email: Email }) {
   const { mailboxes } = useMailboxes();
@@ -21,7 +24,7 @@ export function UnsubscribeButton({ email }: { email: Email }) {
     },
     onSuccess: () => {
       setIsAsking(false);
-      notify("配信停止を頼みました。止まるまで数日かかることがあります");
+      notify(t.unsubscribe.requested);
     }
   });
   if (!way || (way.kind === "mail" && !mailbox)) return null;
@@ -30,7 +33,7 @@ export function UnsubscribeButton({ email }: { email: Email }) {
   if (way.kind === "page") {
     return (
       <a href={way.url} target="_blank" rel="noreferrer noopener" className={linkClass}>
-        配信停止のページを開く
+        {t.unsubscribe.openPage}
         <ExternalLink size={12} aria-hidden />
       </a>
     );
@@ -38,22 +41,22 @@ export function UnsubscribeButton({ email }: { email: Email }) {
   return (
     <>
       <button onClick={() => setIsAsking(true)} className={linkClass}>
-        配信を停止する
+        {t.unsubscribe.action}
       </button>
       {isAsking && (
-        <Dialog title="配信を停止しますか？" onClose={() => setIsAsking(false)}>
+        <Dialog title={t.unsubscribe.title} onClose={() => setIsAsking(false)}>
           <p className="mt-3 text-sm leading-6 wrap-anywhere text-muted">
             {way.kind === "mail"
-              ? `${mailbox.local || mailbox.senderLocal || "noreply"}@${mailbox.domain} から ${way.to} に、停止を頼むメールを送ります。`
-              : `${parseAddress(email.from_address).name} に、配信の停止を頼みます。届いているメールは消えません。`}
+              ? t.unsubscribe.byMail(sendingAddress(mailbox), way.to)
+              : t.unsubscribe.byServer(parseAddress(email.from_address).name)}
           </p>
           {stop.error && <p className="alert mt-4 text-danger">{toErrorMessage(stop.error)}</p>}
           <div className="mt-5 flex justify-end gap-2">
             <button onClick={() => setIsAsking(false)} className="btn">
-              やめる
+              {t.common.cancel}
             </button>
             <button disabled={stop.isPending} onClick={() => stop.mutate()} className="btn btn-primary">
-              {stop.isPending ? "依頼中..." : "停止する"}
+              {stop.isPending ? t.unsubscribe.pending : t.unsubscribe.confirm}
             </button>
           </div>
         </Dialog>

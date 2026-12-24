@@ -10,7 +10,7 @@ A web mail client for your own domain, using your own [Resend](https://resend.co
 
 </div>
 
-This is a personal project, not an official Resend service. The interface is only in Japanese for now.
+This is a personal project, not an official Resend service. The interface is available in English and Japanese.
 
 Live site: https://resender.aki.sh (sign-up is closed)
 
@@ -19,7 +19,7 @@ Live site: https://resender.aki.sh (sign-up is closed)
 ## Features
 
 - Receive, send, reply, forward, schedule and undo sending
-- An inbox per address, labels, rules, snooze and search
+- A mailbox per address, labels, rules, snooze and search
 - Delivery results, and notifications that arrive while the page is closed
 - Spam detection, sender blocking and newsletter unsubscribe
 
@@ -48,7 +48,7 @@ You need Node.js 24 and a self-hosted Appwrite 2.8.
 
 If you lose `RESEND_CONFIG_ENC_KEY`, the stored API keys cannot be decrypted. Keep a copy somewhere safe.
 
-Set your password from "パスワードを忘れた場合" (forgot password) on the sign-in page. This needs SMTP configured in Appwrite.
+Set your password from "Forgot your password?" on the log-in page. This needs SMTP configured in Appwrite.
 
 ### Production
 
@@ -66,6 +66,7 @@ The container serves the app on port 8080 and forwards `/webhooks/resend` to the
 | Path | Role |
 |---|---|
 | `src/` | Interface (React, TypeScript, Tailwind CSS) |
+| `src/locales/`, `functions/src/locales/` | Texts in each language. To add a language, copy `en`, translate it and register it in `src/lib/i18n.ts` and `functions/src/i18n.js` |
 | `functions/src/api.js` | Requests from signed-in users (settings, sending, organizing) |
 | `functions/src/inbound.js` | Resend webhooks (incoming mail and delivery results) |
 | `functions/src/wake.js` | Runs every 5 minutes (snooze, reply threading) |

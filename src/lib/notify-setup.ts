@@ -3,6 +3,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import { toErrorMessage, UserError } from "./appwrite";
 import { isNotifyOn, isNotifySupported, turnNotifyOff, turnNotifyOn } from "./desktop-notify";
 import { isPushSupported, turnPushOff, turnPushOn } from "./push";
+import { t } from "./i18n";
 
 type NotifySetup = { state: "off" | "push" | "open-only"; problem?: string };
 
@@ -11,9 +12,9 @@ const waitLimit = 40_000;
 function describeProblem(error: unknown) {
   if (error instanceof UserError) return toErrorMessage(error);
   if ("brave" in navigator) {
-    return "Braveが通知サービスを止めています。Braveの設定の「プライバシーとセキュリティ」で「プッシュ通知にGoogleのサービスを使用する」をオンにし、Braveを開き直してください。";
+    return t.notifySetup.brave;
   }
-  return "ブラウザが通知サービスにつながりませんでした。ブラウザを再起動してから、もう一度試してください。シークレットウィンドウでは使えません。";
+  return t.notifySetup.unreachable;
 }
 
 /**
@@ -60,9 +61,7 @@ export function useNotifySetup() {
   const change = useMutation({
     mutationFn: async (next: boolean) => {
       if (next && !(await turnNotifyOn())) {
-        throw new UserError(
-          "ブラウザで通知が許可されていません。アドレスバーの横にあるサイトの設定から許可してください。"
-        );
+        throw new UserError(t.notifySetup.denied);
       }
       if (!next) {
         turnNotifyOff();

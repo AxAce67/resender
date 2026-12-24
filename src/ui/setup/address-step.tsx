@@ -10,6 +10,8 @@ import { resumePath } from "../../lib/setup";
 import { ResendLink } from "../components/connection-parts";
 import { FormField } from "../components/form-field";
 import { StepBody } from "./step-body";
+import { joinList } from "../../lib/format";
+import { t } from "../../lib/i18n";
 
 export type AddressDraft = {
   typed: string;
@@ -54,24 +56,25 @@ function ConflictNotice({
 }) {
   const safe = `${local}@${conflict.suggestion}`;
   return (
-    <StepBody title={`${conflict.domain} は、すでに別のメールで使われています`}>
+    <StepBody title={t.addressStep.conflictTitle(conflict.domain)}>
       <div className="flex gap-3 rounded-xl border border-danger/40 bg-danger/5 p-4 text-sm leading-7">
         <TriangleAlert size={19} aria-hidden className="mt-1 shrink-0 text-danger" />
         <p className="wrap-anywhere">
-          今は {conflict.servers.slice(0, 2).join("、")} で受信しています。このままResendに切り替えると、
-          <strong>今のメールが届かなくなるおそれがあります。</strong>
+          {t.addressStep.conflictText(joinList(conflict.servers.slice(0, 2)))}
+          <strong>{t.common.mayStopMail}</strong>
         </p>
       </div>
       <p className="mt-5 text-sm leading-7 text-muted">
-        サブドメインの <strong className="text-ink">{conflict.suggestion}</strong>{" "}
-        を使えば、今のメールをそのまま残せます。まだ何も変更していません。
+        {t.addressStep.subdomainBefore}
+        <strong className="text-ink">{conflict.suggestion}</strong>
+        {t.addressStep.subdomainAfter}
       </p>
       <div className="mt-6 flex flex-wrap gap-2">
         <button disabled={isPending} onClick={() => onUse(safe)} className="btn btn-primary max-w-full">
-          <span className="truncate">{isPending ? "設定中..." : `${safe} を使う`}</span>
+          <span className="truncate">{isPending ? t.common.settingUp : t.addressStep.useSafe(safe)}</span>
         </button>
         <button disabled={isPending} onClick={onBack} className="btn">
-          アドレスを入れ直す
+          {t.addressStep.reenter}
         </button>
       </div>
       <button
@@ -79,7 +82,7 @@ function ConflictNotice({
         onClick={onForce}
         className="mt-6 text-left text-sm text-muted underline underline-offset-4 hover:text-ink"
       >
-        今のメールの受信をやめて、{conflict.domain} を使う
+        {t.addressStep.useAnyway(conflict.domain)}
       </button>
     </StepBody>
   );
@@ -92,28 +95,25 @@ function RefusalNotice({ refusal, domains }: { refusal: Refusal; domains: string
     <div role="alert" className="rounded-xl border border-danger/40 bg-danger/5 p-4 text-sm leading-7">
       {refusal.reason === "limit" ? (
         <>
-          <p className="font-bold">Resendに追加できるドメインの数が、上限に達しています</p>
-          <p className="mt-1 wrap-anywhere">
-            {refusal.domain} は追加していません。無料プランで使えるのは3つまでです。次のどれかを選んでください。
-          </p>
+          <p className="font-bold">{t.addressStep.limitTitle}</p>
+          <p className="mt-1 wrap-anywhere">{t.addressStep.limitText(refusal.domain)}</p>
           <ul className="mt-2 list-disc space-y-1 pl-5 wrap-anywhere">
-            {domains.length > 0 && <li>上の一覧から、追加済みのドメインを選ぶ</li>}
+            {domains.length > 0 && <li>{t.addressStep.limitPick}</li>}
             <li>
-              <ResendLink path="domains">ResendのDomains</ResendLink>{" "}
-              で使っていないドメインを消し、もう一度「次へ」を押す
+              <ResendLink path="domains">{t.addressStep.limitLink}</ResendLink> {t.addressStep.limitDelete}
             </li>
             <li>
-              <ResendLink path="settings/billing">Resendのプラン</ResendLink> を変えて、上限を増やす
+              <ResendLink path="settings/billing">{t.addressStep.planLink}</ResendLink> {t.addressStep.planText}
             </li>
           </ul>
         </>
       ) : (
         <>
-          <p className="font-bold wrap-anywhere">{refusal.domain} は、すでにResendに登録されています</p>
-          <p className="mt-1">別のResendアカウントに登録されているようです。次のどちらかを選んでください。</p>
+          <p className="font-bold wrap-anywhere">{t.addressStep.registeredTitle(refusal.domain)}</p>
+          <p className="mt-1">{t.addressStep.registeredText}</p>
           <ul className="mt-2 list-disc space-y-1 pl-5 wrap-anywhere">
-            <li>そのドメインを登録したアカウントのAPIキーに変える</li>
-            <li>inbox.{refusal.domain} のような、別のサブドメインを使う</li>
+            <li>{t.addressStep.registeredKey}</li>
+            <li>{t.addressStep.registeredSubdomain(refusal.domain)}</li>
           </ul>
         </>
       )}
@@ -151,16 +151,14 @@ function DomainRadio({
 
 const NewDomainGuide = () => (
   <details className="text-sm leading-6">
-    <summary className="cursor-pointer text-muted hover:text-ink">ドメインの決め方と、持っていないとき</summary>
+    <summary className="cursor-pointer text-muted hover:text-ink">{t.addressStep.guideTitle}</summary>
     <div className="mt-2 space-y-2 text-muted">
       <p>
-        example.com を持っているなら、<strong className="text-ink">inbox.example.com</strong>{" "}
-        のように、前に好きな言葉を付けたものがおすすめです。費用はかからず、今のメールやサイトもそのまま残ります。gmail.com
-        のような、自分でDNSを変えられないドメインは使えません。
+        {t.addressStep.guideBefore}
+        <strong className="text-ink">inbox.example.com</strong>
+        {t.addressStep.guideAfter}
       </p>
-      <p>
-        持っていなければ、お名前.com、ムームードメイン、Cloudflareなどで買えます。料金は年ごとにかかります。ここまでの内容は保存してあるので、買ったあとに続きから始められます。
-      </p>
+      <p>{t.addressStep.guideBuy}</p>
     </div>
   </details>
 );
@@ -196,7 +194,7 @@ export function AddressStep({
       .filter(({ name }) => !config.domains.includes(name))
       .map(({ name, isReady }) => ({
         name,
-        note: isReady ? undefined : "DNSの設定が残っています"
+        note: isReady ? undefined : t.addressStep.dnsUnfinished
       }))
   ];
   const { local, domain, isNew } = readDraft(draft, options);
@@ -238,10 +236,8 @@ export function AddressStep({
 
   return (
     <StepBody
-      title={editing ? "アドレスを変える" : "どのアドレスを使いますか？"}
-      lead={
-        editing ? "受信箱は増えず、今作っている受信箱のアドレスが変わります。" : "アドレスごとに、受信箱が1つできます。"
-      }
+      title={editing ? t.addressStep.changeTitle : t.addressStep.title}
+      lead={editing ? t.addressStep.changeLead : t.addressStep.lead}
     >
       <form
         onSubmit={(event: FormEvent) => {
@@ -254,7 +250,7 @@ export function AddressStep({
       >
         {options.length > 0 && (
           <fieldset>
-            <legend className="mb-1.5 text-sm font-medium">ドメイン</legend>
+            <legend className="mb-1.5 text-sm font-medium">{t.addressStep.domain}</legend>
             <div className="max-h-80 divide-y divide-line overflow-y-auto rounded-xl border border-line">
               {options.map(({ name, note }) => (
                 <DomainRadio
@@ -268,7 +264,7 @@ export function AddressStep({
               <DomainRadio
                 isChecked={isNew}
                 onPick={() => change({ typed: local, isNew: true })}
-                title="新しいドメインを追加する"
+                title={t.addressStep.addDomain}
               />
             </div>
           </fieldset>
@@ -276,7 +272,7 @@ export function AddressStep({
         {isNew && (
           <div className="space-y-3">
             <FormField
-              label="追加するドメイン"
+              label={t.addressStep.newDomain}
               required
               inputMode="url"
               autoComplete="off"
@@ -293,16 +289,14 @@ export function AddressStep({
               }
             />
             {isSendOnly ? (
-              <p className="rounded-xl bg-canvas px-4 py-3 text-sm leading-6">
-                送信専用のキーなので、メールの受信はできません。ドメインは、Resendで検証を済ませておいてください。
-              </p>
+              <p className="rounded-xl bg-canvas px-4 py-3 text-sm leading-6">{t.addressStep.sendOnly}</p>
             ) : (
               <NewDomainGuide />
             )}
           </div>
         )}
         <FormField
-          label="アドレス"
+          label={t.addressStep.address}
           required
           autoFocus={!options.length || Boolean(domain)}
           inputMode="email"
@@ -312,14 +306,14 @@ export function AddressStep({
           placeholder="shop"
           value={draft.typed}
           onChange={(event) => change({ typed: event.target.value })}
-          error={isTaken ? "このアドレスの受信箱は、もうあります。" : undefined}
+          error={isTaken ? t.addressStep.taken : undefined}
           hint={
             local && domain.includes(".") ? (
               <>
-                使うアドレス: <strong className="text-ink">{address}</strong>
+                {t.addressStep.using} <strong className="text-ink">{address}</strong>
               </>
             ) : (
-              "@より前を入れてください。"
+              t.addressStep.localPart
             )
           }
         />
@@ -331,13 +325,14 @@ export function AddressStep({
               onChange={(event) => change({ takesRest: event.target.checked })}
               className="mt-1 size-4 shrink-0 accent-ink"
             />
-            <span className="wrap-anywhere">{domain} のほかのアドレス宛ても、この受信箱に入れる</span>
+            <span className="wrap-anywhere">{t.addressStep.takesRest(domain)}</span>
           </label>
         )}
         {isLeavingDomain && (
           <p className="alert leading-6 wrap-anywhere">
-            {editing.domain} はResenderから外れますが、Resendには残ります。使わないなら、
-            <ResendLink path="domains">ResendのDomains</ResendLink> で消してください。
+            {t.addressStep.leaving(editing.domain)}
+            <ResendLink path="domains">{t.addressStep.leavingLink}</ResendLink>
+            {t.addressStep.leavingAfter}
           </p>
         )}
         {setup.data?.refusal && (
@@ -345,18 +340,22 @@ export function AddressStep({
         )}
         {setup.error && <p className="alert text-danger">{toErrorMessage(setup.error)}</p>}
         <button disabled={setup.isPending || isTaken || !domain} className="btn btn-primary px-6">
-          {setup.isPending ? "設定中..." : "次へ"}
+          {setup.isPending ? t.common.settingUp : t.common.next}
         </button>
       </form>
       {!editing && unfinished.length > 0 && (
         <div className="mt-10 border-t border-line pt-6 text-sm">
-          <h2 className="font-bold">設定の途中です</h2>
+          <h2 className="font-bold">{t.addressStep.unfinished}</h2>
           <ul className="mt-2 space-y-2">
             {unfinished.map((name) => (
               <li key={name} className="flex items-center gap-3">
                 <span className="min-w-0 flex-1 truncate">{name}</span>
-                <Link to={resumePath(name, config.mailboxes)} aria-label={`${name} の設定を続ける`} className="btn h-8">
-                  続ける
+                <Link
+                  to={resumePath(name, config.mailboxes)}
+                  aria-label={t.common.continueSetupFor(name)}
+                  className="btn h-8"
+                >
+                  {t.common.continue}
                 </Link>
               </li>
             ))}

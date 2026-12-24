@@ -10,11 +10,11 @@
 
 </div>
 
-個人が開発しているもので、Resendの公式サービスではありません。画面は今のところ日本語だけです。
+個人が開発しているもので、Resendの公式サービスではありません。画面は日本語と英語に対応しています。
 
 公開中のサイト: https://resender.aki.sh （新規登録は受け付けていません）
 
-<img src="public/lp/app-light.webp" width="100%" alt="Resenderの受信トレイ">
+<img src="public/lp/ja/app-light.webp" width="100%" alt="Resenderの受信トレイ">
 
 ## できること
 
@@ -66,6 +66,7 @@ docker build -t resender-web \
 | 場所 | 役割 |
 |---|---|
 | `src/` | 画面（React、TypeScript、Tailwind CSS） |
+| `src/locales/`、`functions/src/locales/` | 言語ごとの文言。言語を足すときは `en` をコピーして訳し、`src/lib/i18n.ts` と `functions/src/i18n.js` に登録する |
 | `functions/src/api.js` | ログインした人からの操作（設定、送信、整理） |
 | `functions/src/inbound.js` | ResendのWebhook（受信と配達結果） |
 | `functions/src/wake.js` | 5分ごとの処理（スヌーズ、返信のつながり） |

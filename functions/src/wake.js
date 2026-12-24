@@ -3,6 +3,7 @@
 import { Query } from "node-appwrite";
 import { DB, decrypt, fillMessageId, getRowOrNull, services } from "./lib.js";
 import { sendPush } from "./push.js";
+import { say } from "./i18n.js";
 
 const PAGE = 100;
 const DAY = 24 * 60 * 60 * 1000;
@@ -76,12 +77,12 @@ export default async ({ req, res, log, error }) => {
           sendPush(
             db,
             row.user_id,
-            {
-              title: "スヌーズから戻りました",
-              body: row.subject || "(件名なし)",
+            (lang) => ({
+              title: say(lang, "pushSnoozed"),
+              body: row.subject || say(lang, "noSubject"),
               url: `/inbox?${new URLSearchParams({ open: row.thread_id })}`,
               tag: row.thread_id
-            },
+            }),
             error
           )
         )

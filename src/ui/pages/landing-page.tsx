@@ -4,30 +4,32 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
 import { isSignupOpen } from "../../lib/signup";
 import { Brand } from "../components/brand";
+import { LanguageSwitch } from "../components/language-switch";
+import { lang, t } from "../../lib/i18n";
 
 const nav = [
-  ["#how", "仕組み"],
-  ["#features", "機能"],
-  ["#start", "始め方"],
-  ["#compare", "公式Inboxesとの違い"],
-  ["#faq", "よくある質問"]
+  ["#how", t.landing.nav.how],
+  ["#features", t.landing.nav.features],
+  ["#start", t.landing.nav.start],
+  ["#compare", t.landing.nav.compare],
+  ["#faq", t.landing.nav.faq]
 ];
 
 const lanes = [
   {
-    title: "メールが届くとき",
+    title: t.landing.how.receiving,
     steps: [
-      ["相手", "あなたのドメイン宛てにメールを送る"],
-      ["Resend", "メールを受け取り、Webhookで知らせる"],
-      ["Resender", "本文と添付を取り込み、受信トレイに表示する"]
+      [t.landing.how.other, t.landing.how.receive1],
+      ["Resend", t.landing.how.receive2],
+      ["Resender", t.landing.how.receive3]
     ]
   },
   {
-    title: "メールを送るとき",
+    title: t.landing.how.sending,
     steps: [
-      ["Resender", "書いたメールを、あなたのAPIキーでResendに渡す"],
-      ["Resend", "検証済みのドメインから配送する"],
-      ["相手", "いつものメールアプリで受け取る"]
+      ["Resender", t.landing.how.send1],
+      ["Resend", t.landing.how.send2],
+      [t.landing.how.other, t.landing.how.send3]
     ]
   }
 ];
@@ -35,145 +37,105 @@ const lanes = [
 const showcase = [
   {
     image: "compose",
-    alt: "メールの作成画面。宛先、件名、本文、添付ファイルが入力されている",
-    title: "書きかけも、送り間違いも、やり直せる",
-    text: "入力が止まるたびに、添付ファイルごと下書きを保存します。送信ボタンを押したあとも6秒間は取り消せて、下書きに戻ります。",
-    points: [
-      "会話を見たまま、その下に返信を書ける",
-      "相手が送ってきたアドレスから、そのまま返信",
-      "日時を決めて送る予約送信と、その取り消し"
-    ]
+    alt: t.landing.write.alt,
+    title: t.landing.write.title,
+    text: t.landing.write.text,
+    points: [t.landing.write.point1, t.landing.write.point2, t.landing.write.point3]
   },
   {
     image: "snooze",
-    alt: "スヌーズの画面。今日の夕方、明日の朝、来週の月曜の朝などから選べる",
-    title: "今は読まないメールを、いったん隠す",
-    text: "スヌーズしたメールは受信トレイから消え、決めた時刻を過ぎると未読で戻ります。戻るまでに最大5分ほどかかります。",
-    points: ["スター、アーカイブ、ゴミ箱", "アドレスごとの受信箱、ラベル、自動振り分け", "移動したあとの「元に戻す」"]
+    alt: t.landing.snooze.alt,
+    title: t.landing.snooze.title,
+    text: t.landing.snooze.text,
+    points: [t.landing.snooze.point1, t.landing.snooze.point2, t.landing.snooze.point3]
   },
   {
     image: "search",
-    alt: "「打ち合わせ」の検索結果と、見つかった会話の画面",
-    title: "過去のやり取りを、会話ごと見つける",
-    text: "件名、差出人、宛先、本文の言葉で探せます。返信は1つの会話にまとまるので、見つけたメールの前後もそのまま読めます。",
-    points: [
-      "差出人、宛先、期間、添付の有無で絞り込める検索",
-      "新着は開いたままの画面に表示",
-      "スマートフォンとダークモードに対応"
-    ]
+    alt: t.landing.search.alt,
+    title: t.landing.search.title,
+    text: t.landing.search.text,
+    points: [t.landing.search.point1, t.landing.search.point2, t.landing.search.point3]
   }
 ];
 
 const shortcuts = [
-  ["j / k", "次 / 前のメール"],
-  ["e", "アーカイブ"],
-  ["b", "スヌーズ"],
-  ["s", "スター"],
-  ["r / a / f", "返信 / 全員に返信 / 転送"],
-  ["c", "新規作成"],
-  ["⌘K", "移動先や操作を探す"],
-  ["/", "検索"]
+  ["j / k", t.landing.keys.nextPrevious],
+  ["e", t.landing.keys.archive],
+  ["b", t.landing.keys.snooze],
+  ["s", t.landing.keys.star],
+  ["r / a / f", t.landing.keys.reply],
+  ["c", t.landing.keys.compose],
+  ["⌘K", t.common.findAction],
+  ["/", t.landing.keys.search]
 ];
 
 const steps: Array<[string, string, string]> = [
-  ["Resend", "APIキーを作る", "Permissionは「Full access」にします。送信だけのキーでは、メールを受け取れません。"],
-  [
-    "Resender",
-    "キーを貼り、使いたいアドレスを入れる",
-    "shop@example.com のように入れるだけです。Resendへのドメインの追加と受信の設定は、Resenderが代わりに行います。別のメールで使用中のドメインなら、変更する前に警告し、サブドメインを提案します。"
-  ],
-  [
-    "ドメインの管理画面",
-    "DNSレコードを登録する",
-    "送信用と受信用をまとめて表示するので、コピーして登録します。確認は自動で続き、途中で閉じても再開できます。"
-  ],
-  [
-    "Resender",
-    "差出人を決めて、テストメールを送る",
-    "名前と署名を決めたら、自分宛てに1通送り、届くまでを画面で確かめられます。"
-  ]
+  ["Resend", t.landing.start.step1, t.landing.start.step1Text],
+  ["Resender", t.landing.start.step2, t.landing.start.step2Text],
+  [t.landing.start.dnsPlace, t.landing.start.step3, t.landing.start.step3Text],
+  ["Resender", t.landing.start.step4, t.landing.start.step4Text]
 ];
 
 const comparison = [
-  ["向いている使い方", "個人が、自分のドメインのメールを読み書きする", "問い合わせ対応などを、チームで分担する"],
-  ["使う場所", "日本語の専用Webアプリ", "Resendの管理画面、API、CLIなど"],
-  ["受け取り方", "1つの受信トレイにまとめ、アドレスごとの受信箱にも分けられる", "アドレスごとに受信箱を作る"],
-  ["整理", "ラベル、自動振り分け、スター、スヌーズ", "ラベル、アーカイブ、担当者の割り当て"],
-  ["AIによる自動処理", "なし", "あり（受信メールの仕分けなど）"],
-  ["運営", "個人", "Resend"]
+  [t.landing.compare.use, t.landing.compare.useOurs, t.landing.compare.useTheirs],
+  [t.landing.compare.place, t.landing.compare.placeOurs, t.landing.compare.placeTheirs],
+  [t.landing.compare.receive, t.landing.compare.receiveOurs, t.landing.compare.receiveTheirs],
+  [t.landing.compare.organize, t.landing.compare.organizeOurs, t.landing.compare.organizeTheirs],
+  [t.landing.compare.ai, t.landing.compare.aiOurs, t.landing.compare.aiTheirs],
+  [t.landing.compare.operator, t.landing.compare.operatorOurs, "Resend"]
 ];
 
 const available = [
-  "受信、送信、返信、転送",
-  "アドレスごとの受信箱と、複数のドメイン",
-  "太字、文字の色、箇条書き、リンク、画像を使った本文",
-  "添付ファイルの送受信",
-  "会話ごとの表示、検索、印刷",
-  "下書き、定型文、予約送信、送信取り消し",
-  "受信箱ごとの差出人の名前と署名",
-  "スヌーズ、スター、アーカイブ",
-  "届かなかったメールの通知と、宛先を直しての送り直し",
-  "迷惑メールの判定と、アドレスやドメインのブロック",
-  "メルマガの配信停止",
-  "ラベルと自動振り分け",
-  "キーボード操作と、閉じていても届く通知"
+  t.landing.can.item1,
+  t.landing.can.item2,
+  t.landing.can.item3,
+  t.landing.can.item4,
+  t.landing.can.item5,
+  t.landing.can.item6,
+  t.landing.can.item7,
+  t.landing.can.item8,
+  t.landing.can.item9,
+  t.landing.can.item10,
+  t.landing.can.item11,
+  t.landing.can.item12,
+  t.landing.can.item13
 ];
 
-const unavailable = [
-  "使うほど賢くなる、学習型の迷惑メールの判定",
-  "添付ファイルや画像を付けた予約送信",
-  "GmailやIMAPからのメールの取り込み"
-];
+const unavailable = [t.landing.cannot.item1, t.landing.cannot.item2, t.landing.cannot.item3];
 
 const safety = [
-  ["APIキー", "暗号化して保存し、登録後は画面にも表示しません。送受信のときだけサーバーの中で使います。"],
-  [
-    "届いたメール",
-    "メールと添付ファイルは、Resenderのサーバーに保存します。ほかの利用者からは読めません。本文には、APIキーのような個別の暗号化はしていません。"
-  ],
-  ["Webhook", "Resendの署名を確かめ、本物と確認できた通知だけを受け付けます。"],
-  [
-    "迷惑メール",
-    "差出人の認証（DMARC）に通らないメールや、怪しい点が重なったメールは迷惑メールに入れ、開いたときに理由を表示します。"
-  ],
-  ["メール内の画像", "外部の画像は、ボタンを押すまで読み込みません。開いたことを相手に知られるのを防ぎます。"],
-  ["HTMLメール", "アプリから切り離した枠の中に表示し、メールに含まれるプログラムは動かしません。"]
+  [t.landing.safety.key, t.landing.safety.keyText],
+  [t.landing.safety.mail, t.landing.safety.mailText],
+  ["Webhook", t.landing.safety.webhookText],
+  [t.landing.safety.spam, t.landing.safety.spamText],
+  [t.landing.safety.images, t.landing.safety.imagesText],
+  [t.landing.safety.html, t.landing.safety.htmlText]
 ];
 
 const faq: Array<[string, ReactNode]> = [
   [
-    "Resendとは何ですか？",
+    t.landing.faq.what,
     <>
-      メールの送受信をAPIで行える、開発者向けのサービスです。詳しくは
-      <ExternalLink href="https://resend.com">Resendの公式サイト</ExternalLink>をご覧ください。
+      {t.landing.faq.whatBefore}
+      <ExternalLink href="https://resend.com">{t.landing.faq.whatLink}</ExternalLink>
+      {t.landing.faq.whatAfter}
     </>
   ],
+  [t.landing.faq.account, t.landing.faq.accountText],
   [
-    "Resendのアカウントがなくても使えますか？",
-    "使えません。メールの送受信はすべて、あなたのResendアカウントを通して行います。"
-  ],
-  [
-    "Resendの料金はかかりますか？",
+    t.landing.faq.price,
     <>
-      Resendのプランに従います。2026年12月時点の無料プランは、送信と受信を合わせて1日100通、月3,000通までです。最新の条件は
-      <ExternalLink href="https://resend.com/pricing">Resendの料金ページ</ExternalLink>で確認してください。
+      {t.landing.faq.priceBefore}
+      <ExternalLink href="https://resend.com/pricing">{t.landing.faq.priceLink}</ExternalLink>
+      {t.landing.faq.priceAfter}
     </>
   ],
-  [
-    "どのアドレスから送信されますか？",
-    "登録したドメインの、好きなアドレスから送れます。info@mail.example.com に届いたメールには、info@mail.example.com から返信します。新しく書くときは、受信箱を選んで差出人を切り替えられます。"
-  ],
-  [
-    "メールアドレスを用途ごとに分けられますか？",
-    "分けられます。shop@mail.example.com のようにアドレスごとの受信箱を作ると、未読数、差出人の名前、署名が別々になります。同じResendアカウントにあるドメインなら、複数を1つの画面で使えます。"
-  ],
-  [
-    "今使っているGmailなどはどうなりますか？",
-    "ResenderがDNSを変更することはありません。同じドメインで別のメールサービスを使っている場合は、MXレコードの変更で受信先が変わるため、サブドメインを使ってください。"
-  ],
-  ["スマートフォンでも使えますか？", "使えます。ブラウザで開き、ホーム画面に追加すると、アプリのように開けます。"],
-  ["Resendに登録する前のメールも読めますか？", "読めません。接続を終えたあとに届いたメールから表示します。"],
-  ["Resendが運営しているサービスですか？", "いいえ。個人が開発しているサービスで、Resendの公式サービスではありません。"]
+  [t.landing.faq.address, t.landing.faq.addressText],
+  [t.landing.faq.separate, t.landing.faq.separateText],
+  [t.landing.faq.existing, t.landing.faq.existingText],
+  [t.landing.faq.phone, t.landing.faq.phoneText],
+  [t.landing.faq.old, t.landing.faq.oldText],
+  [t.landing.faq.official, t.landing.faq.officialText]
 ];
 
 function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
@@ -199,7 +161,7 @@ function Screenshot({ name, alt, width, height, className, isFirst = false }: Sc
       {(["light", "dark"] as const).map((theme) => (
         <img
           key={theme}
-          src={`/lp/${name}-${theme}.webp`}
+          src={`/lp/${lang}/${name}-${theme}.webp`}
           alt={alt}
           width={width}
           height={height}
@@ -234,10 +196,10 @@ function Section({ id, title, lead, isTinted = false, children }: SectionProps) 
 function EntryButton() {
   const { user } = useAuth();
   const entry = user
-    ? { to: "/inbox", label: "受信トレイを開く" }
+    ? { to: "/inbox", label: t.landing.openInbox }
     : isSignupOpen
-      ? { to: "/signup", label: "アカウントを作成" }
-      : { to: "/login", label: "ログイン" };
+      ? { to: "/signup", label: t.landing.createAccount }
+      : { to: "/login", label: t.common.logIn };
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
       <Link
@@ -246,7 +208,7 @@ function EntryButton() {
       >
         {entry.label}
       </Link>
-      {!isSignupOpen && !user && <p className="text-sm text-white">現在、新規登録は受け付けていません。</p>}
+      {!isSignupOpen && !user && <p className="text-sm text-white">{t.common.signUpClosed}</p>}
     </div>
   );
 }
@@ -258,7 +220,7 @@ export function LandingPage() {
     <div className="min-h-dvh bg-surface">
       <header className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-5 sm:px-8">
         <Brand />
-        <nav aria-label="ページ内" className="ml-auto hidden gap-6 text-sm text-muted lg:flex">
+        <nav aria-label={t.landing.onThisPage} className="ml-auto hidden gap-6 text-sm text-muted lg:flex">
           {nav.map(([href, label]) => (
             <a key={href} href={href} className="hover:text-ink">
               {label}
@@ -266,7 +228,7 @@ export function LandingPage() {
           ))}
         </nav>
         <Link to={user ? "/inbox" : "/login"} className="btn ml-auto lg:ml-0">
-          {user ? "受信トレイ" : "ログイン"}
+          {user ? t.common.inbox : t.common.logIn}
         </Link>
       </header>
 
@@ -274,25 +236,23 @@ export function LandingPage() {
         <div className="bg-linear-to-b from-black from-75% to-transparent to-75%">
           <div className="mx-auto max-w-6xl px-5 pt-14 sm:px-8 sm:pt-20">
             <h1 className="text-[2.1rem] leading-tight font-bold text-white sm:text-6xl sm:leading-[1.15]">
-              {["Resendを、", "いつもの", "メールアプリに。"].map((phrase, index) => (
+              {t.landing.heroTitle.split("|").map((phrase, index) => (
                 <span key={phrase} className={index ? "inline-block" : "block"}>
                   {phrase}
                 </span>
               ))}
             </h1>
             <p className="mt-6 max-w-2xl text-base leading-8 text-white sm:text-lg sm:leading-9">
-              Resenderは、メール配信サービス「Resend」につないで使う日本語のWebメールです。自分のAPIキーを登録すると、独自ドメインに届いたメールをブラウザで読み、そのドメインから返信できます。
+              {t.landing.heroText}
             </p>
             <div className="mt-8">
               <EntryButton />
             </div>
-            <p className="mt-5 text-sm leading-6 text-white">
-              利用には、Resendのアカウントと自分のドメインが必要です。
-            </p>
+            <p className="mt-5 text-sm leading-6 text-white">{t.landing.heroNeeds}</p>
             <div className="mt-12 hidden sm:block">
               <Screenshot
                 name="app"
-                alt="受信トレイの画面。左にメールの一覧、右に選んだ会話が表示されている"
+                alt={t.landing.heroAlt}
                 width={1280}
                 height={760}
                 isFirst
@@ -302,7 +262,7 @@ export function LandingPage() {
             <div className="mx-auto mt-10 max-w-72 sm:hidden">
               <Screenshot
                 name="phone"
-                alt="スマートフォンの受信トレイの画面"
+                alt={t.landing.heroPhoneAlt}
                 width={390}
                 height={780}
                 isFirst
@@ -312,11 +272,7 @@ export function LandingPage() {
           </div>
         </div>
 
-        <Section
-          id="how"
-          title="届けるのはResend、|読み書きするのはResender"
-          lead="Resendは、メールの送受信をAPIで行える開発者向けのサービスです。Resenderはその上で動く画面で、メールの配送はすべてあなたのResendアカウントが行います。"
-        >
+        <Section id="how" title={t.landing.how.title} lead={t.landing.how.lead}>
           <div className="mt-12 space-y-10">
             {lanes.map(({ title, steps }) => (
               <div key={title}>
@@ -348,12 +304,10 @@ export function LandingPage() {
               </div>
             ))}
           </div>
-          <p className="mt-10 max-w-2xl text-sm leading-7 text-muted">
-            届いたメールはResenderにも保存します。Resend側の保存期間（2026年12月時点でFree、Pro、Scaleは30日）を過ぎても、Resenderで読み返せます。
-          </p>
+          <p className="mt-10 max-w-2xl text-sm leading-7 text-muted">{t.landing.how.storage}</p>
         </Section>
 
-        <Section id="features" isTinted title="毎日のメールに使う機能">
+        <Section id="features" isTinted title={t.landing.featuresTitle}>
           <div className="mt-14 space-y-20 sm:space-y-28">
             {showcase.map(({ image, alt, title, text, points }, index) => (
               <div
@@ -386,7 +340,7 @@ export function LandingPage() {
           </div>
 
           <div className="mt-20 border-t border-line pt-12 sm:mt-28">
-            <h3 className="text-xl font-bold sm:text-2xl">マウスを使わずに片付ける</h3>
+            <h3 className="text-xl font-bold sm:text-2xl">{t.landing.keys.title}</h3>
             <dl className="mt-6 grid gap-x-10 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
               {shortcuts.map(([key, label]) => (
                 <div key={key} className="flex items-center gap-3">
@@ -400,11 +354,7 @@ export function LandingPage() {
           </div>
         </Section>
 
-        <Section
-          id="start"
-          title="Resendとつなぐ手順"
-          lead="画面の案内どおりに、1つずつ進めます。DNSの反映には時間がかかることがあります。"
-        >
+        <Section id="start" title={t.landing.start.title} lead={t.landing.start.lead}>
           <div className="mt-12 grid items-start gap-14 lg:grid-cols-2">
             <ol className="space-y-8">
               {steps.map(([where, title, text], index) => (
@@ -414,7 +364,7 @@ export function LandingPage() {
                   </span>
                   <div>
                     <h3 className="text-lg leading-snug font-bold">{title}</h3>
-                    <p className="mt-1 text-xs font-semibold text-muted">{where}で行う</p>
+                    <p className="mt-1 text-xs font-semibold text-muted">{t.landing.start.where(where)}</p>
                     <p className="mt-2 text-sm leading-7 text-muted">{text}</p>
                   </div>
                 </li>
@@ -423,14 +373,12 @@ export function LandingPage() {
             <figure className="lg:sticky lg:top-8">
               <Screenshot
                 name="settings"
-                alt="ResenderでDNSを登録する画面。ファイルの保存、Cloudflareでの読み込み、確認の3つの手順が並んでいる"
+                alt={t.landing.start.alt}
                 width={576}
                 height={620}
                 className="rounded-xl border border-line shadow-lg"
               />
-              <figcaption className="mt-4 text-sm leading-6 text-muted">
-                DNSレコードの登録画面。どこまで確認できたかが、1件ずつ分かります。
-              </figcaption>
+              <figcaption className="mt-4 text-sm leading-6 text-muted">{t.landing.start.caption}</figcaption>
             </figure>
           </div>
         </Section>
@@ -438,12 +386,12 @@ export function LandingPage() {
         <Section
           id="compare"
           isTinted
-          title="Resend公式の|「Inboxes」との違い"
+          title={t.landing.compare.title}
           lead={
             <>
-              Resendにも、受信箱の機能
+              {t.landing.compare.leadBefore}
               <ExternalLink href="https://resend.com/docs/dashboard/inboxes/introduction">Inboxes</ExternalLink>
-              があります。チームでの問い合わせ対応なら、公式のInboxesが向いています。
+              {t.landing.compare.leadAfter}
             </>
           }
         >
@@ -452,7 +400,7 @@ export function LandingPage() {
               <thead>
                 <tr className="border-b-2 border-ink sm:text-base">
                   <th scope="col" className="w-[24%] py-3 pr-3 sm:w-1/5">
-                    <span className="sr-only">項目</span>
+                    <span className="sr-only">{t.landing.compare.item}</span>
                   </th>
                   <th scope="col" className="py-3 pr-3 text-ink sm:pr-6">
                     Resender
@@ -475,15 +423,13 @@ export function LandingPage() {
               </tbody>
             </table>
           </div>
-          <p className="mt-4 text-xs leading-6 text-muted">
-            2026年12月時点のResendの公式ドキュメントをもとにしています。
-          </p>
+          <p className="mt-4 text-xs leading-6 text-muted">{t.landing.compare.source}</p>
         </Section>
 
-        <Section title="できることと、|まだできないこと">
+        <Section title={t.landing.can.sectionTitle}>
           <div className="mt-10 grid gap-12 sm:grid-cols-2">
             <div>
-              <h3 className="border-b-2 border-ink pb-3 text-lg font-bold">できること</h3>
+              <h3 className="border-b-2 border-ink pb-3 text-lg font-bold">{t.landing.can.title}</h3>
               <ul className="mt-4 space-y-3 text-sm leading-7">
                 {available.map((item) => (
                   <li key={item} className="flex gap-2.5">
@@ -494,7 +440,7 @@ export function LandingPage() {
               </ul>
             </div>
             <div>
-              <h3 className="border-b-2 border-line pb-3 text-lg font-bold">まだできないこと</h3>
+              <h3 className="border-b-2 border-line pb-3 text-lg font-bold">{t.landing.cannot.title}</h3>
               <ul className="mt-4 space-y-3 text-sm leading-7 text-muted">
                 {unavailable.map((item) => (
                   <li key={item} className="flex gap-2.5">
@@ -507,7 +453,7 @@ export function LandingPage() {
           </div>
         </Section>
 
-        <Section isTinted title="APIキーとメールの扱い">
+        <Section isTinted title={t.landing.safety.title}>
           <dl className="mt-10 divide-y divide-line border-y border-line">
             {safety.map(([title, text]) => (
               <div key={title} className="grid gap-2 border-line py-6 sm:grid-cols-[1fr_3fr] sm:gap-10">
@@ -518,7 +464,7 @@ export function LandingPage() {
           </dl>
         </Section>
 
-        <Section id="faq" title="よくある質問">
+        <Section id="faq" title={t.landing.faq.title}>
           <div className="mt-10 max-w-3xl divide-y divide-line border-y border-line">
             {faq.map(([question, answer]) => (
               <details key={question} className="group border-line">
@@ -539,7 +485,7 @@ export function LandingPage() {
         <div className="bg-black">
           <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-20">
             <p className="mb-7 text-2xl leading-snug font-bold text-white sm:text-4xl sm:leading-tight">
-              Resendに届くメールを、ここで読む。
+              {t.landing.closing}
             </p>
             <EntryButton />
           </div>
@@ -548,9 +494,8 @@ export function LandingPage() {
 
       <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 sm:px-8">
         <Brand />
-        <p className="text-xs leading-relaxed text-muted">
-          個人が開発しているサービスです。Resendの公式サービスではありません。
-        </p>
+        <p className="text-xs leading-relaxed text-muted">{t.landing.disclaimer}</p>
+        <LanguageSwitch />
       </footer>
     </div>
   );

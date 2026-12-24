@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
 import { Avatar } from "./avatar";
 import { SignOutDialog } from "./sign-out-dialog";
+import { t } from "../../lib/i18n";
 
 const itemClass = "flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm hover:bg-hover";
 
@@ -44,13 +45,13 @@ export function AccountMenu() {
           className="absolute inset-x-0 bottom-full z-30 mb-1.5 rounded-xl border border-line bg-surface p-1.5 shadow-lg"
         >
           <div className="px-3 pt-2 pb-3">
-            <p className="text-xs text-muted">ログイン中のアカウント</p>
+            <p className="text-xs text-muted">{t.accountMenu.signedIn}</p>
             <p className="mt-1 text-sm leading-5 font-medium wrap-anywhere">{user?.email}</p>
           </div>
           <div className="border-t border-line pt-1.5">
             <Link to="/settings/account" onClick={() => setIsOpen(false)} className={itemClass}>
               <CircleUserRound size={17} className="text-muted" />
-              アカウント
+              {t.accountMenu.account}
             </Link>
             <button
               onClick={() => {
@@ -60,7 +61,7 @@ export function AccountMenu() {
               className={itemClass}
             >
               <LogOut size={17} className="text-muted" />
-              ログアウト
+              {t.common.logOut}
             </button>
           </div>
         </div>
@@ -72,7 +73,7 @@ export function AccountMenu() {
         aria-controls={isOpen ? "account-menu" : undefined}
         className="flex w-full items-center gap-2.5 rounded-lg py-1.5 pr-2.5 pl-2 text-left hover:bg-hover aria-expanded:bg-hover"
       >
-        <span className="sr-only">アカウントのメニュー</span>
+        <span className="sr-only">{t.accountMenu.menu}</span>
         <Avatar name={user?.email ?? ""} />
         <span className="min-w-0 flex-1 truncate text-xs text-muted">{user?.email}</span>
         <ChevronsUpDown size={15} aria-hidden className="shrink-0 text-muted" />

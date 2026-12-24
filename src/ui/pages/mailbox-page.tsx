@@ -14,18 +14,19 @@ import { MailboxSelect } from "../components/mailbox-select";
 import { MailWorkspace } from "../components/mail-workspace";
 import { NotifyInvite } from "../components/notify-invite";
 import { SetupNotice } from "../components/setup-notice";
+import { t } from "../../lib/i18n";
 
 const folders: Record<string, { title: string; empty: string }> = {
-  inbox: { title: "受信トレイ", empty: "受信トレイは空です。" },
-  starred: { title: "スター付き", empty: "大事なメールにスターを付けると、ここに集まります。" },
-  snoozed: { title: "スヌーズ中", empty: "時間が来るまで隠しておきたいメールを、スヌーズできます。" },
-  sent: { title: "送信済み", empty: "送信したメールはまだありません。" },
-  archive: { title: "アーカイブ", empty: "受信トレイから片付けたメールが、ここに入ります。" },
+  inbox: { title: t.common.inbox, empty: t.folders.inboxEmpty },
+  starred: { title: t.common.starred, empty: t.folders.starredEmpty },
+  snoozed: { title: t.common.snoozed, empty: t.folders.snoozedEmpty },
+  sent: { title: t.common.sent, empty: t.folders.sentEmpty },
+  archive: { title: t.common.archive, empty: t.folders.archiveEmpty },
   spam: {
-    title: "迷惑メール",
-    empty: "ブロックした差出人や、怪しいところのあるメールが、ここに入ります。"
+    title: t.common.spam,
+    empty: t.folders.spamEmpty
   },
-  trash: { title: "ゴミ箱", empty: "ゴミ箱は空です。" }
+  trash: { title: t.common.trash, empty: t.folders.trashEmpty }
 };
 
 function EmptyFolder({ folder, title }: { folder: "trash" | "spam"; title: string }) {
@@ -33,22 +34,22 @@ function EmptyFolder({ folder, title }: { folder: "trash" | "spam"; title: strin
   const [isAsking, setIsAsking] = useState(false);
   return (
     <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-2 text-xs text-muted">
-      <p>自動では消えません。</p>
+      <p>{t.folders.keptForever}</p>
       <button onClick={() => setIsAsking(true)} className="btn h-8 px-3 text-xs">
-        {title}を空にする
+        {t.folders.empty(title)}
       </button>
       {isAsking && (
         <ConfirmDialog
-          title={`${title}を空にしますか？`}
-          action="すべて削除する"
-          busyLabel="削除中..."
+          title={t.folders.emptyTitle(title)}
+          action={t.folders.emptyAction}
+          busyLabel={t.common.deleting}
           onClose={() => setIsAsking(false)}
           onConfirm={async () => {
             await emptyFolder(folder).finally(() => refreshMails(queryClient));
-            notify(`${title}を空にしました`);
+            notify(t.folders.emptied(title));
           }}
         >
-          <p>{title}のメールと添付ファイルを、すべての受信箱の分まで完全に削除します。元に戻せません。</p>
+          <p>{t.folders.emptyText(title)}</p>
         </ConfirmDialog>
       )}
     </div>
@@ -91,25 +92,20 @@ export function MailboxPage({ folder: fixedFolder }: { folder?: string }) {
   if (isEmptyInbox && config && unfinished.length > 0 && unfinished.length === config.domains.length) {
     return (
       <SetupNotice
-        title="メールが届くまで、あと少しです"
-        description={`${unfinished[0]} のDNSの設定が残っています。登録が済んでいれば、確認が終わるのを待つだけです。`}
+        title={t.folders.almostTitle}
+        description={t.folders.almostText(unfinished[0])}
         to={resumePath(unfinished[0], config.mailboxes)}
-        action="設定を続ける"
+        action={t.common.continueSetup}
       />
     );
   }
   if (isEmptyInbox && config && !canReceive) {
-    return (
-      <SetupNotice
-        title="Resendとつなぐと、ここにメールが届きます"
-        description="ResendのAPIキーと、使いたいアドレスを用意してください。残りは画面の案内どおりに進めれば終わります。"
-      />
-    );
+    return <SetupNotice title={t.folders.connectTitle} description={t.common.connectText} />;
   }
 
   const { title, empty } = folders[folder] ?? {
-    title: labels?.find(({ $id }) => $id === labelId)?.name ?? "ラベル",
-    empty: "このラベルの付いたメールはありません。"
+    title: labels?.find(({ $id }) => $id === labelId)?.name ?? t.common.labels,
+    empty: t.folders.labelEmpty
   };
   return (
     <MailWorkspace
@@ -117,8 +113,8 @@ export function MailboxPage({ folder: fixedFolder }: { folder?: string }) {
       title={title}
       scope={
         <MailboxSelect
-          label="受信箱で絞り込む"
-          allLabel="すべて"
+          label={t.folders.filterByMailbox}
+          allLabel={t.common.all}
           value={mailboxId}
           onChange={(id) => setSearchParams(id ? { box: id } : {})}
         />

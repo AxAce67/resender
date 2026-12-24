@@ -7,6 +7,7 @@ import { labelEmails, updateEmails, type EmailChanges, type EmailSummary } from 
 import { notify } from "./notify";
 import { setSenderRule, type SenderRule } from "./senders";
 import { useResendConfig } from "./use-resend-config";
+import { t } from "./i18n";
 
 let updating = 0;
 export const isUpdatingMail = () => updating > 0;
@@ -35,7 +36,7 @@ export function useMailActions() {
         await request(ids);
         return true;
       } catch (error) {
-        notify(`操作に失敗しました: ${toErrorMessage(error)}`);
+        notify(t.mailActions.failed(toErrorMessage(error)));
         return false;
       } finally {
         updating--;
@@ -65,7 +66,7 @@ export function useMailActions() {
         await setSenderRule(addresses, rule);
         void queryClient.invalidateQueries({ queryKey: ["blocked-senders"] });
       } catch (error) {
-        notify(`差出人の指定を保存できませんでした: ${toErrorMessage(error)}`);
+        notify(t.mailActions.senderFailed(toErrorMessage(error)));
       }
     }
 
@@ -78,7 +79,7 @@ export function useMailActions() {
     ) {
       if (!(await update(mails, { folder, snoozed_until: until }))) return;
       notify(message, {
-        label: "元に戻す",
+        label: t.common.undo,
         run: () => {
           onUndo?.();
           const groups = Map.groupBy(mails, (mail) => JSON.stringify([mail.folder, mail.snoozed_until]));
@@ -101,30 +102,30 @@ export function useMailActions() {
           },
           (ids) => labelEmails(ids, id, on)
         ),
-      archive: (mails: EmailSummary[]) => move(mails, "archive", "アーカイブしました"),
-      trash: (mails: EmailSummary[]) => move(mails, "trash", "ゴミ箱に移動しました"),
+      archive: (mails: EmailSummary[]) => move(mails, "archive", t.mailActions.archived),
+      trash: (mails: EmailSummary[]) => move(mails, "trash", t.mailActions.trashed),
       snooze: (mails: EmailSummary[], until: string) =>
-        move(mails, "snoozed", `${formatShortDateTime(until)}に受信トレイへ戻します`, until),
+        move(mails, "snoozed", t.mailActions.snoozed(formatShortDateTime(until)), until),
       async markSpam(mails: EmailSummary[]) {
         const targets = mails.filter((mail) => mail.folder !== "sent" && !isOwn(mail));
-        if (!targets.length) return notify("自分が送ったメールは、迷惑メールにできません");
+        if (!targets.length) return notify(t.mailActions.ownMail);
         const saving = setRule(targets, "blocked");
         await move(
           targets,
           "spam",
-          "迷惑メールに移し、差出人をブロックしました",
+          t.mailActions.markedSpam,
           null,
           () => void saving.then(() => setRule(targets, null))
         );
       },
       async unmarkSpam(mails: EmailSummary[]) {
         void setRule(mails, "allowed");
-        await move(mails, "inbox", "受信トレイに戻しました");
+        await move(mails, "inbox", t.mailActions.movedToInbox);
       },
       async restore(mails: EmailSummary[]) {
         const groups = Map.groupBy(mails, (mail) => (isOwn(mail) ? "sent" : "inbox"));
         for (const [folder, group] of groups) {
-          await move(group, folder, folder === "sent" ? "送信済みに戻しました" : "受信トレイに戻しました");
+          await move(group, folder, folder === "sent" ? t.mailActions.movedToSent : t.mailActions.movedToInbox);
         }
       }
     };

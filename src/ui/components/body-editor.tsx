@@ -18,6 +18,7 @@ import {
 import { MailImage, TextColor, textColors } from "../../lib/editor-marks";
 import { imageTypes } from "../../lib/files";
 import { cleanHtml, docToText, isRichDoc, normalizeLink, textToDoc } from "../../lib/rich-text";
+import { t } from "../../lib/i18n";
 
 export type Body = { body: string; bodyHtml: string };
 
@@ -77,7 +78,7 @@ export function useBodyEditor(
     enablePasteRules: false,
     coreExtensionOptions: { clipboardTextSerializer: { blockSeparator: "\n" } },
     editorProps: {
-      attributes: { role: "textbox", "aria-multiline": "true", "aria-label": "本文", class: "mail-editor" },
+      attributes: { role: "textbox", "aria-multiline": "true", "aria-label": t.editor.body, class: "mail-editor" },
       // ⌘Enter sends the email. Without stopping it here, it would also insert a line break
       handleKeyDown: (_view, event) => event.key === "Enter" && (event.metaKey || event.ctrlKey),
       handlePaste: (_view, event) => takeImages(event, event.clipboardData),
@@ -140,7 +141,7 @@ export function replaceSignature(editor: Editor, before: string, after: string) 
     else editor.commands.deleteRange(range);
     return;
   }
-  const quote = blocks.findIndex(({ text }) => text?.startsWith("---- 元のメッセージ"));
+  const quote = blocks.findIndex(({ text }) => text?.startsWith(t.editor.quoteStart));
   const position = quote > 0 ? blocks[quote - 1].from : editor.state.doc.content.size;
   editor.commands.insertContentAt(position, [{ type: "paragraph" }, ...added], { updateSelection: false });
 }
@@ -152,34 +153,39 @@ export function BodyEditor({ editor, isCompact = false }: { editor: Editor; isCo
 }
 
 const tools = [
-  { name: "bold", label: "太字（⌘B）", icon: Bold, run: (editor: Editor) => editor.chain().focus().toggleBold().run() },
+  {
+    name: "bold",
+    label: t.editor.bold,
+    icon: Bold,
+    run: (editor: Editor) => editor.chain().focus().toggleBold().run()
+  },
   {
     name: "italic",
-    label: "斜体（⌘I）",
+    label: t.editor.italic,
     icon: Italic,
     run: (editor: Editor) => editor.chain().focus().toggleItalic().run()
   },
   {
     name: "underline",
-    label: "下線（⌘U）",
+    label: t.editor.underline,
     icon: Underline,
     run: (editor: Editor) => editor.chain().focus().toggleUnderline().run()
   },
   {
     name: "bulletList",
-    label: "箇条書き",
+    label: t.editor.bulletList,
     icon: List,
     run: (editor: Editor) => editor.chain().focus().toggleBulletList().run()
   },
   {
     name: "orderedList",
-    label: "番号付きの箇条書き",
+    label: t.editor.numberedList,
     icon: ListOrdered,
     run: (editor: Editor) => editor.chain().focus().toggleOrderedList().run()
   },
   {
     name: "blockquote",
-    label: "引用",
+    label: t.editor.quote,
     icon: TextQuote,
     run: (editor: Editor) => editor.chain().focus().toggleBlockquote().run()
   }
@@ -232,7 +238,7 @@ export function EditorToolbar({ editor, onImages }: { editor: Editor; onImages?:
 
   return (
     <div className="mb-2">
-      <div role="toolbar" aria-label="書式" className="-ml-2 flex items-center">
+      <div role="toolbar" aria-label={t.editor.toolbar} className="-ml-2 flex items-center">
         {tools.map(({ name, label, icon: Icon, run }) => (
           <button
             key={name}
@@ -254,17 +260,17 @@ export function EditorToolbar({ editor, onImages }: { editor: Editor; onImages?:
             setLink(null);
             setIsColoring(!isColoring);
           }}
-          aria-label="文字の色"
+          aria-label={t.editor.textColor}
           aria-pressed={Boolean(color)}
           aria-expanded={isColoring}
-          title="文字の色"
+          title={t.editor.textColor}
           className={toolClass}
         >
           <Baseline size={17} style={{ color }} />
         </button>
         {onImages && (
           <label
-            title="画像を入れる"
+            title={t.editor.insertImage}
             className="icon-btn cursor-pointer focus-within:outline-2 max-sm:h-9 max-sm:w-auto max-sm:flex-1 focus-within:outline-ink"
           >
             <Image size={17} />
@@ -272,7 +278,7 @@ export function EditorToolbar({ editor, onImages }: { editor: Editor; onImages?:
               type="file"
               multiple
               accept={imageTypes.join(",")}
-              aria-label="画像を入れる"
+              aria-label={t.editor.insertImage}
               onChange={(event) => {
                 onImages(Array.from(event.target.files ?? []));
                 event.target.value = "";
@@ -289,10 +295,10 @@ export function EditorToolbar({ editor, onImages }: { editor: Editor; onImages?:
             setIsColoring(false);
             setLink(link === null ? String(editor.getAttributes("link").href ?? "") : null);
           }}
-          aria-label="リンク"
+          aria-label={t.editor.link}
           aria-pressed={active.link}
           aria-expanded={link !== null}
-          title="リンク"
+          title={t.editor.link}
           className={toolClass}
         >
           <Link size={17} />
@@ -301,15 +307,15 @@ export function EditorToolbar({ editor, onImages }: { editor: Editor; onImages?:
           type="button"
           onMouseDown={keepSelection}
           onClick={() => editor.chain().focus().clearNodes().unsetAllMarks().run()}
-          aria-label="書式を消す"
-          title="書式を消す"
+          aria-label={t.editor.clear}
+          title={t.editor.clear}
           className={toolClass}
         >
           <RemoveFormatting size={17} />
         </button>
       </div>
       {isColoring && (
-        <div role="group" aria-label="文字の色を選ぶ" className="mt-1 flex flex-wrap items-center gap-2 py-1">
+        <div role="group" aria-label={t.editor.chooseColor} className="mt-1 flex flex-wrap items-center gap-2 py-1">
           {textColors.map(([value, label]) => (
             <button
               key={value}
@@ -329,7 +335,7 @@ export function EditorToolbar({ editor, onImages }: { editor: Editor; onImages?:
             onClick={() => setColor(null)}
             className="btn ml-1 h-8 px-3 text-xs"
           >
-            元の色に戻す
+            {t.editor.resetColor}
           </button>
         </div>
       )}
@@ -343,7 +349,7 @@ export function EditorToolbar({ editor, onImages }: { editor: Editor; onImages?:
               setIsInvalid(false);
             }}
             onKeyDown={onLinkKeyDown}
-            aria-label="リンク先"
+            aria-label={t.editor.linkTarget}
             aria-invalid={isInvalid}
             inputMode="url"
             autoCapitalize="none"
@@ -353,7 +359,7 @@ export function EditorToolbar({ editor, onImages }: { editor: Editor; onImages?:
             className="field min-w-40 flex-1"
           />
           <button type="button" onClick={applyLink} className="btn">
-            リンクを付ける
+            {t.editor.addLink}
           </button>
           {active.link && (
             <button
@@ -364,10 +370,10 @@ export function EditorToolbar({ editor, onImages }: { editor: Editor; onImages?:
               }}
               className="btn"
             >
-              外す
+              {t.common.remove}
             </button>
           )}
-          {isInvalid && <p className="w-full text-xs text-danger">リンク先のURLを確かめてください。</p>}
+          {isInvalid && <p className="w-full text-xs text-danger">{t.editor.badLink}</p>}
         </div>
       )}
     </div>

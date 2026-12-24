@@ -1,4 +1,5 @@
 import type { DnsRecord } from "./connection";
+import { t } from "./i18n";
 
 export type DnsGuide = {
   id: string;
@@ -14,14 +15,16 @@ export type DnsGuide = {
 
 const other: DnsGuide = {
   id: "other",
-  name: "そのほか",
+  name: t.dnsGuides.other.name,
   servers: [],
-  steps: (zone) => [
-    `${zone} を買ったサイトなど、DNSを管理しているサービスにログインします。`,
-    "「DNS」「DNSレコード」「ネームサーバー」などの名前の画面を開きます。",
-    "下のレコードを1件ずつ追加し、保存します。TTLは最初の値のままで構いません。"
-  ],
-  fields: { name: "名前", mx: "値", txt: "値", cname: "値", priority: "優先度" }
+  steps: (zone) => [t.dnsGuides.other.step1(zone), t.dnsGuides.other.step2, t.dnsGuides.other.step3],
+  fields: {
+    name: t.dnsGuides.other.nameField,
+    mx: t.dnsGuides.other.valueField,
+    txt: t.dnsGuides.other.valueField,
+    cname: t.dnsGuides.other.valueField,
+    priority: t.dnsGuides.other.priorityField
+  }
 };
 
 export const dnsGuides: DnsGuide[] = [
@@ -29,75 +32,77 @@ export const dnsGuides: DnsGuide[] = [
     id: "cloudflare",
     name: "Cloudflare",
     servers: ["ns.cloudflare.com"],
-    link: { href: "https://dash.cloudflare.com/?to=/:account/:zone/dns/records", label: "CloudflareのDNSを開く" },
-    steps: (zone) => [
-      `CloudflareのDNSを開き、${zone} を選びます。`,
-      "「レコードを追加（Add record）」を押し、Typeを下のレコードの種類（MX、TXT、CNAME）に合わせます。",
-      "下の内容を1件ずつ入れて保存します。TTLは「Auto」のままで構いません。CNAMEだけは、プロキシを「DNSのみ（DNS only）」にします。"
-    ],
+    link: { href: "https://dash.cloudflare.com/?to=/:account/:zone/dns/records", label: t.dnsGuides.cloudflare.open },
+    steps: (zone) => [t.dnsGuides.cloudflare.step1(zone), t.dnsGuides.cloudflare.step2, t.dnsGuides.cloudflare.step3],
     fields: { name: "Name", mx: "Mail server", txt: "Content", cname: "Target", priority: "Priority" },
     canImport: true
   },
   {
     id: "onamae",
-    name: "お名前.com",
+    name: t.dnsGuides.onamae.name,
     servers: ["dnsv.jp", "onamae.com"],
-    link: { href: "https://www.onamae.com/navi/login/", label: "お名前.com Naviを開く" },
+    link: { href: "https://www.onamae.com/navi/login/", label: t.dnsGuides.onamae.open },
     steps: (zone) => [
-      "「ネームサーバー/DNS」の「ドメインDNS設定」を開きます。",
-      `${zone} を選び、「DNSレコード設定」の「レコード追加」を開きます。`,
-      "TYPEを下のレコードの種類（MX、TXT、CNAME）に合わせ、下の内容を1件ずつ入れて「追加」を押します。",
-      "すべて追加したら、確認の画面で「設定する」を押します。"
+      t.dnsGuides.onamae.step1,
+      t.dnsGuides.onamae.step2(zone),
+      t.dnsGuides.onamae.step3,
+      t.dnsGuides.onamae.step4
     ],
-    fields: { name: "ホスト名", mx: "VALUE", txt: "VALUE", cname: "VALUE", priority: "優先" }
+    fields: {
+      name: t.dnsGuides.onamae.nameField,
+      mx: "VALUE",
+      txt: "VALUE",
+      cname: "VALUE",
+      priority: t.dnsGuides.onamae.priorityField
+    }
   },
   {
     id: "muumuu",
-    name: "ムームードメイン",
+    name: t.dnsGuides.muumuu.name,
     servers: ["muumuu-domain.com"],
-    link: { href: "https://muumuu-domain.com/", label: "ムームードメインを開く" },
+    link: { href: "https://muumuu-domain.com/", label: t.dnsGuides.muumuu.open },
     steps: (zone) => [
-      "「ドメイン管理」の「ドメイン操作」から「ムームーDNS」を開きます。",
-      `${zone} の「変更」を押し、「カスタム設定」を開きます。`,
-      "種別を下のレコードの種類（MX、TXT、CNAME）に合わせ、下の内容を1件ずつ入れます。",
-      "最後に「セットアップ情報変更」を押します。"
+      t.dnsGuides.muumuu.step1,
+      t.dnsGuides.muumuu.step2(zone),
+      t.dnsGuides.muumuu.step3,
+      t.dnsGuides.muumuu.step4
     ],
-    fields: { name: "サブドメイン", mx: "内容", txt: "内容", cname: "内容", priority: "優先度" }
+    fields: {
+      name: t.dnsGuides.muumuu.nameField,
+      mx: t.dnsGuides.muumuu.valueField,
+      txt: t.dnsGuides.muumuu.valueField,
+      cname: t.dnsGuides.muumuu.valueField,
+      priority: t.dnsGuides.muumuu.priorityField
+    }
   },
   {
     id: "xserver",
-    name: "エックスサーバー",
+    name: t.dnsGuides.xserver.name,
     servers: ["xserver.jp"],
-    link: { href: "https://secure.xserver.ne.jp/xapanel/login/xserver/server/", label: "サーバーパネルを開く" },
-    steps: (zone) => [
-      `サーバーパネルの「DNSレコード設定」を開き、${zone} を選びます。`,
-      "「DNSレコード設定を追加」を押し、種別を下のレコードの種類（MX、TXT、CNAME）に合わせます。",
-      "下の内容を1件ずつ入れて追加します。TTLは変えなくて構いません。"
-    ],
-    fields: { name: "ホスト名", mx: "内容", txt: "内容", cname: "内容", priority: "優先度" }
+    link: { href: "https://secure.xserver.ne.jp/xapanel/login/xserver/server/", label: t.dnsGuides.xserver.open },
+    steps: (zone) => [t.dnsGuides.xserver.step1(zone), t.dnsGuides.xserver.step2, t.dnsGuides.xserver.step3],
+    fields: {
+      name: t.dnsGuides.xserver.nameField,
+      mx: t.dnsGuides.xserver.valueField,
+      txt: t.dnsGuides.xserver.valueField,
+      cname: t.dnsGuides.xserver.valueField,
+      priority: t.dnsGuides.xserver.priorityField
+    }
   },
   {
     id: "vercel",
     name: "Vercel",
     servers: ["vercel-dns.com"],
-    link: { href: "https://vercel.com/dashboard/domains", label: "VercelのDomainsを開く" },
-    steps: (zone) => [
-      `「Domains」で ${zone} を開きます。`,
-      "DNSレコードの追加欄で、Typeを下のレコードの種類（MX、TXT、CNAME）に合わせます。",
-      "下の内容を1件ずつ入れて「Add」を押します。"
-    ],
+    link: { href: "https://vercel.com/dashboard/domains", label: t.dnsGuides.vercel.open },
+    steps: (zone) => [t.dnsGuides.vercel.step1(zone), t.dnsGuides.vercel.step2, t.dnsGuides.vercel.step3],
     fields: { name: "Name", mx: "Value", txt: "Value", cname: "Value", priority: "Priority" }
   },
   {
     id: "route53",
     name: "AWS Route 53",
     servers: [],
-    link: { href: "https://console.aws.amazon.com/route53/v2/hostedzones", label: "Route 53を開く" },
-    steps: (zone) => [
-      `ホストゾーンの一覧で ${zone} を開き、「Create record」を押します。`,
-      "Record typeを下のレコードの種類（MX、TXT、CNAME）に合わせます。",
-      "下の内容を1件ずつ入れて保存します。MXのValueは、先頭に優先度の数字が付きます。"
-    ],
+    link: { href: "https://console.aws.amazon.com/route53/v2/hostedzones", label: t.dnsGuides.route53.open },
+    steps: (zone) => [t.dnsGuides.route53.step1(zone), t.dnsGuides.route53.step2, t.dnsGuides.route53.step3],
     fields: { name: "Record name", mx: "Value", txt: "Value", cname: "Value", priority: "" },
     hasPriorityInValue: true,
     hasQuotedText: true
@@ -106,25 +111,17 @@ export const dnsGuides: DnsGuide[] = [
     id: "godaddy",
     name: "GoDaddy",
     servers: ["domaincontrol.com"],
-    link: { href: "https://dcc.godaddy.com/control/portfolio", label: "GoDaddyを開く" },
-    steps: (zone) => [
-      `「DNS」から ${zone} を選び、DNSの管理画面を開きます。`,
-      "「Add New Record」を押し、Typeを下のレコードの種類（MX、TXT、CNAME）に合わせます。",
-      "下の内容を1件ずつ入れて「Save」を押します。"
-    ],
+    link: { href: "https://dcc.godaddy.com/control/portfolio", label: t.dnsGuides.godaddy.open },
+    steps: (zone) => [t.dnsGuides.godaddy.step1(zone), t.dnsGuides.godaddy.step2, t.dnsGuides.godaddy.step3],
     fields: { name: "Name", mx: "Value", txt: "Value", cname: "Value", priority: "Priority" }
   },
   {
     id: "namecheap",
     name: "Namecheap",
     servers: ["registrar-servers.com"],
-    link: { href: "https://ap.www.namecheap.com/domains/list/", label: "Namecheapを開く" },
-    steps: (zone) => [
-      `${zone} の「Manage」を押し、「Advanced DNS」を開きます。`,
-      "MXは「Mail Settings」を「Custom MX」に変えて追加します。Gmailなどで受信中のドメインでは、今のメールが届かなくなるので変えないでください。",
-      "TXTとCNAMEは「Host Records」に追加します。MXの優先度は、Valueの右の欄に入れます。"
-    ],
-    fields: { name: "Host", mx: "Value", txt: "Value", cname: "Value", priority: "優先度" }
+    link: { href: "https://ap.www.namecheap.com/domains/list/", label: t.dnsGuides.namecheap.open },
+    steps: (zone) => [t.dnsGuides.namecheap.step1(zone), t.dnsGuides.namecheap.step2, t.dnsGuides.namecheap.step3],
+    fields: { name: "Host", mx: "Value", txt: "Value", cname: "Value", priority: t.dnsGuides.namecheap.priorityField }
   },
   other
 ];

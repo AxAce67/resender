@@ -2,6 +2,7 @@ import { Query, type Models } from "appwrite";
 import { useQuery } from "@tanstack/react-query";
 import { callApi, db } from "./appwrite";
 import { useAuth } from "./auth-context";
+import { locale, t } from "./i18n";
 
 export type Label = Models.Row & { name: string; color: string };
 export type Filter = Models.Row & {
@@ -23,14 +24,14 @@ export type FilterInput = {
 };
 
 export const labelColors = [
-  ["#b4472f", "朱"],
-  ["#8a5a12", "茶"],
-  ["#3f7040", "緑"],
-  ["#1f7276", "青緑"],
-  ["#3b62a8", "青"],
-  ["#7350a0", "紫"],
-  ["#a0406f", "赤紫"],
-  ["#5d6068", "灰"]
+  ["#b4472f", t.labelColors.vermilion],
+  ["#8a5a12", t.labelColors.brown],
+  ["#3f7040", t.labelColors.green],
+  ["#1f7276", t.labelColors.teal],
+  ["#3b62a8", t.labelColors.blue],
+  ["#7350a0", t.labelColors.purple],
+  ["#a0406f", t.labelColors.magenta],
+  ["#5d6068", t.labelColors.gray]
 ] as const;
 
 async function listOwn<T extends Models.Row>(tableId: string, userId: string) {
@@ -48,7 +49,8 @@ export function useLabels() {
   return useQuery({
     queryKey: ["labels", user?.id],
     enabled: Boolean(user),
-    queryFn: async () => (await listOwn<Label>("labels", user!.id)).sort((a, b) => a.name.localeCompare(b.name, "ja")),
+    queryFn: async () =>
+      (await listOwn<Label>("labels", user!.id)).sort((a, b) => a.name.localeCompare(b.name, locale)),
     staleTime: 60_000
   });
 }

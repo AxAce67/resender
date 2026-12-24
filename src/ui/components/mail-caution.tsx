@@ -6,14 +6,15 @@ import type { Email } from "../../lib/mail";
 import { notify } from "../../lib/notify";
 import { setSenderRule } from "../../lib/senders";
 import { ConfirmDialog } from "./confirm-dialog";
+import { t } from "../../lib/i18n";
 
 const cautions: Record<string, string> = {
-  spoofed: "差出人がなりすまされている可能性があります。",
-  program: "開くと危険なことのある、プログラムのファイルが付いています。",
-  name: "差出人の名前に、実際とは別のメールアドレスが書かれています。",
-  brand: "有名な会社の名前ですが、その会社のものではないアドレスから届いています。",
-  link: "書かれているURLと、実際に開く先が違うリンクがあります。",
-  unsigned: "本当の差出人かどうかを確かめられませんでした。"
+  spoofed: t.mailCaution.spoofed,
+  program: t.mailCaution.program,
+  name: t.mailCaution.name,
+  brand: t.mailCaution.brand,
+  link: t.mailCaution.link,
+  unsigned: t.mailCaution.unsigned
 };
 
 export function MailCaution({ email }: { email: Email }) {
@@ -28,9 +29,9 @@ export function MailCaution({ email }: { email: Email }) {
       <p className="flex gap-2">
         <ShieldAlert size={17} aria-hidden className="mt-1 shrink-0" />
         <span>
-          {reason ? cautions[reason] : "ブロックした差出人か、迷惑メールに移したメールです。"}
-          リンクや添付ファイルは開かないでください。
-          {!isSpam && "心当たりがあるときは、別の方法で本人に確かめてください。"}
+          {reason ? cautions[reason] : t.mailCaution.blocked}
+          {t.mailCaution.dontOpen}
+          {!isSpam && t.mailCaution.checkSender}
         </span>
       </p>
       {isSpam && domain && (
@@ -38,22 +39,22 @@ export function MailCaution({ email }: { email: Email }) {
           onClick={() => setIsBlocking(true)}
           className="mt-1 ml-6 py-1.5 text-left text-xs wrap-anywhere text-muted underline underline-offset-4 hover:text-ink"
         >
-          @{domain} をまとめてブロックする
+          {t.mailCaution.blockAll(domain)}
         </button>
       )}
       {isBlocking && (
         <ConfirmDialog
-          title={`@${domain} をブロックしますか？`}
-          action="ブロックする"
-          busyLabel="設定中..."
+          title={t.mailCaution.blockTitle(domain)}
+          action={t.mailCaution.block}
+          busyLabel={t.mailCaution.blocking}
           onClose={() => setIsBlocking(false)}
           onConfirm={async () => {
             await setSenderRule([`@${domain}`], "blocked");
             void queryClient.invalidateQueries({ queryKey: ["blocked-senders"] });
-            notify(`@${domain} をブロックしました`);
+            notify(t.mailCaution.blockedDomain(domain));
           }}
         >
-          <p>このドメインから届くメールを、すべて迷惑メールに入れます。設定の「ブロック」で解除できます。</p>
+          <p>{t.mailCaution.blockText}</p>
         </ConfirmDialog>
       )}
     </div>

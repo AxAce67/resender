@@ -8,10 +8,11 @@ import { useAuth } from "../../lib/auth-context";
 import { isSignupOpen } from "../../lib/signup";
 import { AuthLayout } from "../components/auth-layout";
 import { FormField } from "../components/form-field";
+import { t } from "../../lib/i18n";
 
 const schema = z.object({
-  email: z.string().email("メールアドレスが不正です"),
-  password: z.string().min(8, "パスワードは8文字以上")
+  email: z.string().email(t.common.badEmail),
+  password: z.string().min(8, t.login.shortPassword)
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -44,29 +45,29 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout title="ログイン" footer={isSignupOpen && <Link to="/signup">アカウントを作成</Link>}>
+    <AuthLayout title={t.common.logIn} footer={isSignupOpen && <Link to="/signup">{t.login.createAccount}</Link>}>
       <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
         <FormField
           {...register("email")}
-          label="メールアドレス"
+          label={t.common.email}
           type="email"
           autoComplete="email"
           error={errors.email?.message}
         />
         <FormField
           {...register("password")}
-          label="パスワード"
+          label={t.common.password}
           type="password"
           autoComplete="current-password"
           error={errors.password?.message}
         />
         {serverError && <p className="alert text-danger">{serverError}</p>}
         <button disabled={isSubmitting} className="btn btn-primary w-full">
-          ログイン
+          {t.common.logIn}
         </button>
       </form>
       <Link to="/reset-password" className="mt-3 block py-2 text-center text-sm text-muted hover:text-ink">
-        パスワードを忘れた場合
+        {t.login.forgot}
       </Link>
     </AuthLayout>
   );

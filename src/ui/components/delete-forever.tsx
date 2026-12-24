@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { deleteForever, refreshMails, type EmailSummary } from "../../lib/mail";
 import { notify } from "../../lib/notify";
 import { ConfirmDialog } from "./confirm-dialog";
+import { t } from "../../lib/i18n";
 
 type DeleteForeverDialogProps = { mails: EmailSummary[]; onClose: () => void; onDone: () => void };
 
@@ -9,19 +10,19 @@ export function DeleteForeverDialog({ mails, onClose, onDone }: DeleteForeverDia
   const queryClient = useQueryClient();
   return (
     <ConfirmDialog
-      title={`${mails.length}通を完全に削除しますか？`}
-      action="完全に削除する"
-      busyLabel="削除中..."
+      title={t.deleteForever.title(mails.length)}
+      action={t.deleteForever.action}
+      busyLabel={t.common.deleting}
       onClose={onClose}
       onConfirm={async () => {
         const ids = mails.map(({ $id }) => $id);
         for (let i = 0; i < ids.length; i += 100) await deleteForever(ids.slice(i, i + 100));
         onDone();
         refreshMails(queryClient);
-        notify("完全に削除しました");
+        notify(t.deleteForever.done);
       }}
     >
-      <p>添付ファイルも消えます。元に戻せません。</p>
+      <p>{t.deleteForever.text}</p>
     </ConfirmDialog>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { t } from "../../lib/i18n";
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -22,7 +23,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
           <h2 id={titleId} className="text-base font-bold">
             {title}
           </h2>
-          <button type="button" onClick={onClose} aria-label="閉じる" className="icon-btn">
+          <button type="button" onClick={onClose} aria-label={t.common.close} className="icon-btn">
             <X size={18} />
           </button>
         </div>

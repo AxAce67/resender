@@ -1,4 +1,5 @@
 import type { Mailbox } from "./mailboxes";
+import { t } from "./i18n";
 
 export type SearchFilters = {
   text: string;
@@ -49,16 +50,16 @@ const formatDate = (value: string) => value.split("-").map(Number).join("/");
 
 export function describeFilters(filters: SearchFilters, mailboxes: Mailbox[]) {
   const { from, to, after, before, hasFile, isUnread, mailboxId } = filters;
-  const mailboxName = mailboxes.find(({ id }) => id === mailboxId)?.name ?? "（削除済み）";
+  const mailboxName = mailboxes.find(({ id }) => id === mailboxId)?.name ?? t.searchFilters.deletedMailbox;
   return [
-    mailboxId && { label: `受信箱: ${mailboxName}`, rest: { ...filters, mailboxId: "" } },
-    from && { label: `差出人: ${from}`, rest: { ...filters, from: "" } },
-    to && { label: `宛先: ${to}`, rest: { ...filters, to: "" } },
+    mailboxId && { label: t.searchFilters.mailbox(mailboxName), rest: { ...filters, mailboxId: "" } },
+    from && { label: t.searchFilters.from(from), rest: { ...filters, from: "" } },
+    to && { label: t.searchFilters.to(to), rest: { ...filters, to: "" } },
     (after || before) && {
       label: `${after && formatDate(after)}〜${before && formatDate(before)}`,
       rest: { ...filters, after: "", before: "" }
     },
-    hasFile && { label: "添付あり", rest: { ...filters, hasFile: false } },
-    isUnread && { label: "未読", rest: { ...filters, isUnread: false } }
+    hasFile && { label: t.searchFilters.hasFile, rest: { ...filters, hasFile: false } },
+    isUnread && { label: t.searchFilters.unread, rest: { ...filters, isUnread: false } }
   ].filter((item) => item !== false && item !== "");
 }

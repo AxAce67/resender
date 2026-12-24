@@ -1,12 +1,13 @@
 import { CircleUserRound, Filter, Inbox, NotebookPen, PlugZap, ShieldAlert, SunMoon, Tag } from "lucide-react";
+import { t } from "../../lib/i18n";
 
 export const settingsSections = [
-  { id: "connection", label: "Resendとの接続", icon: PlugZap },
-  { id: "mailboxes", label: "受信箱と差出人", icon: Inbox },
-  { id: "templates", label: "定型文", icon: NotebookPen },
-  { id: "labels", label: "ラベル", icon: Tag },
-  { id: "filters", label: "自動振り分け", icon: Filter },
-  { id: "blocked", label: "ブロック", icon: ShieldAlert },
-  { id: "display", label: "表示と通知", icon: SunMoon },
-  { id: "account", label: "アカウント", icon: CircleUserRound }
+  { id: "connection", label: t.settingsSections.connection, icon: PlugZap },
+  { id: "mailboxes", label: t.settingsSections.mailboxes, icon: Inbox },
+  { id: "templates", label: t.settingsSections.templates, icon: NotebookPen },
+  { id: "labels", label: t.common.labels, icon: Tag },
+  { id: "filters", label: t.settingsSections.filters, icon: Filter },
+  { id: "blocked", label: t.settingsSections.blocked, icon: ShieldAlert },
+  { id: "display", label: t.settingsSections.display, icon: SunMoon },
+  { id: "account", label: t.settingsSections.account, icon: CircleUserRound }
 ] as const;

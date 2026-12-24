@@ -1,6 +1,7 @@
 import { Query } from "node-appwrite";
 import { sendNotification } from "web-push";
 import { DB, HttpError, getRowOrNull, stableId } from "./lib.js";
+import { say, toLang } from "./i18n.js";
 
 const table = { databaseId: DB, tableId: "push_subscriptions" };
 const MAX_PER_USER = 20;
@@ -33,15 +34,15 @@ async function listFor(db, userId) {
 
 const remove = (db, rowId) => db.deleteRow({ ...table, rowId }).catch(() => undefined);
 
-export async function savePush({ db, userId, body }) {
+export async function savePush({ db, userId, body, lang }) {
   const { endpoint, keys } = body;
   if (!isPushService(endpoint) || !isKey(keys?.p256dh, 128) || !isKey(keys?.auth, 64)) {
-    throw new HttpError(400, "このブラウザの通知には対応していません。");
+    throw new HttpError(400, "pushUnsupported");
   }
   await db.upsertRow({
     ...table,
     rowId: rowIdOf(endpoint),
-    data: { user_id: userId, endpoint, p256dh: keys.p256dh, auth: keys.auth },
+    data: { user_id: userId, endpoint, p256dh: keys.p256dh, auth: keys.auth, lang },
     permissions: []
   });
   const extra = (await listFor(db, userId)).slice(MAX_PER_USER);
@@ -57,14 +58,14 @@ export async function deletePush({ db, userId, body }) {
 
 export async function testPush({ db, userId, body }) {
   const row = await getRowOrNull(db, "push_subscriptions", rowIdOf(String(body.endpoint ?? "")));
-  if (row?.user_id !== userId) throw new HttpError(404, "このブラウザの通知は、まだ設定されていません。");
+  if (row?.user_id !== userId) throw new HttpError(404, "pushNotSet");
   const isSent = await deliver(db, row, {
-    title: "通知のテストです",
-    body: "新しいメールが届くと、このように表示します。",
+    title: say(row.lang, "pushTestTitle"),
+    body: say(row.lang, "pushTestBody"),
     url: "/inbox",
     tag: "test"
   });
-  if (!isSent) throw new HttpError(502, "通知を送れませんでした。通知を一度オフにして、もう一度オンにしてください。");
+  if (!isSent) throw new HttpError(502, "pushFailed");
   return { ok: true };
 }
 
@@ -92,11 +93,15 @@ async function deliver(db, row, payload, error) {
   }
 }
 
-export async function sendPush(db, userId, { title, body, url, tag }, error) {
+export async function sendPush(db, userId, describe, error) {
   if (!process.env.VAPID_PRIVATE_KEY) return;
   try {
-    const payload = { title: title.slice(0, 100), body: body.slice(0, 300), url, tag };
-    await Promise.all((await listFor(db, userId)).map((row) => deliver(db, row, payload, error)));
+    await Promise.all(
+      (await listFor(db, userId)).map((row) => {
+        const { title, body, url, tag } = describe(toLang(row.lang));
+        return deliver(db, row, { title: title.slice(0, 100), body: body.slice(0, 300), url, tag }, error);
+      })
+    );
   } catch (e) {
     error?.(`Push: ${e.message}`);
   }

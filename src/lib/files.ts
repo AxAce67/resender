@@ -1,4 +1,5 @@
 import { account, storage, UserError } from "./appwrite";
+import { t } from "./i18n";
 
 let ticket: { jwt: Promise<string>; expiresAt: number } | null = null;
 
@@ -20,7 +21,7 @@ async function loadFile(fileId: string) {
   const response = await fetch(storage.getFileDownload({ bucketId: "attachments", fileId }), {
     headers: { "X-Appwrite-Project": import.meta.env.VITE_APPWRITE_PROJECT_ID, "X-Appwrite-JWT": await getJwt() }
   });
-  if (!response.ok) throw new UserError("ファイルをダウンロードできませんでした。");
+  if (!response.ok) throw new UserError(t.files.downloadFailed);
   return response.blob();
 }
 
@@ -50,7 +51,7 @@ export function loadImage(fileId: string) {
   let image = images.get(fileId);
   if (!image) {
     image = loadFile(fileId).then((blob) => {
-      if (!imageTypes.includes(blob.type)) throw new UserError("表示できない形式の画像です。");
+      if (!imageTypes.includes(blob.type)) throw new UserError(t.files.unsupportedImage);
       return toDataUrl(blob);
     });
     images.set(fileId, image);

@@ -6,6 +6,7 @@ import { useAuth } from "../../lib/auth-context";
 import { saveKey } from "../../lib/connection";
 import { notify } from "../../lib/notify";
 import { FormField } from "./form-field";
+import { t } from "../../lib/i18n";
 
 function OutsideLink({ href, children }: { href: string; children: ReactNode }) {
   return (
@@ -17,7 +18,7 @@ function OutsideLink({ href, children }: { href: string; children: ReactNode }) 
     >
       {children}
       <ExternalLink size={14} aria-hidden />
-      <span className="sr-only">（新しいタブで開く）</span>
+      <span className="sr-only">{t.common.newTab}</span>
     </a>
   );
 }
@@ -51,12 +52,12 @@ export function CopyValue({ label, value }: { label: string; value: string }) {
           type="button"
           onClick={() =>
             void navigator.clipboard.writeText(value).then(
-              () => notify(`${label}をコピーしました`),
-              () => notify("コピーできませんでした。選択してコピーしてください。")
+              () => notify(t.connectionParts.copied(label)),
+              () => notify(t.connectionParts.copyFailed)
             )
           }
-          aria-label={`${label}をコピー`}
-          title="コピー"
+          aria-label={t.connectionParts.copy(label)}
+          title={t.connectionParts.copyShort}
           className="icon-btn"
         >
           <Copy size={16} />
@@ -67,7 +68,7 @@ export function CopyValue({ label, value }: { label: string; value: string }) {
 }
 
 export function KeyForm({
-  submitLabel = "次へ",
+  submitLabel = t.common.next,
   onSaved,
   onCancel
 }: {
@@ -96,22 +97,23 @@ export function KeyForm({
       className="space-y-5"
     >
       <ol className="space-y-6">
-        <NumberedStep number={1} title="ResendでAPI Keysの画面を開く">
+        <NumberedStep number={1} title={t.connectionParts.openKeys}>
           <a href="https://resend.com/api-keys" target="_blank" rel="noreferrer" className="btn">
-            Resendを開く
+            {t.connectionParts.openResend}
             <ExternalLink size={15} aria-hidden />
-            <span className="sr-only">（新しいタブで開く）</span>
+            <span className="sr-only">{t.common.newTab}</span>
           </a>
         </NumberedStep>
-        <NumberedStep number={2} title="「Create API Key」を押し、キーを作る">
+        <NumberedStep number={2} title={t.connectionParts.createKey}>
           <p className="leading-6 text-muted">
-            Permissionは「<strong className="text-ink">Full access</strong>
-            」を選びます。「Sending access」では、メールを受け取れません。
+            {t.connectionParts.permissionBefore}
+            <strong className="text-ink">Full access</strong>
+            {t.connectionParts.permissionAfter}
           </p>
         </NumberedStep>
-        <NumberedStep number={3} title="作ったキーを貼り付ける">
+        <NumberedStep number={3} title={t.connectionParts.pasteKey}>
           <FormField
-            label="APIキー"
+            label={t.connectionParts.apiKey}
             type={isShown ? "text" : "password"}
             required
             autoComplete="off"
@@ -120,13 +122,13 @@ export function KeyForm({
             value={apiKey}
             onChange={(event) => setApiKey(event.target.value)}
             error={save.error ? toErrorMessage(save.error) : undefined}
-            hint="使えることを確かめてから、暗号化して保存します。保存したあとは画面に表示しません。"
+            hint={t.connectionParts.keyHint}
             action={
               <button
                 type="button"
                 onClick={() => setIsShown(!isShown)}
-                aria-label={isShown ? "入力したキーを隠す" : "入力したキーを表示"}
-                title={isShown ? "隠す" : "表示"}
+                aria-label={isShown ? t.connectionParts.hideKey : t.connectionParts.showKey}
+                title={isShown ? t.connectionParts.hide : t.connectionParts.show}
                 className="icon-btn"
               >
                 {isShown ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -137,11 +139,11 @@ export function KeyForm({
       </ol>
       <div className="flex gap-2 pl-9">
         <button disabled={save.isPending} className="btn btn-primary px-6">
-          {save.isPending ? "確認中..." : submitLabel}
+          {save.isPending ? t.common.checking : submitLabel}
         </button>
         {onCancel && (
           <button type="button" onClick={onCancel} className="btn">
-            やめる
+            {t.common.cancel}
           </button>
         )}
       </div>

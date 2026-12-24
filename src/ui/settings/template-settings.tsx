@@ -8,6 +8,7 @@ import { deleteTemplate, saveTemplate, useTemplates, type Template } from "../..
 import { BodyEditor, EditorToolbar, useBodyEditor } from "../components/body-editor";
 import { FormField } from "../components/form-field";
 import { EmptyNote, SettingsSection } from "./section";
+import { t } from "../../lib/i18n";
 
 function TemplateForm({ template, onClose }: { template: Template | null; onClose: () => void }) {
   const { user } = useAuth();
@@ -26,12 +27,12 @@ function TemplateForm({ template, onClose }: { template: Template | null; onClos
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["templates"] });
-      notify("定型文を保存しました");
+      notify(t.templates.saved);
       onClose();
     }
   });
   return (
-    <SettingsSection title={template ? "定型文を編集" : "定型文を作成"}>
+    <SettingsSection title={template ? t.templates.editTitle : t.templates.createTitle}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -40,23 +41,23 @@ function TemplateForm({ template, onClose }: { template: Template | null; onClos
         className="space-y-6"
       >
         <FormField
-          label="名前"
+          label={t.templates.name}
           required
           pattern=".*\S.*"
           maxLength={60}
           autoFocus={!template}
           value={name}
           onChange={(event) => setName(event.target.value)}
-          hint="選ぶときの目印です。相手には見えません。"
+          hint={t.templates.nameHint}
         />
         <FormField
-          label="件名（なくてもよい）"
+          label={t.templates.subject}
           maxLength={500}
           value={subject}
           onChange={(event) => setSubject(event.target.value)}
         />
         <div>
-          <p className="mb-1.5 text-sm font-medium">本文</p>
+          <p className="mb-1.5 text-sm font-medium">{t.templates.body}</p>
           <div className="rounded-xl border border-line px-4 focus-within:border-ink">
             <BodyEditor editor={editor} />
             <div className="border-t border-line pt-2">
@@ -67,10 +68,10 @@ function TemplateForm({ template, onClose }: { template: Template | null; onClos
         {save.error && <p className="alert text-danger">{toErrorMessage(save.error)}</p>}
         <div className="flex gap-2">
           <button disabled={save.isPending || !content.body.trim()} className="btn btn-primary px-6">
-            保存
+            {t.templates.save}
           </button>
           <button type="button" onClick={onClose} className="btn">
-            やめる
+            {t.common.cancel}
           </button>
         </div>
       </form>
@@ -87,33 +88,35 @@ export function TemplateSettings() {
   const remove = useMutation({
     mutationFn: (template: Template) => deleteTemplate(template.$id),
     onSuccess: (_, { $id, name, subject, body, body_html }) =>
-      notify("定型文を削除しました", {
-        label: "元に戻す",
+      notify(t.templates.deleted, {
+        label: t.common.undo,
         run: () =>
           void saveTemplate(user!.id, $id, { name, subject, body, body_html }).then(refresh, (error: unknown) =>
-            notify(`元に戻せませんでした: ${toErrorMessage(error)}`)
+            notify(t.templates.undoFailed(toErrorMessage(error)))
           )
       }),
-    onError: (error) => notify(`削除できませんでした: ${toErrorMessage(error)}`),
+    onError: (error) => notify(t.common.deleteFailed(toErrorMessage(error))),
     onSettled: refresh
   });
 
   if (editing) return <TemplateForm template={editing === "new" ? null : editing} onClose={() => setEditing(null)} />;
   return (
     <SettingsSection
-      title="定型文"
-      description="よく送る文面を登録しておくと、メールの作成画面から差し込めます。"
+      title={t.templates.title}
+      description={t.templates.text}
       action={
         <button onClick={() => setEditing("new")} className="btn btn-primary">
           <Plus size={17} />
-          定型文を作成
+          {t.templates.createTitle}
         </button>
       }
     >
-      {error && <p className="alert text-danger">一覧を取得できませんでした: {toErrorMessage(error)}</p>}
-      {data?.length === 0 && (
-        <EmptyNote>定型文はまだありません。お礼や日程の連絡など、何度も書く文面に使えます。</EmptyNote>
+      {error && (
+        <p className="alert text-danger">
+          {t.common.listFailed} {toErrorMessage(error)}
+        </p>
       )}
+      {data?.length === 0 && <EmptyNote>{t.templates.empty}</EmptyNote>}
       {data && data.length > 0 && (
         <ul className="divide-y divide-line rounded-xl border border-line">
           {data.map((template) => (
@@ -124,8 +127,8 @@ export function TemplateSettings() {
               </div>
               <button
                 onClick={() => setEditing(template)}
-                aria-label={`定型文「${template.name}」を編集`}
-                title="編集"
+                aria-label={t.templates.edit(template.name)}
+                title={t.common.edit}
                 className="icon-btn"
               >
                 <Pencil size={17} />
@@ -133,8 +136,8 @@ export function TemplateSettings() {
               <button
                 disabled={remove.isPending}
                 onClick={() => remove.mutate(template)}
-                aria-label={`定型文「${template.name}」を削除`}
-                title="削除"
+                aria-label={t.templates.delete(template.name)}
+                title={t.common.delete}
                 className="icon-btn"
               >
                 <Trash2 size={17} />

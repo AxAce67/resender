@@ -5,6 +5,7 @@ import { useLabels } from "../../lib/labels";
 import { useMailboxes } from "../../lib/mailboxes";
 import { applyTheme } from "../../lib/theme";
 import { settingsSections } from "../settings/sections";
+import { t } from "../../lib/i18n";
 
 type Command = { label: string; hint?: string; icon: LucideIcon; run: () => void };
 
@@ -28,19 +29,29 @@ export function CommandPalette({ folders, onClose }: CommandPaletteProps) {
 
   const go = (path: string) => () => void navigate(path);
   const commands: Command[] = [
-    { label: "メールを作成", icon: PenLine, run: go("/compose") },
+    { label: t.commandPalette.compose, icon: PenLine, run: go("/compose") },
     ...folders.map(({ label, href, icon }) => ({ label, icon, run: go(href) })),
     ...(hasMany ? mailboxes : []).map(({ id, name }) => ({
       label: name,
-      hint: "受信箱",
+      hint: t.commandPalette.mailbox,
       icon: Inbox,
       run: go(`/inbox?box=${id}`)
     })),
-    ...labels.map(({ $id, name }) => ({ label: name, hint: "ラベル", icon: Tag, run: go(`/label/${$id}`) })),
-    ...settingsSections.map(({ id, label, icon }) => ({ label, hint: "設定", icon, run: go(`/settings/${id}`) })),
-    { label: "受信箱を追加", icon: Plus, run: go("/mailboxes/new") },
-    { label: "画面を明るくする", hint: "ライト", icon: Sun, run: () => applyTheme("light") },
-    { label: "画面を暗くする", hint: "ダーク", icon: Moon, run: () => applyTheme("dark") }
+    ...labels.map(({ $id, name }) => ({
+      label: name,
+      hint: t.commandPalette.label,
+      icon: Tag,
+      run: go(`/label/${$id}`)
+    })),
+    ...settingsSections.map(({ id, label, icon }) => ({
+      label,
+      hint: t.common.settings,
+      icon,
+      run: go(`/settings/${id}`)
+    })),
+    { label: t.common.addMailbox, icon: Plus, run: go("/mailboxes/new") },
+    { label: t.commandPalette.useLight, hint: t.common.light, icon: Sun, run: () => applyTheme("light") },
+    { label: t.commandPalette.useDark, hint: t.common.dark, icon: Moon, run: () => applyTheme("dark") }
   ];
   const matches = commands.filter(({ label, hint = "" }) =>
     word
@@ -50,7 +61,7 @@ export function CommandPalette({ folders, onClose }: CommandPaletteProps) {
   );
   if (word) {
     matches.push({
-      label: `「${word}」をメールから探す`,
+      label: t.commandPalette.search(word),
       icon: Search,
       run: go(`/search?${new URLSearchParams({ q: word })}`)
     });
@@ -75,7 +86,7 @@ export function CommandPalette({ folders, onClose }: CommandPaletteProps) {
   return (
     <dialog
       ref={dialog}
-      aria-label="移動と操作"
+      aria-label={t.common.goTo}
       onClose={onClose}
       onClick={(event) => event.target === event.currentTarget && onClose()}
       className="mx-auto mt-[12dvh] mb-0 w-[min(36rem,calc(100%-2rem))] rounded-xl border border-line bg-surface text-ink shadow-2xl backdrop:bg-black/40"
@@ -86,7 +97,7 @@ export function CommandPalette({ folders, onClose }: CommandPaletteProps) {
         aria-expanded
         aria-controls="command-list"
         aria-activedescendant={`command-${index}`}
-        aria-label="移動先や操作を探す"
+        aria-label={t.common.findAction}
         autoComplete="off"
         maxLength={200}
         value={text}
@@ -95,10 +106,15 @@ export function CommandPalette({ folders, onClose }: CommandPaletteProps) {
           setIndex(0);
         }}
         onKeyDown={onKeyDown}
-        placeholder="移動先や操作を探す"
+        placeholder={t.common.findAction}
         className="h-14 w-full border-b border-line bg-transparent px-5 text-base outline-hidden placeholder:text-muted"
       />
-      <ul id="command-list" role="listbox" aria-label="候補" className="max-h-[min(24rem,60dvh)] overflow-y-auto p-2">
+      <ul
+        id="command-list"
+        role="listbox"
+        aria-label={t.commandPalette.results}
+        className="max-h-[min(24rem,60dvh)] overflow-y-auto p-2"
+      >
         {matches.map((command, position) => {
           const { label, hint, icon: Icon } = command;
           return (

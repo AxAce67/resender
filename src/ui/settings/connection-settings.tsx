@@ -23,11 +23,13 @@ import { CopyValue, KeyForm, ResendLink } from "../components/connection-parts";
 import { Dialog } from "../components/dialog";
 import { FormField } from "../components/form-field";
 import { EmptyNote, SettingsSection } from "./section";
+import { joinList } from "../../lib/format";
+import { t } from "../../lib/i18n";
 
 const keyProblems: Partial<Record<ConnectionStatus["key"], string>> = {
-  invalid: "保存してあるAPIキーが使えなくなっています。新しいキーを登録してください。",
-  restricted: "このキーは送信専用です。メールを受け取るには、「Full access」のキーに変えてください。",
-  unreachable: "Resendに接続できず、状態を確かめられませんでした。時間をおいて開き直してください。"
+  invalid: t.connectionSettings.invalidKey,
+  restricted: t.connectionSettings.restrictedKey,
+  unreachable: t.connectionSettings.unreachable
 };
 
 function ManualWebhook({ config, onSaved }: { config: ResendConfig; onSaved: (saved: ResendConfig) => void }) {
@@ -36,13 +38,13 @@ function ManualWebhook({ config, onSaved }: { config: ResendConfig; onSaved: (sa
     mutationFn: () => saveWebhookSecret(secret),
     onSuccess: (saved) => {
       setSecret("");
-      notify("Webhookシークレットを保存しました");
+      notify(t.connectionSettings.secretSaved);
       onSaved(saved);
     }
   });
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer py-1 text-muted hover:text-ink">Webhookを自分で登録する</summary>
+      <summary className="cursor-pointer py-1 text-muted hover:text-ink">{t.connectionSettings.manualWebhook}</summary>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -51,14 +53,14 @@ function ManualWebhook({ config, onSaved }: { config: ResendConfig; onSaved: (sa
         className="mt-3 space-y-4"
       >
         <p className="leading-6 text-muted">
-          <ResendLink path="webhooks">ResendのWebhooks</ResendLink>{" "}
-          に下のURLを登録し、イベントは「email.received」を選びます。表示された「Signing Secret」を貼り付けてください。
+          <ResendLink path="webhooks">{t.connectionSettings.webhooksLink}</ResendLink>{" "}
+          {t.connectionSettings.webhooksText}
         </p>
         <dl className="rounded-xl border border-line">
           <CopyValue label="URL" value={config.webhookUrl} />
         </dl>
         <FormField
-          label="Webhookシークレット"
+          label={t.connectionSettings.secret}
           type="password"
           required
           autoComplete="off"
@@ -68,7 +70,7 @@ function ManualWebhook({ config, onSaved }: { config: ResendConfig; onSaved: (sa
           error={save.error ? toErrorMessage(save.error) : undefined}
         />
         <button disabled={save.isPending} className="btn">
-          シークレットを保存
+          {t.connectionSettings.saveSecret}
         </button>
       </form>
     </details>
@@ -93,22 +95,25 @@ function RemoveDomain({
       onClose();
     }
   });
-  const names = config.mailboxes.filter((mailbox) => mailbox.domain === domain).map(({ name }) => `「${name}」`);
+  const names = config.mailboxes
+    .filter((mailbox) => mailbox.domain === domain)
+    .map(({ name }) => t.connectionSettings.quoted(name));
   return (
-    <Dialog title={`${domain} を外しますか？`} onClose={onClose}>
+    <Dialog title={t.connectionSettings.removeTitle(domain)} onClose={onClose}>
       <div className="mt-3 space-y-3 text-sm leading-6 text-muted">
         <p>
-          {names.length > 0 && `受信箱${names.join("")}も消えます。`}届いたメールは消えず、「受信トレイ」で読めます。
+          {names.length > 0 && t.connectionSettings.removeMailboxes(joinList(names))}
+          {t.connectionSettings.removeKeeps}
         </p>
-        <p>Resendの設定は変わりません。受信も止めるときは、Resendの画面でこのドメインの受信をオフにしてください。</p>
+        <p>{t.connectionSettings.removeNote}</p>
       </div>
       {remove.error && <p className="alert mt-4 text-danger">{toErrorMessage(remove.error)}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <button onClick={onClose} className="btn">
-          やめる
+          {t.common.cancel}
         </button>
         <button disabled={remove.isPending} onClick={() => remove.mutate()} className="btn btn-primary">
-          ドメインを外す
+          {t.connectionSettings.removeDomain}
         </button>
       </div>
     </Dialog>
@@ -121,29 +126,27 @@ function DeliveryNotice({ domain }: { domain: string }) {
   const turnOn = useMutation({
     mutationFn: () => enableReceiving(domain),
     onSuccess: () => {
-      notify("配信結果を受け取れるようになりました");
+      notify(t.connectionSettings.deliveriesOn);
       return queryClient.invalidateQueries({ queryKey: ["connection", user?.id] });
     }
   });
   return (
     <div className="mt-6 rounded-xl border border-line p-4 text-sm leading-6">
-      <p className="font-medium">送ったメールが届いたかを、確かめられるようにする</p>
-      <p className="mt-1 text-muted">
-        Resendに、配信結果も知らせてもらうように設定します。届かなかったときに気づけます。
-      </p>
+      <p className="font-medium">{t.connectionSettings.deliveriesTitle}</p>
+      <p className="mt-1 text-muted">{t.connectionSettings.deliveriesText}</p>
       {turnOn.error && <p className="alert mt-3 text-danger">{toErrorMessage(turnOn.error)}</p>}
       <button disabled={turnOn.isPending} onClick={() => turnOn.mutate()} className="btn mt-3">
-        {turnOn.isPending ? "設定中..." : "オンにする"}
+        {turnOn.isPending ? t.common.settingUp : t.common.turnOn}
       </button>
     </div>
   );
 }
 
 function describeDomain(domain: DomainStatus, hasWebhook: boolean) {
-  if (domain.state === "missing") return "今のResendアカウントに、このドメインがありません。";
-  if (hasWebhook && isDomainReady(domain)) return "送信も受信も使えます。";
-  if (domain.state === "ready") return "送信できます。受信の設定が残っています。";
-  return "DNSの設定が残っています。";
+  if (domain.state === "missing") return t.connectionSettings.notInAccount;
+  if (hasWebhook && isDomainReady(domain)) return t.common.bothReady;
+  if (domain.state === "ready") return t.connectionSettings.sendingReady;
+  return t.connectionSettings.dnsUnfinished;
 }
 
 export function ConnectionSettings() {
@@ -159,18 +162,19 @@ export function ConnectionSettings() {
     return queryClient.invalidateQueries({ queryKey: ["connection", user?.id] });
   }
 
-  if (isLoading || isConfigLoading) return <p className="text-sm text-muted">Resendの状態を確かめています...</p>;
+  if (isLoading || isConfigLoading) return <p className="text-sm text-muted">{t.common.checkingResend}</p>;
   if (error || configError || !status || !config) {
-    return <p className="alert text-danger">状態を取得できませんでした: {toErrorMessage(error ?? configError)}</p>;
+    return (
+      <p className="alert text-danger">
+        {t.connectionSettings.statusFailed} {toErrorMessage(error ?? configError)}
+      </p>
+    );
   }
   if (!config.hasApiKey) {
     return (
-      <SettingsSection
-        title="Resendとの接続"
-        description="ResendのAPIキーと、使いたいアドレスを用意してください。残りは画面の案内どおりに進めれば終わります。"
-      >
+      <SettingsSection title={t.connectionSettings.title} description={t.common.connectText}>
         <Link to="/mailboxes/new" className="btn btn-primary">
-          Resendとつなぐ
+          {t.common.connect}
         </Link>
       </SettingsSection>
     );
@@ -183,26 +187,26 @@ export function ConnectionSettings() {
   return (
     <>
       <SettingsSection
-        title="Resendとの接続"
-        description={isReceiving(status) ? "送信も受信も使えます。" : undefined}
+        title={t.connectionSettings.title}
+        description={isReceiving(status) ? t.common.bothReady : undefined}
         action={
           !isKeyOpen && (
             <button onClick={() => setIsEditingKey(true)} className="btn">
-              APIキーを変更
+              {t.connectionSettings.changeKey}
             </button>
           )
         }
       >
         <p className={`text-sm leading-6 ${problem ? "text-danger" : "text-muted"}`}>
-          {problem ?? "APIキーは登録済みです。"}
+          {problem ?? t.connectionSettings.keySet}
         </p>
         {isKeyOpen && (
           <div className="mt-4">
             <KeyForm
-              submitLabel="保存する"
+              submitLabel={t.connectionSettings.save}
               onSaved={() => {
                 setIsEditingKey(false);
-                notify("APIキーを保存しました");
+                notify(t.connectionSettings.keySaved);
               }}
               onCancel={isEditingKey ? () => setIsEditingKey(false) : undefined}
             />
@@ -211,17 +215,15 @@ export function ConnectionSettings() {
       </SettingsSection>
 
       <SettingsSection
-        title="ドメイン"
+        title={t.connectionSettings.domains}
         action={
           <Link to="/mailboxes/new" className="btn">
             <Plus size={17} />
-            ドメインを追加
+            {t.connectionSettings.addDomain}
           </Link>
         }
       >
-        {!config.domains.length && (
-          <EmptyNote>まだありません。追加すると、メールを送受信できるようになります。</EmptyNote>
-        )}
+        {!config.domains.length && <EmptyNote>{t.connectionSettings.noDomains}</EmptyNote>}
         <ul className="divide-y divide-line rounded-xl border border-line empty:hidden">
           {config.domains.map((name) => {
             const domain = live?.domains.find((item) => item.name === name);
@@ -235,17 +237,17 @@ export function ConnectionSettings() {
                 {!isDone && (
                   <Link
                     to={resumePath(name, config.mailboxes)}
-                    aria-label={`${name} の設定を続ける`}
+                    aria-label={t.common.continueSetupFor(name)}
                     className="btn h-8"
                   >
-                    続ける
+                    {t.common.continue}
                   </Link>
                 )}
                 {config.domains.length > 1 && (
                   <button
                     onClick={() => setRemoving(name)}
-                    aria-label={`${name} を外す`}
-                    title="外す"
+                    aria-label={t.connectionSettings.remove(name)}
+                    title={t.common.remove}
                     className="icon-btn"
                   >
                     <Trash2 size={16} />

@@ -2,6 +2,7 @@ import { Inbox } from "lucide-react";
 import { useLabels } from "../../lib/labels";
 import type { EmailSummary } from "../../lib/mail";
 import { useMailboxes } from "../../lib/mailboxes";
+import { t } from "../../lib/i18n";
 
 export function LabelChips({ mails }: { mails: EmailSummary[] }) {
   const { data = [] } = useLabels();
@@ -27,7 +28,7 @@ export function MailboxChips({ mails }: { mails: EmailSummary[] }) {
         key={id}
         className="inline-flex max-w-28 shrink-0 items-center gap-1 rounded-full bg-selected px-2 text-[0.6875rem] leading-5 font-medium"
       >
-        <Inbox size={11} aria-label="受信箱" className="shrink-0" />
+        <Inbox size={11} aria-label={t.common.mailbox} className="shrink-0" />
         <span className="truncate">{name}</span>
       </span>
     ));

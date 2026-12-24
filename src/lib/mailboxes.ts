@@ -4,6 +4,7 @@ import { useAuth } from "./auth-context";
 import { parseAddress } from "./format";
 import { getConfig, type ResendConfig } from "./mail";
 import { notify } from "./notify";
+import { t } from "./i18n";
 
 export type Mailbox = {
   id: string;
@@ -51,7 +52,7 @@ export const senderAddress = (mailbox: Mailbox, fromLocal: string, fallback: str
   `${mailbox.local || fromLocal || mailbox.senderLocal || fallback}@${mailbox.domain}`;
 
 export const describeMailbox = ({ local, domain }: Mailbox) =>
-  local ? `${local}@${domain}` : `${domain} の、ほかのアドレスすべて`;
+  local ? `${local}@${domain}` : t.mailboxes.allOthers(domain);
 
 export const saveMailbox = (mailbox: MailboxInput) => callApi<ResendConfig>("PUT", "/mailboxes", mailbox);
 export const deleteMailbox = (id: string) => callApi<ResendConfig>("POST", "/mailboxes/delete", { id });
@@ -65,10 +66,10 @@ export async function reassignMails(queryClient: QueryClient) {
       cursor = result.cursor;
       changed += result.changed;
     } while (cursor);
-    if (changed) notify(`届いているメール${changed}通を、受信箱に分け直しました`);
+    if (changed) notify(t.mailboxes.reassigned(changed));
   } catch (error) {
-    notify(`届いているメールを分け直せませんでした: ${toErrorMessage(error)}`, {
-      label: "やり直す",
+    notify(t.mailboxes.reassignFailed(toErrorMessage(error)), {
+      label: t.mailboxes.retry,
       run: () => void reassignMails(queryClient)
     });
   } finally {

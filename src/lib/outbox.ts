@@ -1,6 +1,7 @@
 import { callApi, toErrorMessage } from "./appwrite";
 import { deleteDraft } from "./drafts";
 import { notify } from "./notify";
+import { t } from "./i18n";
 
 const HOLD_MS = 6000;
 
@@ -46,15 +47,9 @@ async function deliver(draftId: string, { mail, reopen, onChange }: Pending) {
       ...mail,
       requestId: await requestIdFor(draftId, mail)
     });
-    notify(
-      !saved
-        ? "送信しましたが、送信済みへの保存に失敗しました"
-        : mail.scheduledAt
-          ? "メールを予約しました"
-          : "メールを送信しました"
-    );
+    notify(!saved ? t.outbox.sentNotSaved : mail.scheduledAt ? t.outbox.scheduled : t.outbox.sent);
   } catch (error) {
-    notify(`送信できませんでした: ${toErrorMessage(error)}`, { label: "下書きを開く", run: reopen });
+    notify(t.outbox.failed(toErrorMessage(error)), { label: t.outbox.openDraft, run: reopen });
     return;
   }
   // The email is already sent. Failing to delete the draft does not count as a failed send
@@ -80,9 +75,9 @@ export function queueSend(draftId: string, item: Omit<Pending, "timer">) {
   pending.set(draftId, { ...item, timer: window.setTimeout(() => start(draftId), HOLD_MS) });
   updateLeaveWarning();
   notify(
-    item.mail.scheduledAt ? "予約します" : "送信します",
+    item.mail.scheduledAt ? t.outbox.scheduling : t.outbox.sending,
     {
-      label: "取り消す",
+      label: t.outbox.undo,
       run: () => {
         if (cancelSend(draftId)) item.reopen();
       }

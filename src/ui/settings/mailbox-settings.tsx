@@ -11,6 +11,7 @@ import { useResendConfig } from "../../lib/use-resend-config";
 import { Dialog } from "../components/dialog";
 import { MailboxForm } from "../components/mailbox-form";
 import { EmptyNote, SettingsSection } from "./section";
+import { t } from "../../lib/i18n";
 
 function DeleteMailbox({ mailbox, onClose }: { mailbox: Mailbox; onClose: () => void }) {
   const { user } = useAuth();
@@ -19,23 +20,21 @@ function DeleteMailbox({ mailbox, onClose }: { mailbox: Mailbox; onClose: () => 
     mutationFn: () => deleteMailbox(mailbox.id),
     onSuccess: (saved) => {
       queryClient.setQueryData(["resend-config", user?.id], saved);
-      notify("受信箱を削除しました");
+      notify(t.mailboxSettings.deleted);
       void reassignMails(queryClient);
       onClose();
     }
   });
   return (
-    <Dialog title={`「${mailbox.name}」を削除しますか？`} onClose={onClose}>
-      <p className="mt-3 text-sm leading-6 text-muted">
-        届いたメールは消えません。「受信トレイ」や、同じドメインのほかの受信箱で読めます。差出人の名前と署名は消えます。
-      </p>
+    <Dialog title={t.mailboxSettings.deleteTitle(mailbox.name)} onClose={onClose}>
+      <p className="mt-3 text-sm leading-6 text-muted">{t.mailboxSettings.deleteText}</p>
       {remove.error && <p className="alert mt-4 text-danger">{toErrorMessage(remove.error)}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <button onClick={onClose} className="btn">
-          やめる
+          {t.common.cancel}
         </button>
         <button disabled={remove.isPending} onClick={() => remove.mutate()} className="btn btn-primary">
-          受信箱を削除
+          {t.mailboxSettings.deleteAction}
         </button>
       </div>
     </Dialog>
@@ -52,19 +51,19 @@ export function MailboxSettings() {
   const reassign = useMutation({
     mutationFn: () => reassignMails(queryClient),
     onSuccess: (changed) => {
-      if (!changed) notify("分け直すメールはありませんでした");
+      if (!changed) notify(t.mailboxSettings.nothingToSort);
     }
   });
 
   if (editing && config) {
     return (
-      <SettingsSection title="受信箱を編集">
+      <SettingsSection title={t.mailboxSettings.editTitle}>
         <MailboxForm
           config={config}
           mailbox={editing}
-          submitLabel="受信箱を保存"
+          submitLabel={t.mailboxSettings.save}
           onSaved={() => {
-            notify("受信箱を保存しました");
+            notify(t.mailboxSettings.saved);
             setEditing(null);
           }}
           onCancel={() => setEditing(null)}
@@ -74,26 +73,30 @@ export function MailboxSettings() {
   }
   return (
     <SettingsSection
-      title="受信箱と差出人"
-      description="アドレスごとに受信箱を分け、それぞれに差出人の名前と署名を決められます。どの受信箱のメールも、「受信トレイ」ではまとめて読めます。"
+      title={t.mailboxSettings.title}
+      description={t.mailboxSettings.text}
       action={
         canSend && (
           <Link to="/mailboxes/new" className="btn btn-primary">
             <Plus size={17} />
-            受信箱を追加
+            {t.common.addMailbox}
           </Link>
         )
       }
     >
-      {isLoading && <p className="text-sm text-muted">読み込み中...</p>}
-      {error && <p className="alert text-danger">設定を取得できませんでした: {toErrorMessage(error)}</p>}
+      {isLoading && <p className="text-sm text-muted">{t.common.loading}</p>}
+      {error && (
+        <p className="alert text-danger">
+          {t.common.settingsFailed} {toErrorMessage(error)}
+        </p>
+      )}
       {config && !canSend && (
         <EmptyNote>
-          先に、
+          {t.mailboxSettings.firstBefore}
           <Link to="/mailboxes/new" className="font-medium text-ink underline underline-offset-4">
-            Resendと接続
+            {t.mailboxSettings.firstLink}
           </Link>
-          してください。
+          {t.mailboxSettings.firstAfter}
         </EmptyNote>
       )}
       {config && canSend && (
@@ -106,7 +109,7 @@ export function MailboxSettings() {
                     <span className="truncate">{mailbox.name}</span>
                     {index === 0 && config.mailboxes.length > 1 && (
                       <span className="shrink-0 rounded-full bg-selected px-2 text-[0.6875rem] leading-5">
-                        いつも使う
+                        {t.mailboxSettings.isDefault}
                       </span>
                     )}
                   </p>
@@ -115,16 +118,16 @@ export function MailboxSettings() {
                 {unfinished.includes(mailbox.domain) && (
                   <Link
                     to={`/mailboxes/new?${new URLSearchParams({ step: "dns", domain: mailbox.domain, box: mailbox.id })}`}
-                    aria-label={`受信箱「${mailbox.name}」の設定を続ける`}
+                    aria-label={t.mailboxSettings.continueSetup(mailbox.name)}
                     className="btn h-8"
                   >
-                    設定を続ける
+                    {t.common.continueSetup}
                   </Link>
                 )}
                 <button
                   onClick={() => setEditing(mailbox)}
-                  aria-label={`受信箱「${mailbox.name}」を編集`}
-                  title="編集"
+                  aria-label={t.mailboxSettings.edit(mailbox.name)}
+                  title={t.common.edit}
                   className="icon-btn"
                 >
                   <Pencil size={17} />
@@ -132,8 +135,8 @@ export function MailboxSettings() {
                 {config.mailboxes.length > 1 && (
                   <button
                     onClick={() => setDeleting(mailbox)}
-                    aria-label={`受信箱「${mailbox.name}」を削除`}
-                    title="削除"
+                    aria-label={t.mailboxSettings.delete(mailbox.name)}
+                    title={t.common.delete}
                     className="icon-btn"
                   >
                     <Trash2 size={17} />
@@ -144,7 +147,7 @@ export function MailboxSettings() {
           </ul>
           {config.mailboxes.length > 1 && (
             <button disabled={reassign.isPending} onClick={() => reassign.mutate()} className="btn mt-6">
-              {reassign.isPending ? "分け直しています..." : "届いているメールを分け直す"}
+              {reassign.isPending ? t.mailboxSettings.sorting : t.mailboxSettings.sort}
             </button>
           )}
         </>
