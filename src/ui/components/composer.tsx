@@ -6,7 +6,15 @@ import { toErrorMessage, UserError } from "../../lib/appwrite";
 import { useAuth } from "../../lib/auth-context";
 import { listDeliveries } from "../../lib/deliveries";
 import { discardDraft } from "../../lib/discard-draft";
-import { deleteOwnFiles, getDraft, saveDraft, type Draft, type DraftKind } from "../../lib/drafts";
+import {
+  deleteOwnFiles,
+  getDraft,
+  saveAfterLeaving,
+  saveDraft,
+  takeUnsavedDraft,
+  type Draft,
+  type DraftKind
+} from "../../lib/drafts";
 import {
   getEmail,
   listAttachments,
@@ -17,6 +25,7 @@ import {
 } from "../../lib/mail";
 import { hasFiles } from "../../lib/mail-html";
 import { findMailbox, isOwnAddress, senderAddress, type Mailbox } from "../../lib/mailboxes";
+import { notify } from "../../lib/notify";
 import { cancelSend, isSending, queueSend } from "../../lib/outbox";
 import { useResendConfig } from "../../lib/use-resend-config";
 import { rememberImage } from "../../lib/files";
@@ -172,6 +181,8 @@ export function Composer({ draftId, emailId, mode, mailboxId, isInline = false, 
     queryFn: async (): Promise<Draft> => {
       cancelSend(draftId);
       if (isSending(draftId)) throw new UserError("このメールは送信中です。");
+      const unsaved = takeUnsavedDraft(draftId);
+      if (unsaved) return { ...unsaved, isUnsaved: true };
       const saved = await getDraft(draftId);
       const { mailboxes } = config!;
       const pick = (id?: string | null) => mailboxes.find((mailbox) => mailbox.id === id) ?? mailboxes[0];
@@ -227,11 +238,11 @@ export function Composer({ draftId, emailId, mode, mailboxId, isInline = false, 
   );
 }
 
-function useAutosave(userId: string, draftId: string, initial: Draft, draft: Draft) {
+function useAutosave(userId: string, draftId: string, initial: Draft, draft: Draft, reopen: (id: string) => void) {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState("");
   const latest = useRef(draft);
-  const savedContent = useRef(toContent(initial));
+  const savedContent = useRef(initial.isUnsaved ? "" : toContent(initial));
   const queue = useRef<Promise<boolean>>(Promise.resolve(true));
   const isClosed = useRef(false);
 
@@ -266,12 +277,15 @@ function useAutosave(userId: string, draftId: string, initial: Draft, draft: Dra
 
   useEffect(
     () => () => {
-      void save().then(() => {
+      if (isClosed.current) return;
+      void saveAfterLeaving(userId, draftId, latest.current, save()).then((isSaved) => {
         void queryClient.invalidateQueries({ queryKey: ["drafts"] });
         void queryClient.invalidateQueries({ queryKey: ["sidebar-counts"] });
+        if (!isSaved)
+          notify("書きかけのメールを保存できませんでした", { label: "開く", run: () => reopen(draftId) }, 60_000);
       });
     },
-    [save, queryClient]
+    [save, queryClient, userId, draftId, reopen]
   );
 
   const close = useCallback(() => {
@@ -282,7 +296,8 @@ function useAutosave(userId: string, draftId: string, initial: Draft, draft: Dra
   return { status, save, close, latest };
 }
 
-const toContent = (draft: Draft) => JSON.stringify({ ...emptyDraft, ...draft, id: undefined, updatedAt: undefined });
+const toContent = (draft: Draft) =>
+  JSON.stringify({ ...emptyDraft, ...draft, id: undefined, updatedAt: undefined, isUnsaved: undefined });
 
 type ComposeFormProps = Record<"draftId" | "userId" | "loginLocal", string> & {
   mailboxes: Mailbox[];
@@ -301,7 +316,8 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
   const [isPicking, setIsPicking] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { status, save, close, latest } = useAutosave(userId, draftId, initial, draft);
+  const reopen = useCallback((id: string) => navigate(`/compose?${new URLSearchParams({ draft: id })}`), [navigate]);
+  const { status, save, close, latest } = useAutosave(userId, draftId, initial, draft, reopen);
   const { attachments, scheduledAt } = draft;
 
   const change = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }));

@@ -25,6 +25,7 @@ export type Draft = {
   mailboxId: string;
   fromLocal: string;
   attachments: DraftAttachment[];
+  isUnsaved?: boolean;
 };
 
 type DraftRow = Models.Row & {
@@ -106,6 +107,47 @@ export async function saveDraft(userId: string, id: string, draft: Draft) {
     },
     permissions: [Permission.read(owner), Permission.update(owner), Permission.delete(owner)]
   });
+}
+
+const unsaved = new Map<string, Draft>();
+
+const warnBeforeLeaving = (event: BeforeUnloadEvent) => event.preventDefault();
+
+function updateLeaveWarning() {
+  if (unsaved.size) window.addEventListener("beforeunload", warnBeforeLeaving);
+  else window.removeEventListener("beforeunload", warnBeforeLeaving);
+}
+
+export function forgetUnsavedDrafts() {
+  unsaved.clear();
+  updateLeaveWarning();
+}
+
+export function takeUnsavedDraft(id: string) {
+  const draft = unsaved.get(id);
+  unsaved.delete(id);
+  updateLeaveWarning();
+  return draft;
+}
+
+/** Keeps the content in memory until it is saved. Returns false if every attempt failed */
+export async function saveAfterLeaving(userId: string, id: string, draft: Draft, firstTry: Promise<boolean>) {
+  unsaved.set(id, draft);
+  updateLeaveWarning();
+  const isWaiting = () => unsaved.get(id) === draft;
+  let isSaved = await firstTry;
+  for (const delay of [1000, 4000]) {
+    if (isSaved || !isWaiting()) break;
+    await new Promise((resolve) => window.setTimeout(resolve, delay));
+    if (!isWaiting()) break;
+    isSaved = await saveDraft(userId, id, draft).then(
+      () => true,
+      () => false
+    );
+  }
+  if (!isWaiting()) return true;
+  if (isSaved) takeUnsavedDraft(id);
+  return isSaved;
 }
 
 export async function deleteDraft(id: string) {

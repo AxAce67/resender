@@ -5,9 +5,7 @@ const endpoint = import.meta.env.VITE_APPWRITE_ENDPOINT;
 const projectId = import.meta.env.VITE_APPWRITE_PROJECT_ID;
 
 if (!endpoint || !projectId) {
-  throw new Error(
-    "Set VITE_APPWRITE_ENDPOINT and VITE_APPWRITE_PROJECT_ID in .env.local."
-  );
+  throw new Error("Set VITE_APPWRITE_ENDPOINT and VITE_APPWRITE_PROJECT_ID in .env.local.");
 }
 
 const client = new Client().setEndpoint(endpoint).setProject(projectId).setLocale(browserLang);

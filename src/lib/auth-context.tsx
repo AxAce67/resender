@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useQueryClient } from "@tanstack/react-query";
 import { account } from "./appwrite";
 import { forgetFileAccess } from "./files";
+import { forgetUnsavedDrafts } from "./drafts";
 import { flushOutbox } from "./outbox";
 import { turnPushOff } from "./push";
 
@@ -60,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await account.deleteSession({ sessionId: "current" });
     queryClient.clear();
     forgetFileAccess();
+    forgetUnsavedDrafts();
     setUser(null);
   }, [queryClient]);
 
