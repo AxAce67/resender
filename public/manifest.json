@@ -1,0 +1,18 @@
+{
+  "id": "/inbox",
+  "name": "Resender",
+  "short_name": "Resender",
+  "description": "Resendにつないで使うWebメール",
+  "lang": "ja",
+  "start_url": "/inbox",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [{ "name": "メールを作成", "url": "/compose" }]
+}

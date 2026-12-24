@@ -1,0 +1,82 @@
+<div align="center">
+
+<img src="public/icons/192.png" width="72" height="72" alt="">
+
+# Resender
+
+A web mail client for your own domain, using your own [Resend](https://resend.com) API key
+
+**English** | [日本語](README.ja.md)
+
+</div>
+
+This is a personal project, not an official Resend service. The interface is only in Japanese for now.
+
+Live site: https://resender.aki.sh (sign-up is closed)
+
+<img src="public/lp/app-light.webp" width="100%" alt="The Resender inbox">
+
+## Features
+
+- Receive, send, reply, forward, schedule and undo sending
+- An inbox per address, labels, rules, snooze and search
+- Delivery results, and notifications that arrive while the page is closed
+- Spam detection, sender blocking and newsletter unsubscribe
+
+## How keys and mail are handled
+
+| What | How | Code |
+|---|---|---|
+| Resend API key, webhook secret | Stored encrypted with AES-256-GCM. Bound to the user ID, so a value moved to another user's row cannot be decrypted. Never sent back to the browser after it is saved | `encrypt` / `decrypt` (`functions/src/lib.js`) |
+| Email bodies, attachments | Stored with permissions that let only their owner read them. **The app does not encrypt them** | `functions/src/inbound.js` |
+| Incoming webhooks | Processed only after Resend's signature is verified | `verifySignature` (`functions/src/inbound.js`) |
+| HTML email | Shown in a frame where scripts cannot run. External images load only when you choose to | `src/ui/components/email-content.tsx` |
+
+The encryption key is on the server. Whoever runs the server can technically read both the API keys and the mail. To avoid that, run Resender on your own server.
+
+## Getting started
+
+You need Node.js 24 and a self-hosted Appwrite 2.8.
+
+1. `npm install`
+2. Copy `.env.example` to `.env.local`, then fill in the connection values and your public URL
+3. `npm run appwrite:schema` (creates the tables and storage)
+4. `npm run appwrite:deploy` (deploys the functions; the first run creates keys and writes them to `.env.local`)
+5. `npm run appwrite:emails` (registers the verification and password reset emails)
+6. `npm run appwrite:add-user -- you@example.com` (creates an account)
+7. `npm run dev`
+
+If you lose `RESEND_CONFIG_ENC_KEY`, the stored API keys cannot be decrypted. Keep a copy somewhere safe.
+
+Set your password from "パスワードを忘れた場合" (forgot password) on the sign-in page. This needs SMTP configured in Appwrite.
+
+### Production
+
+```sh
+docker build -t resender-web \
+  --build-arg VITE_APPWRITE_ENDPOINT=https://appwrite.example.com/v1 \
+  --build-arg VITE_APPWRITE_PROJECT_ID=... \
+  --build-arg APPWRITE_HOST=appwrite.example.com .
+```
+
+The container serves the app on port 8080 and forwards `/webhooks/resend` to the receiving function. Make sure `resender-inbound.functions.<APPWRITE_HOST>` reaches Appwrite.
+
+## Structure
+
+| Path | Role |
+|---|---|
+| `src/` | Interface (React, TypeScript, Tailwind CSS) |
+| `functions/src/api.js` | Requests from signed-in users (settings, sending, organizing) |
+| `functions/src/inbound.js` | Resend webhooks (incoming mail and delivery results) |
+| `functions/src/wake.js` | Runs every 5 minutes (snooze, reply threading) |
+| `scripts/` | Creates the Appwrite tables and deploys the functions |
+| `deploy/`, `Dockerfile` | Serves the interface |
+
+## Development
+
+- `npm run lint`, `npm run build`
+- `npm run test:functions` (creates temporary data in the Appwrite project from `.env.local` and deletes it at the end)
+
+## License
+
+[MIT](LICENSE)

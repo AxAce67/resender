@@ -1,0 +1,50 @@
+server {
+  listen 8080;
+  server_tokens off;
+  absolute_redirect off;
+  root /usr/share/nginx/html;
+  resolver ${NGINX_LOCAL_RESOLVERS} valid=60s;
+
+  gzip on;
+  gzip_types text/css application/javascript image/svg+xml;
+
+  # The mail iframe inherits this CSP. External images are allowed for readers who choose to load them; the message's own CSP blocks them by default
+  add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self'; connect-src 'self' ${APPWRITE_ORIGIN} ${APPWRITE_WS_ORIGIN}; frame-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+  add_header X-Content-Type-Options nosniff always;
+  add_header Referrer-Policy strict-origin-when-cross-origin always;
+  add_header Cache-Control $cache_control always;
+
+  set $cache_control "no-cache";
+
+  location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  # Pass Resend webhooks to the Appwrite function. It verifies the signature, so the body must stay untouched
+  location = /webhooks/resend {
+    set $cache_control "no-store";
+    client_max_body_size 2m;
+    limit_except POST { deny all; }
+    set $inbound_host ${INBOUND_HOST};
+    proxy_pass http://$inbound_host/$is_args$args;
+    proxy_http_version 1.1;
+    proxy_set_header Host $inbound_host;
+    proxy_set_header Connection "";
+    proxy_read_timeout 35s;
+  }
+
+  location /assets/ {
+    set $cache_control "public, max-age=31536000, immutable";
+    try_files $uri @missing;
+  }
+  location @missing {
+    set $cache_control "no-store";
+    return 404;
+  }
+
+  location / {
+    try_files $uri /index.html;
+  }
+}

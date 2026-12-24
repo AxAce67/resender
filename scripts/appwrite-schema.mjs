@@ -1,0 +1,277 @@
+// Creates the Appwrite database and tables. Safe to run repeatedly: it only adds what is missing.
+// Usage: npm run appwrite:schema
+import { AppwriteException, Client, Permission, Role, Storage, TablesDB } from "node-appwrite";
+
+const { VITE_APPWRITE_ENDPOINT, VITE_APPWRITE_PROJECT_ID, APPWRITE_API_KEY } = process.env;
+if (!VITE_APPWRITE_ENDPOINT || !VITE_APPWRITE_PROJECT_ID || !APPWRITE_API_KEY) {
+  throw new Error("Set the Appwrite connection values in .env.local");
+}
+
+const client = new Client()
+  .setEndpoint(VITE_APPWRITE_ENDPOINT)
+  .setProject(VITE_APPWRITE_PROJECT_ID)
+  .setKey(APPWRITE_API_KEY);
+const db = new TablesDB(client);
+const storage = new Storage(client);
+const databaseId = "mail";
+
+const varchar = (key, size, opts = {}) => ({ method: "createVarcharColumn", key, size, required: false, ...opts });
+const text = (key) => ({ method: "createTextColumn", key, required: false });
+const mediumtext = (key) => ({ method: "createMediumtextColumn", key, required: false });
+const datetime = (key, opts = {}) => ({ method: "createDatetimeColumn", key, required: false, ...opts });
+const bool = (key) => ({ method: "createBooleanColumn", key, required: false, xdefault: false });
+const required = { required: true };
+const array = { array: true };
+
+const tables = [
+  {
+    // Row ID = user ID. No permissions are set, so only the server, with its API key, can read or write it.
+    tableId: "resend_configs",
+    name: "Resend configs",
+    rowSecurity: false,
+    columns: [
+      text("api_key"),
+      text("webhook_secret"),
+      { method: "createIntegerColumn", key: "key_version", required: false, xdefault: 1 },
+      varchar("domains", 253, array),
+      mediumtext("mailboxes")
+    ],
+    indexes: []
+  },
+  {
+    // Only the server creates rows. The owner gets read / update / delete on each row.
+    tableId: "emails",
+    name: "Emails",
+    rowSecurity: true,
+    columns: [
+      varchar("user_id", 36, required),
+      varchar("resend_id", 64),
+      varchar("message_id", 998),
+      varchar("thread_id", 36),
+      varchar("in_reply_to", 998),
+      varchar("references", 998, array),
+      varchar("from_address", 512, required),
+      varchar("to_addresses", 512, array),
+      varchar("cc_addresses", 512, array),
+      varchar("bcc_addresses", 512, array),
+      // The actual delivery address (received_for). With Bcc or forwarding, "to" does not show your address
+      varchar("delivered_to", 512, array),
+      varchar("mailboxes", 16, array),
+      text("subject"),
+      varchar("snippet", 256),
+      mediumtext("text_body"),
+      mediumtext("html_body"),
+      varchar("folder", 36, required),
+      bool("is_read"),
+      bool("is_starred"),
+      bool("has_attachments"),
+      datetime("date", required),
+      datetime("sorted_at", required),
+      datetime("scheduled_at"),
+      datetime("snoozed_until"),
+      varchar("auth_result", 20),
+      varchar("labels", 36, array),
+      varchar("delivery", 16),
+      // To and Cc joined into one string, because arrays can't be searched by substring
+      text("recipients"),
+      text("unsubscribe"),
+      varchar("spam_reason", 40)
+    ],
+    indexes: [
+      { key: "user_folder_sorted", columns: ["user_id", "folder", "sorted_at"], orders: ["asc", "asc", "desc"] },
+      { key: "user_starred_sorted", columns: ["user_id", "is_starred", "sorted_at"], orders: ["asc", "asc", "desc"] },
+      { key: "folder_snoozed", columns: ["folder", "snoozed_until"], orders: ["asc", "asc"] },
+      { key: "user_thread", columns: ["user_id", "thread_id"], orders: ["asc", "asc"] },
+      { key: "user_message", columns: ["user_id", "message_id"], orders: ["asc", "asc"], lengths: [36, 255] }
+    ]
+  },
+  {
+    tableId: "labels",
+    name: "Labels",
+    rowSecurity: true,
+    columns: [varchar("user_id", 36, required), varchar("name", 40, required), varchar("color", 7, required)],
+    indexes: [{ key: "user", columns: ["user_id"], orders: ["asc"] }]
+  },
+  {
+    tableId: "filters",
+    name: "Filters",
+    rowSecurity: true,
+    columns: [
+      varchar("user_id", 36, required),
+      varchar("from_text", 200),
+      varchar("to_text", 200),
+      varchar("subject_text", 200),
+      varchar("label_id", 36),
+      bool("archive"),
+      bool("mark_read")
+    ],
+    indexes: [{ key: "user", columns: ["user_id"], orders: ["asc"] }]
+  },
+  {
+    // Per-sender decisions. Read with server privileges when mail arrives, so only the server may write them.
+    tableId: "senders",
+    name: "Senders",
+    rowSecurity: true,
+    columns: [
+      varchar("user_id", 36, required),
+      varchar("address", 320, required),
+      varchar("rule", 16, required)
+    ],
+    indexes: [{ key: "user_rule", columns: ["user_id", "rule"], orders: ["asc", "asc"] }]
+  },
+  {
+    tableId: "drafts",
+    name: "Drafts",
+    rowSecurity: true,
+    permissions: [Permission.create(Role.users())],
+    columns: [
+      varchar("user_id", 36, required),
+      varchar("kind", 16),
+      varchar("reply_to_id", 36),
+      text("to"),
+      text("cc"),
+      text("bcc"),
+      text("subject"),
+      mediumtext("body"),
+      mediumtext("body_html"),
+      text("attachments"),
+      varchar("scheduled_at", 32),
+      varchar("mailbox_id", 16),
+      varchar("from_local", 64)
+    ],
+    indexes: []
+  },
+  {
+    tableId: "templates",
+    name: "Templates",
+    rowSecurity: true,
+    permissions: [Permission.create(Role.users())],
+    columns: [
+      varchar("user_id", 36, required),
+      varchar("name", 60, required),
+      text("subject"),
+      mediumtext("body"),
+      mediumtext("body_html")
+    ],
+    indexes: [{ key: "user_name", columns: ["user_id", "name"], orders: ["asc", "asc"] }]
+  },
+  {
+    tableId: "deliveries",
+    name: "Deliveries",
+    rowSecurity: true,
+    columns: [
+      varchar("user_id", 36, required),
+      varchar("email_id", 36, required),
+      varchar("address", 320, required),
+      varchar("status", 16, required),
+      varchar("reason", 32),
+      varchar("detail", 1000)
+    ],
+    indexes: [
+      { key: "email", columns: ["email_id"], orders: ["asc"] },
+      { key: "user", columns: ["user_id"], orders: ["asc"] }
+    ]
+  },
+  {
+    // Where to send push notifications while the page is closed. One row per browser, accessed only by the server
+    tableId: "push_subscriptions",
+    name: "Push subscriptions",
+    rowSecurity: false,
+    columns: [
+      varchar("user_id", 36, required),
+      text("endpoint"),
+      varchar("p256dh", 128, required),
+      varchar("auth", 64, required)
+    ],
+    indexes: [{ key: "user", columns: ["user_id"], orders: ["asc"] }]
+  },
+  {
+    tableId: "attachments",
+    name: "Attachments",
+    rowSecurity: true,
+    columns: [
+      varchar("user_id", 36, required),
+      varchar("email_id", 36, required),
+      varchar("file_id", 36),
+      varchar("filename", 512, required),
+      varchar("mime_type", 255, required),
+      { method: "createIntegerColumn", key: "size", required: true, min: 0 },
+      varchar("content_id", 255)
+    ],
+    indexes: [
+      { key: "email", columns: ["email_id"], orders: ["asc"] },
+      { key: "file", columns: ["file_id"], orders: ["asc"] }
+    ]
+  }
+];
+
+async function ensure(label, get, create) {
+  try {
+    return await get();
+  } catch (error) {
+    if (!(error instanceof AppwriteException) || error.code !== 404) throw error;
+    console.log(`Created: ${label}`);
+    return create();
+  }
+}
+
+async function waitUntilReady(tableId, list, kind) {
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    const items = (await list())[kind];
+    const failed = items.filter((item) => ["failed", "stuck"].includes(item.status));
+    if (failed.length) {
+      throw new Error(`${tableId}: failed to create: ${failed.map((f) => `${f.key} ${f.error ?? ""}`).join(", ")}`);
+    }
+    if (items.every((item) => item.status === "available")) return;
+    if (Date.now() > deadline) throw new Error(`${tableId}: ${kind} not ready within 60 seconds`);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+await ensure(
+  `database ${databaseId}`,
+  () => db.get({ databaseId }),
+  () => db.create({ databaseId, name: "Mail" })
+);
+
+for (const { tableId, name, rowSecurity, permissions = [], columns, indexes } of tables) {
+  const target = { databaseId, tableId };
+  await ensure(
+    `table ${tableId}`,
+    () => db.getTable(target),
+    () => db.createTable({ ...target, name, rowSecurity, permissions })
+  );
+
+  for (const { method, ...column } of columns) {
+    await ensure(
+      `  column ${tableId}.${column.key}`,
+      () => db.getColumn({ ...target, key: column.key }),
+      () => db[method]({ ...target, ...column })
+    );
+  }
+  await waitUntilReady(tableId, () => db.listColumns(target), "columns");
+
+  for (const index of indexes) {
+    await ensure(
+      `  index ${tableId}.${index.key}`,
+      () => db.getIndex({ ...target, key: index.key }),
+      () => db.createIndex({ ...target, type: "key", ...index })
+    );
+  }
+  await waitUntilReady(tableId, () => db.listIndexes(target), "indexes");
+}
+
+await ensure(
+  "bucket attachments",
+  () => storage.getBucket({ bucketId: "attachments" }),
+  () =>
+    storage.createBucket({
+      bucketId: "attachments",
+      name: "Attachments",
+      permissions: [Permission.create(Role.users())],
+      fileSecurity: true,
+      maximumFileSize: 25 * 1024 * 1024
+    })
+);
+console.log("Done: the schema is up to date");

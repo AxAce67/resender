@@ -1,0 +1,469 @@
+// API for signed-in users. Only "users" can execute it, so Appwrite has already verified x-appwrite-user-id.
+import { SENT_TAG, sentRowId } from "./deliveries.js";
+import { unsubscribe } from "./unsubscribe.js";
+import { deletePush, savePush, testPush } from "./push.js";
+import { Permission, Query, Role } from "node-appwrite";
+import {
+  BUCKET, DB, HttpError, MAX_FILE_BYTES, bareAddress, createOnce, decrypt, emailPermissions, encrypt, fillMessageId, findByMessageIds,
+  getRowOrNull, isStatus, makeSnippet, readOnly, resend, senderRowId, services,
+  stableId
+} from "./lib.js";
+import { connectionStatus, enableReceiving, listDomains, saveKey, setupMailbox, verifyReceiving } from "./connect.js";
+import {
+  addDomain, assignMailboxes, deleteMailbox, localPart, newMailbox, publicConfig, readMailboxes, saveMailbox,
+  saveMailboxes, storeConfig
+} from "./mailboxes.js";
+import { applyFilterToExisting, deleteFilter, deleteLabel, requireOwn, saveFilter, saveLabel } from "./rules.js";
+
+const FOLDERS = ["inbox", "sent", "snoozed", "archive", "spam", "trash"];
+const WEBHOOK_SECRET = /^whsec_[A-Za-z0-9+/]+={0,2}$/;
+
+const trimmed = (value) => (typeof value === "string" ? value.trim() : "");
+
+function addresses(value, label) {
+  const list = value ?? [];
+  if (!Array.isArray(list) || list.length > 50 || list.some((v) => typeof v !== "string" || !v.includes("@") || v.length > 512)) {
+    throw new HttpError(400, `${label}の形式が正しくありません。`);
+  }
+  return list;
+}
+
+const MAX_BODY_CHARS = 2_000_000;
+
+async function saveConfig({ db, userId, body }) {
+  const current = await getRowOrNull(db, "resend_configs", userId);
+  const domain = trimmed(body.domain).toLowerCase();
+  const apiKey = trimmed(body.apiKey);
+  const webhookSecret = trimmed(body.webhookSecret);
+  const domains = domain || !current ? addDomain(current?.domains ?? [], domain) : current.domains;
+
+  if (!apiKey && !current?.api_key) throw new HttpError(400, "Resend APIキーを入力してください。");
+  if (webhookSecret && !WEBHOOK_SECRET.test(webhookSecret)) {
+    throw new HttpError(400, "Webhookシークレットは whsec_ で始まる値を入力してください。");
+  }
+
+  const mailboxes = readMailboxes(current);
+  if (domain && !mailboxes.some((mailbox) => mailbox.domain === domain)) mailboxes.push(newMailbox(userId, domain));
+  const data = { domains, mailboxes };
+  if (apiKey) data.api_key = encrypt(apiKey, userId);
+  if (webhookSecret) data.webhook_secret = encrypt(webhookSecret, userId);
+
+  return publicConfig(await storeConfig(db, userId, current, data), userId);
+}
+
+async function removeDomain({ db, userId, body }) {
+  const row = await getRowOrNull(db, "resend_configs", userId);
+  const domains = (row?.domains ?? []).filter((domain) => domain !== body.domain);
+  if (!row || domains.length === row.domains.length) throw new HttpError(404, "ドメインが見つかりません。");
+  if (!domains.length) throw new HttpError(400, "最後のドメインは外せません。先に別のドメインを追加してください。");
+  const mailboxes = readMailboxes(row).filter((mailbox) => mailbox.domain !== body.domain);
+  if (!mailboxes.length) mailboxes.push(newMailbox(userId, domains[0]));
+  return publicConfig(await saveMailboxes(db, userId, mailboxes, { domains }), userId);
+}
+
+async function requireConfig(db, userId) {
+  const row = await getRowOrNull(db, "resend_configs", userId);
+  if (!row?.api_key) throw new HttpError(400, "先に設定画面でResend APIキーを登録してください。");
+  return { ...row, apiKey: decrypt(row.api_key, userId) };
+}
+
+async function loadAttachments(storage, userId, fileIds) {
+  if (!Array.isArray(fileIds) || fileIds.length > 50 || fileIds.some((id) => typeof id !== "string")) {
+    throw new HttpError(400, "添付ファイルの指定が正しくありません。");
+  }
+  const files = await Promise.all(
+    fileIds.map(async (fileId) => {
+      const file = await storage.getFile({ bucketId: BUCKET, fileId }).catch((error) => {
+        if (isStatus(error, 404)) return null;
+        throw error;
+      });
+      // This reads with server privileges, so check here that the file belongs to the user
+      if (!file?.$permissions.includes(Permission.read(Role.user(userId)))) {
+        throw new HttpError(400, "添付ファイルが見つかりません。");
+      }
+      return file;
+    })
+  );
+  if (files.reduce((sum, file) => sum + Number(file.sizeOriginal), 0) > MAX_FILE_BYTES) {
+    throw new HttpError(400, "添付ファイルは合計25MB以下にしてください。");
+  }
+  return Promise.all(
+    files.map(async (file) => ({
+      file,
+      content: Buffer.from(await storage.getFileDownload({ bucketId: BUCKET, fileId: file.$id })).toString("base64")
+    }))
+  );
+}
+
+async function send({ db, storage, users, userId, body, error }) {
+  const to = addresses(body.to, "宛先");
+  const cc = addresses(body.cc, "Cc");
+  const bcc = addresses(body.bcc, "Bcc");
+  const requestId = trimmed(body.requestId);
+  const fromLocal = localPart(body.fromLocal);
+  const text = typeof body.text === "string" ? body.text : "";
+  const html = typeof body.html === "string" ? body.html : "";
+  if (text.length + html.length > MAX_BODY_CHARS) throw new HttpError(400, "本文が長すぎます。");
+  const subject = trimmed(body.subject) || "(件名なし)";
+  if (!to.length) throw new HttpError(400, "宛先を1件以上入力してください。");
+  if (!requestId) throw new HttpError(400, "requestId が必要です。");
+
+  let scheduledAt = null;
+  if (body.scheduledAt) {
+    const time = new Date(body.scheduledAt).getTime();
+    if (!(time > Date.now())) throw new HttpError(400, "予約日時には未来の日時を指定してください。");
+    if (body.fileIds?.length || body.inlineFileIds?.length) throw new HttpError(400, "予約送信では、添付ファイルと画像を利用できません。");
+    scheduledAt = new Date(time).toISOString();
+  }
+
+  const config = await requireConfig(db, userId);
+  const mailbox = readMailboxes(config).find(({ id }) => id === body.mailboxId);
+  if (!mailbox) throw new HttpError(400, "差出人の受信箱が見つかりません。選び直してください。");
+  let parent = null;
+  if (body.replyToId) {
+    parent = await getRowOrNull(db, "emails", String(body.replyToId));
+    if (parent?.user_id !== userId) throw new HttpError(400, "返信元のメールが見つかりません。");
+    if (!parent.message_id && parent.resend_id) {
+      parent.message_id = await fillMessageId(db, config.apiKey, parent).catch(() => null);
+    }
+  }
+  const references = parent
+    ? [...new Set([...(parent.references ?? []), parent.message_id].filter(Boolean))].slice(-20)
+    : [];
+  const inlineIds = (body.inlineFileIds ?? []).filter?.((id) => html.includes(`cid:${id}`)) ?? [];
+  const attachments = await loadAttachments(storage, userId, [...(body.fileIds ?? []), ...inlineIds]);
+  const contentId = (file) => (inlineIds.includes(file.$id) ? file.$id : null);
+  const local =
+    mailbox.local ||
+    fromLocal ||
+    mailbox.senderLocal ||
+    (await users.get({ userId })).email.split("@")[0] ||
+    "noreply";
+  const address = `${local}@${mailbox.domain}`;
+  const from = mailbox.senderName ? `${mailbox.senderName} <${address}>` : address;
+
+  const headers = {};
+  if (parent?.message_id) headers["In-Reply-To"] = parent.message_id;
+  if (references.length) headers.References = references.join(" ");
+
+  const sent = await resend(config.apiKey, "/emails", {
+    method: "POST",
+    // Keeps a retry after a dropped connection from sending the same email twice
+    headers: { "Idempotency-Key": stableId(userId, requestId) },
+    body: {
+      from, to, cc, bcc, subject,
+      text: text || " ",
+      ...(html && { html }),
+      headers,
+      tags: [SENT_TAG],
+      attachments: attachments.map(({ file, content }) => ({
+        filename: file.name,
+        content,
+        content_type: file.mimeType,
+        ...(contentId(file) && { content_id: contentId(file) })
+      })),
+      ...(scheduledAt && { scheduled_at: scheduledAt })
+    }
+  });
+  if (!sent.ok) {
+    throw new HttpError(sent.status >= 500 ? 502 : 400, `Resendが送信を受け付けませんでした: ${sent.data.message ?? sent.status}`);
+  }
+
+  // The email is already sent, even if something below fails. An error would invite a second send, so report it through "saved".
+  try {
+    const details = await resend(config.apiKey, `/emails/${sent.data.id}`).catch(() => null);
+    const rowId = sentRowId(userId, sent.data.id);
+    const date = new Date().toISOString();
+    await Promise.all(
+      attachments.map(({ file }) =>
+        createOnce(() =>
+          db.createRow({
+            databaseId: DB,
+            tableId: "attachments",
+            rowId: stableId(rowId, file.$id),
+            data: {
+              user_id: userId,
+              email_id: rowId,
+              file_id: file.$id,
+              filename: file.name,
+              mime_type: file.mimeType,
+              size: Number(file.sizeOriginal),
+              content_id: contentId(file)
+            },
+            permissions: readOnly(userId)
+          })
+        )
+      )
+    );
+    await createOnce(() =>
+      db.createRow({
+        databaseId: DB,
+        tableId: "emails",
+        rowId,
+        data: {
+          user_id: userId,
+          resend_id: sent.data.id,
+          message_id: (details?.ok && details.data.message_id) || null,
+          thread_id: parent?.thread_id ?? rowId,
+          in_reply_to: parent?.message_id ?? null,
+          references,
+          mailboxes: [mailbox.id],
+          from_address: from,
+          to_addresses: to,
+          cc_addresses: cc,
+          bcc_addresses: bcc,
+          recipients: [...to, ...cc].join(", "),
+          subject,
+          snippet: makeSnippet(text),
+          text_body: text,
+          html_body: html || null,
+          folder: "sent",
+          is_read: true,
+          has_attachments: attachments.length > inlineIds.length,
+          date,
+          sorted_at: date,
+          scheduled_at: scheduledAt
+        },
+        permissions: emailPermissions(userId)
+      })
+    );
+    return { saved: true };
+  } catch (e) {
+    error(`Sent but not saved: ${e.message}`);
+    return { saved: false };
+  }
+}
+
+async function cancelScheduled({ db, userId, body }) {
+  const email = await getRowOrNull(db, "emails", String(body.id ?? ""));
+  if (email?.user_id !== userId || !email.scheduled_at || !email.resend_id) {
+    throw new HttpError(404, "予約したメールが見つかりません。");
+  }
+  const { apiKey } = await requireConfig(db, userId);
+  const canceled = await resend(apiKey, `/emails/${email.resend_id}/cancel`, { method: "POST" });
+  if (!canceled.ok) {
+    const current = await resend(apiKey, `/emails/${email.resend_id}`);
+    if (current.data.last_event !== "canceled") {
+      throw new HttpError(400, `予約を取り消せませんでした: ${canceled.data.message ?? canceled.status}`);
+    }
+  }
+
+  const parent = email.in_reply_to ? await findByMessageIds(db, userId, [email.in_reply_to]) : null;
+  const draftId = stableId(email.$id, "draft");
+  await createOnce(() =>
+    db.createRow({
+      databaseId: DB,
+      tableId: "drafts",
+      rowId: draftId,
+      data: {
+        user_id: userId,
+        kind: parent ? "reply" : "new",
+        reply_to_id: parent?.$id ?? null,
+        to: (email.to_addresses ?? []).join(", "),
+        cc: (email.cc_addresses ?? []).join(", "),
+        bcc: (email.bcc_addresses ?? []).join(", "),
+        subject: email.subject ?? "",
+        body: email.text_body ?? "",
+        body_html: email.html_body ?? null,
+        attachments: "[]",
+        scheduled_at: "",
+        mailbox_id: email.mailboxes?.[0] ?? null,
+        from_local: email.from_address.replace(/^.*<|>$/g, "").split("@")[0]
+      },
+      permissions: [...emailPermissions(userId), Permission.delete(Role.user(userId))]
+    })
+  );
+  await db.deleteRow({ databaseId: DB, tableId: "emails", rowId: email.$id });
+  return { draftId };
+}
+
+async function saveSenders({ db, userId, body }) {
+  const { addresses: list, rule } = body;
+  const valid = (value) => typeof value === "string" && value.length <= 320 && /^[^\s<>@]*@[^\s<>@]+\.[^\s<>@]+$/.test(value);
+  if (!Array.isArray(list) || !list.length || list.length > 100 || !list.every(valid)) {
+    throw new HttpError(400, "差出人のアドレスが正しくありません。");
+  }
+  if (rule !== null && rule !== "blocked" && rule !== "allowed") throw new HttpError(400, "指定が正しくありません。");
+
+  const unique = [...new Set(list.map(bareAddress))];
+  for (let i = 0; i < unique.length; i += 10) {
+    await Promise.all(
+      unique.slice(i, i + 10).map(async (address) => {
+        const target = { databaseId: DB, tableId: "senders", rowId: senderRowId(userId, address) };
+        if (rule) {
+          await db.upsertRow({ ...target, data: { user_id: userId, address, rule }, permissions: readOnly(userId) });
+          return;
+        }
+        await db.deleteRow(target).catch((error) => {
+          if (!isStatus(error, 404)) throw error;
+        });
+      })
+    );
+  }
+  return { ok: true };
+}
+
+async function updateEmails({ db, userId, body }) {
+  const { ids, changes } = body;
+  if (!Array.isArray(ids) || !ids.length || ids.length > 500 || ids.some((id) => typeof id !== "string")) {
+    throw new HttpError(400, "対象のメールを指定してください。");
+  }
+  const data = {};
+  for (const key of ["is_read", "is_starred"]) {
+    if (typeof changes?.[key] === "boolean") data[key] = changes[key];
+  }
+  if (FOLDERS.includes(changes?.folder)) data.folder = changes.folder;
+  if (changes?.snoozed_until === null) data.snoozed_until = null;
+  else if (changes?.snoozed_until !== undefined) {
+    const time = new Date(changes.snoozed_until).getTime();
+    if (Number.isNaN(time)) throw new HttpError(400, "変更内容が正しくありません。");
+    data.snoozed_until = new Date(time).toISOString();
+  }
+  const { id: labelId, on } = changes?.label ?? {};
+  if (labelId !== undefined) {
+    if (typeof on !== "boolean") throw new HttpError(400, "変更内容が正しくありません。");
+    await requireOwn(db, "labels", userId, labelId, "ラベルが見つかりません。");
+  }
+  const changesFor = (row) => {
+    if (labelId === undefined) return data;
+    const others = (row.labels ?? []).filter((id) => id !== labelId);
+    return { ...data, labels: on ? [...others, labelId] : others };
+  };
+  if (!Object.keys(data).length && labelId === undefined) throw new HttpError(400, "変更内容が正しくありません。");
+
+  for (let i = 0; i < ids.length; i += 50) {
+    const { rows } = await db.listRows({
+      databaseId: DB,
+      tableId: "emails",
+      queries: [
+        Query.equal("$id", ids.slice(i, i + 50)),
+        Query.equal("user_id", userId),
+        Query.select(["$id", "labels"]),
+        Query.limit(50)
+      ]
+    });
+    for (let j = 0; j < rows.length; j += 10) {
+      await Promise.all(
+        rows.slice(j, j + 10).map((row) =>
+          db.updateRow({ databaseId: DB, tableId: "emails", rowId: row.$id, data: changesFor(row) })
+        )
+      );
+    }
+  }
+  return { ok: true };
+}
+
+async function deleteForever({ db, storage, userId, body }) {
+  const { ids, folder } = body;
+  const isAll = ids === undefined;
+  if (isAll ? !["trash", "spam"].includes(folder) : !Array.isArray(ids) || !ids.length || ids.length > 100 || ids.some((id) => typeof id !== "string")) {
+    throw new HttpError(400, "対象のメールを指定してください。");
+  }
+  const deadline = Date.now() + 15_000;
+  for (;;) {
+    const { rows } = await db.listRows({
+      databaseId: DB,
+      tableId: "emails",
+      queries: [
+        Query.equal("user_id", userId),
+        Query.equal("folder", isAll ? folder : ["trash", "spam"]),
+        ...(isAll ? [] : [Query.equal("$id", ids)]),
+        Query.select(["$id"]),
+        Query.limit(20)
+      ]
+    });
+    if (!rows.length) return { isDone: true };
+    await Promise.all(rows.map(({ $id }) => deleteEmail({ db, storage, userId }, $id)));
+    if (Date.now() > deadline) return { isDone: false };
+  }
+}
+
+// Delete the email row last, so that running this again cleans up after an interruption
+async function deleteEmail({ db, storage, userId }, emailId) {
+  for (const tableId of ["attachments", "deliveries"]) {
+    const { rows } = await db.listRows({
+      databaseId: DB,
+      tableId,
+      queries: [Query.equal("email_id", emailId), Query.equal("user_id", userId), Query.limit(500)]
+    });
+    for (const row of rows) {
+      await db.deleteRow({ databaseId: DB, tableId, rowId: row.$id });
+      if (row.file_id && !(await isFileUsed(db, userId, row.file_id))) {
+        await storage.deleteFile({ bucketId: BUCKET, fileId: row.file_id }).catch((error) => {
+          if (!isStatus(error, 404)) throw error;
+        });
+      }
+    }
+  }
+  await db.deleteRow({ databaseId: DB, tableId: "emails", rowId: emailId }).catch((error) => {
+    if (!isStatus(error, 404)) throw error;
+  });
+}
+
+/** A forwarded email or an unfinished draft may use the same file */
+async function isFileUsed(db, userId, fileId) {
+  const find = (tableId, query) =>
+    db.listRows({ databaseId: DB, tableId, queries: [Query.equal("user_id", userId), query, Query.limit(1)], total: false });
+  const found = await Promise.all([
+    find("attachments", Query.equal("file_id", fileId)),
+    find("drafts", Query.contains("attachments", fileId))
+  ]);
+  return found.some(({ rows }) => rows.length > 0);
+}
+
+const routes = {
+  "GET /push": async () => ({ publicKey: process.env.VAPID_PUBLIC_KEY ?? "" }),
+  "PUT /push": savePush,
+  "POST /push/delete": deletePush,
+  "POST /push/test": testPush,
+  "GET /config": async ({ db, userId }) =>
+    publicConfig(await getRowOrNull(db, "resend_configs", userId), userId),
+  "PUT /config": saveConfig,
+  "GET /connect/status": connectionStatus,
+  "POST /connect/status": connectionStatus,
+  "PUT /connect/key": saveKey,
+  "POST /connect/domains": listDomains,
+  "POST /connect/receiving": enableReceiving,
+  "POST /connect/verify": verifyReceiving,
+  "POST /connect/remove": removeDomain,
+  "POST /mailboxes/setup": setupMailbox,
+  "PUT /mailboxes": saveMailbox,
+  "POST /mailboxes/delete": deleteMailbox,
+  "POST /mailboxes/assign": assignMailboxes,
+  "POST /send": send,
+  "POST /cancel": cancelScheduled,
+  "PUT /senders": saveSenders,
+  "PUT /labels": saveLabel,
+  "POST /labels/delete": deleteLabel,
+  "PUT /filters": saveFilter,
+  "POST /filters/delete": deleteFilter,
+  "POST /filters/apply": applyFilterToExisting,
+  "PATCH /emails": updateEmails,
+  "POST /emails/delete": deleteForever,
+  "POST /unsubscribe": unsubscribe
+};
+
+export default async ({ req, res, error }) => {
+  try {
+    const userId = req.headers["x-appwrite-user-id"];
+    if (!userId) throw new HttpError(401, "ログインしてください。");
+    const route = routes[`${req.method} ${req.path}`];
+    if (!route) throw new HttpError(404, "Not found");
+
+    let body = {};
+    if (req.method !== "GET" && req.bodyText) {
+      try {
+        body = JSON.parse(req.bodyText) ?? {};
+      } catch {
+        throw new HttpError(400, "Invalid JSON");
+      }
+    }
+
+    const context = { ...services(req), userId, body, error };
+    return res.json(await route(context));
+  } catch (e) {
+    if (e instanceof HttpError) return res.json({ error: e.message }, e.status);
+    error(e.stack ?? String(e));
+    return res.json({ error: "サーバーでエラーが発生しました。" }, 500);
+  }
+};

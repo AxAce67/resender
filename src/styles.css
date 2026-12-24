@@ -1,0 +1,131 @@
+@import "tailwindcss";
+
+/* Follow the theme chosen in settings, or the device setting if there is none */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
+
+@theme {
+  /* Only white, black and gray. The exceptions are red for errors and the label colors users pick */
+  --color-canvas: light-dark(#f7f7f7, #0a0a0a);
+  --color-surface: light-dark(#ffffff, #121212);
+  --color-hover: light-dark(#f0f0f0, #1f1f1f);
+  --color-selected: light-dark(#e6e6e6, #2b2b2b);
+  --color-line: light-dark(#e2e2e2, #2a2a2a);
+  --color-ink: light-dark(#0d0d0d, #f2f2f2);
+  --color-muted: light-dark(#5f5f5f, #a3a3a3);
+  --color-danger: light-dark(#b3122f, #ff8a9b);
+  --font-sans: "Helvetica Neue", Arial, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
+}
+
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+
+  :root {
+    color-scheme: light dark;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    overflow-x: hidden;
+    /* Don't break Japanese text in the middle of a word */
+    word-break: auto-phrase;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  input[type="checkbox"] {
+    accent-color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap text-ink transition-colors hover:bg-hover disabled:cursor-default disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply border-ink bg-ink text-surface hover:bg-ink/85;
+  }
+  .icon-btn {
+    @apply inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-default disabled:opacity-40;
+  }
+  .field {
+    @apply h-10 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink placeholder:text-muted focus-visible:border-ink focus-visible:outline-offset-0 sm:text-sm;
+  }
+  .mail-editor {
+    @apply flex-1 py-5 text-base leading-7 wrap-anywhere outline-hidden sm:text-sm sm:leading-7;
+    & ul {
+      @apply list-disc pl-6;
+    }
+    & ol {
+      @apply list-decimal pl-6;
+    }
+    & blockquote {
+      @apply border-l-3 border-line pl-3 text-muted;
+    }
+    & img {
+      @apply inline-block h-auto max-w-full rounded;
+      &.ProseMirror-selectednode {
+        outline: 2px solid var(--color-ink);
+      }
+    }
+    & a {
+      @apply text-ink underline underline-offset-2;
+    }
+  }
+  .switch {
+    @apply relative h-6 w-10.5 shrink-0 cursor-pointer appearance-none rounded-full bg-muted/50 transition-colors before:absolute before:top-0.5 before:left-0.5 before:size-5 before:rounded-full before:bg-white before:shadow before:transition-transform checked:bg-ink checked:before:translate-x-4.5 checked:before:bg-surface;
+  }
+  .alert {
+    @apply rounded-lg border border-current/25 bg-current/5 px-3 py-2 text-sm;
+  }
+}

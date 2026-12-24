@@ -1,0 +1,73 @@
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { toErrorMessage } from "../../lib/appwrite";
+import { useAuth } from "../../lib/auth-context";
+import { isSignupOpen } from "../../lib/signup";
+import { AuthLayout } from "../components/auth-layout";
+import { FormField } from "../components/form-field";
+
+const schema = z.object({
+  email: z.string().email("メールアドレスが不正です"),
+  password: z.string().min(8, "パスワードは8文字以上")
+});
+
+type FormValues = z.infer<typeof schema>;
+
+export function LoginPage() {
+  const { signIn } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [serverError, setServerError] = useState<string | null>(null);
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting }
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema)
+  });
+
+  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
+
+  async function onSubmit(values: FormValues) {
+    setServerError(null);
+    try {
+      await signIn(values.email, values.password);
+    } catch (error) {
+      setServerError(toErrorMessage(error));
+      return;
+    }
+
+    navigate(from ?? "/inbox", { replace: true });
+  }
+
+  return (
+    <AuthLayout title="ログイン" footer={isSignupOpen && <Link to="/signup">アカウントを作成</Link>}>
+      <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
+        <FormField
+          {...register("email")}
+          label="メールアドレス"
+          type="email"
+          autoComplete="email"
+          error={errors.email?.message}
+        />
+        <FormField
+          {...register("password")}
+          label="パスワード"
+          type="password"
+          autoComplete="current-password"
+          error={errors.password?.message}
+        />
+        {serverError && <p className="alert text-danger">{serverError}</p>}
+        <button disabled={isSubmitting} className="btn btn-primary w-full">
+          ログイン
+        </button>
+      </form>
+      <Link to="/reset-password" className="mt-3 block py-2 text-center text-sm text-muted hover:text-ink">
+        パスワードを忘れた場合
+      </Link>
+    </AuthLayout>
+  );
+}

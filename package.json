@@ -1,0 +1,49 @@
+{
+  "name": "resender",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "appwrite:schema": "node --env-file=.env.local scripts/appwrite-schema.mjs",
+    "appwrite:deploy": "node --env-file=.env.local scripts/appwrite-deploy.mjs",
+    "appwrite:emails": "node --env-file=.env.local scripts/appwrite-emails.mjs",
+    "appwrite:add-user": "node --env-file=.env.local scripts/appwrite-add-user.mjs",
+    "test:functions": "node --env-file=.env.local --test functions/test/functions.test.mjs"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^7.0.26",
+    "@tanstack/react-query": "^5.108.9",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "appwrite": "^30.1.0",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.94.0",
+    "react-router-dom": "^7.18.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "node-appwrite": "^33.1.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.5",
+    "web-push": "^4.0.0"
+  }
+}

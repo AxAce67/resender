@@ -1,0 +1,1462 @@
+// Fakes only Resend; the database and storage are the Appwrite project in .env.local.
+// Temporary users and their data are deleted at the end. Run: npm run test:functions
+import assert from "node:assert/strict";
+import { createHmac, randomBytes } from "node:crypto";
+import { after, before, test } from "node:test";
+import { Client, ID, Permission, Query, Role, Storage, TablesDB, Users } from "node-appwrite";
+import { InputFile } from "node-appwrite/file";
+import { generateVAPIDKeys } from "web-push";
+
+const { VITE_APPWRITE_ENDPOINT, VITE_APPWRITE_PROJECT_ID, APPWRITE_API_KEY } = process.env;
+Object.assign(process.env, {
+  APPWRITE_FUNCTION_API_ENDPOINT: VITE_APPWRITE_ENDPOINT,
+  APPWRITE_FUNCTION_PROJECT_ID: VITE_APPWRITE_PROJECT_ID,
+  RESEND_CONFIG_ENC_KEY: randomBytes(32).toString("base64"),
+  WEBHOOK_URL: "https://app.example.com/webhooks/resend"
+});
+const { publicKey, privateKey } = generateVAPIDKeys();
+Object.assign(process.env, { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey });
+
+const resendMock = new Map();
+const calls = [];
+const realFetch = globalThis.fetch;
+// How many times the connection drops, per recipient
+const dropped = new Map();
+globalThis.fetch = async (input, init) => {
+  const url = new URL(typeof input === "string" ? input : (input.url ?? input));
+  if (url.hostname !== "api.resend.com" && url.hostname !== "files.example.com") return realFetch(input, init);
+  const key = `${init?.method ?? "GET"} ${url.pathname}`;
+  calls.push({ key, init });
+  if (dropped.get(key) > 0) {
+    dropped.set(key, dropped.get(key) - 1);
+    throw new TypeError("fetch failed");
+  }
+  const [status, body] = resendMock.get(key) ?? [404, { message: "not mocked" }];
+  return new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
+};
+
+const { default: api } = await import("../src/api.js");
+const { default: inbound } = await import("../src/inbound.js");
+const { default: wake } = await import("../src/wake.js");
+const { transport } = await import("../src/push.js");
+const { transport: web, isPublicAddress, readUnsubscribe } = await import("../src/unsubscribe.js");
+const { inspect } = await import("../src/spam.js");
+// Records what would be sent instead of calling the push service
+const pushes = [];
+let pushStatus = 201;
+transport.send = async (subscription, payload) => {
+  pushes.push({ endpoint: subscription.endpoint, ...JSON.parse(payload) });
+  if (pushStatus >= 400) throw Object.assign(new Error("push"), { statusCode: pushStatus });
+};
+
+const client = new Client()
+  .setEndpoint(VITE_APPWRITE_ENDPOINT)
+  .setProject(VITE_APPWRITE_PROJECT_ID)
+  .setKey(APPWRITE_API_KEY);
+const db = new TablesDB(client);
+const storage = new Storage(client);
+const users = new Users(client);
+const databaseId = "mail";
+const secret = `whsec_${randomBytes(24).toString("base64")}`;
+let alice;
+let bob;
+
+async function run(handler, { method, path = "/", body, userId, headers = {}, query = {} }) {
+  const errors = [];
+  let result;
+  await handler({
+    req: {
+      method,
+      path,
+      query,
+      bodyText: typeof body === "string" ? body : body === undefined ? "" : JSON.stringify(body),
+      headers: {
+        "x-appwrite-key": APPWRITE_API_KEY,
+        ...(userId && { "x-appwrite-user-id": userId }),
+        ...headers
+      }
+    },
+    res: { json: (data, status = 200) => (result = { status, data }) },
+    log: () => {},
+    error: (message) => errors.push(message)
+  });
+  return { ...result, errors };
+}
+const call = (userId, route, body) => {
+  const [method, path] = route.split(" ");
+  return run(api, { method, path, body, userId });
+};
+
+function webhook(emailId, { signWith = secret, age = 0, tamper = false, uid = alice, event } = {}) {
+  const body = JSON.stringify(event ?? { type: "email.received", data: { email_id: emailId } });
+  const id = "msg_test";
+  const timestamp = String(Math.floor(Date.now() / 1000) - age);
+  const signature = createHmac("sha256", Buffer.from(signWith.slice(6), "base64"))
+    .update(`${id}.${timestamp}.${body}`)
+    .digest("base64");
+  return run(inbound, {
+    method: "POST",
+    body: tamper ? body.replace("email_id", "email_id ") : body,
+    query: { uid },
+    headers: { "svix-id": id, "svix-timestamp": timestamp, "svix-signature": `v1,xxxx v1,${signature}` }
+  });
+}
+
+const allEvents = ["received", "delivered", "delivery_delayed", "bounced", "failed", "suppressed", "complained"].map(
+  (name) => `email.${name}`
+);
+const boxOf = async (userId, index = 0) => (await call(userId, "GET /config")).data.mailboxes[index];
+
+const list = async (tableId, userId, ...queries) =>
+  (await db.listRows({ databaseId, tableId, queries: [Query.equal("user_id", userId), Query.limit(100), ...queries] }))
+    .rows;
+
+before(async () => {
+  [alice, bob] = await Promise.all(
+    ["alice", "bob"].map(async (name) => {
+      const userId = ID.unique();
+      await users.create({ userId, email: `${name}-${userId}@example.com`, password: ID.unique() + ID.unique() });
+      return userId;
+    })
+  );
+});
+
+after(async () => {
+  for (const userId of [alice, bob].filter(Boolean)) {
+    for (const attachment of await list("attachments", userId)) {
+      if (attachment.file_id)
+        await storage.deleteFile({ bucketId: "attachments", fileId: attachment.file_id }).catch(() => {});
+      await db.deleteRow({ databaseId, tableId: "attachments", rowId: attachment.$id });
+    }
+    for (const email of await list("emails", userId)) {
+      await db.deleteRow({ databaseId, tableId: "emails", rowId: email.$id });
+    }
+    for (const tableId of ["labels", "filters", "deliveries", "push_subscriptions"]) {
+      for (const row of await list(tableId, userId)) await db.deleteRow({ databaseId, tableId, rowId: row.$id });
+    }
+    for (const sender of await list("senders", userId)) {
+      await db.deleteRow({ databaseId, tableId: "senders", rowId: sender.$id });
+    }
+    for (const draft of await list("drafts", userId)) {
+      await db.deleteRow({ databaseId, tableId: "drafts", rowId: draft.$id });
+    }
+    await db.deleteRow({ databaseId, tableId: "resend_configs", rowId: userId }).catch(() => {});
+    await users.delete({ userId });
+  }
+});
+
+test("settings", async (t) => {
+  await t.test("rejects signed-out requests", async () => {
+    assert.equal((await call(undefined, "GET /config")).status, 401);
+  });
+  await t.test("requires an API key the first time", async () => {
+    assert.equal((await call(alice, "PUT /config", { domain: "example.com" })).status, 400);
+  });
+  await t.test("encrypts values and never returns them", async () => {
+    const saved = await call(alice, "PUT /config", {
+      domain: "Mail.Example.com",
+      apiKey: "re_secret",
+      webhookSecret: secret
+    });
+    assert.equal(saved.status, 200, saved.errors.join());
+    assert.deepEqual(saved.data, {
+      domains: ["mail.example.com"],
+      mailboxes: [
+        {
+          id: saved.data.mailboxes[0].id,
+          name: "mail.example.com",
+          domain: "mail.example.com",
+          local: "",
+          senderLocal: "",
+          senderName: "",
+          signature: ""
+        }
+      ],
+      hasApiKey: true,
+      hasWebhookSecret: true,
+      webhookUrl: `https://app.example.com/webhooks/resend?uid=${alice}`
+    });
+    const row = await db.getRow({ databaseId, tableId: "resend_configs", rowId: alice });
+    assert.ok(!JSON.stringify(row).includes("re_secret"));
+    assert.deepEqual(row.$permissions, []);
+  });
+  await t.test("keeps the key and secret when saved with blank fields", async () => {
+    const saved = await call(alice, "PUT /config", { apiKey: "", webhookSecret: "" });
+    assert.deepEqual(saved.data.domains, ["mail.example.com"]);
+    assert.equal(saved.data.mailboxes.length, 1);
+    assert.ok(saved.data.hasApiKey && saved.data.hasWebhookSecret);
+  });
+});
+
+test("connecting to Resend", async (t) => {
+  const status = async () => (await call(alice, "GET /connect/status")).data;
+  const domain = { id: "d1", name: "mail.example.com", status: "verified", capabilities: { receiving: "disabled" } };
+  const spf = { record: "SPF", type: "MX", name: "send.mail", value: "feedback.example", status: "verified" };
+  const endpoint = `https://app.example.com/webhooks/resend?uid=${alice}`;
+  const sentTo = (key) => calls.filter((c) => c.key === key);
+
+  await t.test("recognizes the state of a key", async () => {
+    assert.deepEqual((await call(bob, "GET /connect/status")).data, { key: "missing" });
+    resendMock.set("GET /domains", [401, { name: "restricted_api_key" }]);
+    assert.deepEqual(await status(), { key: "restricted" });
+    assert.equal((await call(alice, "POST /connect/domains", { apiKey: "re_x" })).data.restricted, true);
+    resendMock.set("GET /domains", [400, { name: "validation_error" }]);
+    assert.deepEqual(await status(), { key: "invalid" });
+    assert.equal((await call(alice, "POST /connect/domains", { apiKey: "re_x" })).status, 400);
+    resendMock.set("GET /domains", [500, {}]);
+    assert.deepEqual(await status(), { key: "unreachable" });
+    assert.equal((await call(bob, "POST /connect/domains", {})).status, 400);
+    assert.equal((await call(bob, "POST /connect/domains", { apiKey: "re_x\r\nX: y" })).status, 400);
+  });
+  await t.test("lists domains for a key being entered", async () => {
+    resendMock.set("GET /domains", [200, { data: [domain, { id: "d2", name: "new.example.com", status: "pending" }] }]);
+    const { data } = await call(bob, "POST /connect/domains", { apiKey: "re_new" });
+    assert.deepEqual(data.domains, [
+      { name: "mail.example.com", isReady: true },
+      { name: "new.example.com", isReady: false }
+    ]);
+    assert.equal(sentTo("GET /domains").at(-1).init.headers.Authorization, "Bearer re_new");
+  });
+  await t.test("turns on receiving in one step and stores the secret", async () => {
+    resendMock.set("GET /domains/d1", [200, { ...domain, records: [spf] }]);
+    resendMock.set("GET /webhooks", [200, { data: [] }]);
+    const before = await status();
+    const [first] = before.domains;
+    assert.deepEqual([first.state, first.receiving, before.webhook, first.mx], ["ready", false, false, null]);
+    assert.equal((await call(alice, "POST /connect/receiving", { domain: "new.example.com" })).status, 400);
+
+    const created = `whsec_${randomBytes(24).toString("base64")}`;
+    resendMock.set("POST /webhooks", [201, { id: "w1", signing_secret: created }]);
+    resendMock.set("PATCH /domains/d1", [200, { id: "d1" }]);
+    const enabled = await call(alice, "POST /connect/receiving", { domain: domain.name });
+    assert.equal(enabled.status, 200, enabled.errors.join());
+    assert.ok(!JSON.stringify(enabled.data).includes(created));
+    assert.deepEqual(JSON.parse(sentTo("POST /webhooks")[0].init.body), { endpoint, events: allEvents });
+    assert.deepEqual(JSON.parse(sentTo("PATCH /domains/d1")[0].init.body), { capabilities: { receiving: "enabled" } });
+    assert.equal((await webhook("none", { signWith: created })).status, 500);
+    assert.equal((await webhook("none")).status, 401);
+  });
+  await t.test("reuses an existing webhook and re-enables a stopped one", async () => {
+    resendMock.set("GET /webhooks", [
+      200,
+      { data: [{ id: "w1", endpoint, status: "disabled", events: ["email.sent"] }] }
+    ]);
+    resendMock.set("PATCH /webhooks/w1", [200, { id: "w1" }]);
+    resendMock.set("GET /webhooks/w1", [200, { id: "w1", signing_secret: secret }]);
+    const mx = {
+      record: "Receiving",
+      type: "MX",
+      name: "mail",
+      value: "inbound.example",
+      priority: 9,
+      status: "pending"
+    };
+    const receiving = { ...domain, status: "partially_verified", capabilities: { receiving: "enabled" } };
+    resendMock.set("GET /domains/d1", [200, { ...receiving, records: [spf, mx] }]);
+    await call(alice, "POST /connect/receiving", { domain: domain.name });
+    assert.equal(sentTo("POST /webhooks").length, 1);
+    assert.equal(sentTo("PATCH /domains/d1").length, 1);
+    assert.deepEqual(JSON.parse(sentTo("PATCH /webhooks/w1")[0].init.body), {
+      events: ["email.sent", ...allEvents],
+      status: "enabled"
+    });
+    resendMock.set("GET /webhooks", [200, { data: [{ id: "w1", endpoint, status: "enabled", events: allEvents }] }]);
+    const waiting = await status();
+    assert.deepEqual([waiting.domains[0].state, waiting.webhook], ["ready", true]);
+    assert.deepEqual(waiting.domains[0].mx, { name: "mail", value: "inbound.example", priority: 9, isVerified: false });
+
+    resendMock.set("POST /domains/d1/verify", [200, { id: "d1" }]);
+    assert.equal((await call(alice, "POST /connect/verify", { domain: domain.name })).status, 200);
+    resendMock.set("GET /domains/d1", [200, { ...receiving, records: [spf, { ...mx, status: "verified" }] }]);
+    assert.equal(
+      (await call(alice, "POST /connect/verify", { domain: domain.name })).data.domains[0].mx.isVerified,
+      true
+    );
+    assert.equal(sentTo("POST /domains/d1/verify").length, 1);
+  });
+  await t.test("sets up everything from the domain to receiving from just an address", async () => {
+    const setup = (body) => call(bob, "POST /mailboxes/setup", body);
+    const count = (key) => sentTo(key).length;
+    resendMock.set("GET /domains", [200, { data: [] }]);
+    resendMock.set("POST /domains", [201, { id: "d9" }]);
+    resendMock.set("GET /webhooks", [200, { data: [] }]);
+    resendMock.set("POST /webhooks", [201, { id: "w9", signing_secret: secret }]);
+    for (const address of ["shop", "a b@example.com", "shop@localhost", ".x@example.com"]) {
+      assert.equal((await setup({ apiKey: "re_bob", address })).status, 400, address);
+    }
+    assert.equal((await setup({ address: "shop@new.example.com" })).status, 400);
+
+    // If existing mail could stop working, warn without changing anything
+    const asked = (await setup({ apiKey: "re_bob", address: "me@gmail.com" })).data;
+    assert.ok(asked.conflict.servers.length > 0);
+    assert.ok(asked.conflict.suggestion.endsWith(".gmail.com"));
+    assert.equal(count("POST /domains"), 0);
+    assert.equal((await call(bob, "GET /config")).data.hasApiKey, false);
+
+    const hooks = count("POST /webhooks");
+    const first = await setup({ apiKey: "re_bob", address: "Shop@New.example.com" });
+    assert.equal(first.status, 200, first.errors.join());
+    assert.deepEqual(JSON.parse(sentTo("POST /domains")[0].init.body), {
+      name: "new.example.com",
+      capabilities: { sending: "enabled", receiving: "enabled" }
+    });
+    assert.equal(count("POST /webhooks"), hooks + 1);
+    const { config, mailboxId, isNewDomain } = first.data;
+    assert.deepEqual(
+      [config.domains, config.hasApiKey, config.hasWebhookSecret, isNewDomain],
+      [["new.example.com"], true, true, true]
+    );
+    assert.deepEqual([config.mailboxes[0].id, config.mailboxes[0].local], [mailboxId, "shop"]);
+    assert.ok(!JSON.stringify(first.data).includes(secret));
+
+    // A second inbox on the same domain, or a retry with the same address, does not touch Resend
+    const before = calls.length;
+    const rest = await setup({ address: "info@new.example.com", takesRest: true });
+    assert.deepEqual([rest.data.config.mailboxes[1].local, rest.data.config.mailboxes[1].senderLocal], ["", "info"]);
+    const again = await setup({ address: "shop@new.example.com" });
+    assert.deepEqual(
+      [again.data.mailboxId, again.data.config.mailboxes.length, again.data.isNewDomain],
+      [mailboxId, 2, false]
+    );
+    assert.equal(calls.length, before);
+
+    // After confirming, a domain that is used for other mail can be chosen
+    assert.equal((await setup({ address: "me@gmail.com", confirmed: true })).data.isNewDomain, true);
+    await db.deleteRow({ databaseId, tableId: "resend_configs", rowId: bob });
+  });
+  await t.test("saves the key first and continues later", async () => {
+    const save = (apiKey) => call(bob, "PUT /connect/key", { apiKey });
+    resendMock.set("GET /domains", [400, { name: "validation_error" }]);
+    assert.equal((await save("re_bad")).status, 400);
+    assert.equal((await save("")).status, 400);
+    assert.equal((await call(bob, "GET /config")).data.hasApiKey, false);
+    resendMock.set("GET /domains", [200, { data: [{ id: "d2", name: "old.example.com", status: "pending" }] }]);
+    const saved = await save("re_first");
+    assert.deepEqual([saved.data.hasApiKey, saved.data.domains, saved.data.mailboxes], [true, [], []]);
+    assert.ok(!JSON.stringify(saved.data).includes("re_first"));
+    // The saved key can read the available domains
+    assert.equal((await call(bob, "POST /connect/domains", {})).data.domains[0].name, "old.example.com");
+    assert.equal(sentTo("GET /domains").at(-1).init.headers.Authorization, "Bearer re_first");
+    // Other pages still work when there is no inbox yet
+    assert.deepEqual((await call(bob, "GET /connect/status")).data.domains, []);
+    assert.equal((await call(bob, "POST /send", { to: ["a@example.com"], subject: "x", text: "x" })).status, 400);
+  });
+  await t.test("explains why a domain can't be added and saves nothing", async () => {
+    const setup = () => call(bob, "POST /mailboxes/setup", { address: "shop@new.example.com" });
+    const refuse = (status, message) => resendMock.set("POST /domains", [status, { message }]);
+    refuse(403, "The `new.example.com` domain has been registered already.");
+    assert.deepEqual((await setup()).data.refusal, { reason: "registered", domain: "new.example.com" });
+    refuse(403, "You have reached the domain limit for your plan. Upgrade to add more domains.");
+    assert.equal((await setup()).data.refusal.reason, "limit");
+    refuse(422, "Something else");
+    const other = await setup();
+    assert.equal(other.status, 400);
+    assert.match(other.data.error, /Something else/);
+    refuse(429, "Too many requests. Please limit the number of requests per second for this domain.");
+    assert.equal((await setup()).status, 400);
+    assert.deepEqual((await call(bob, "GET /config")).data.mailboxes, []);
+    resendMock.set("POST /domains", [201, { id: "d9" }]);
+  });
+  await t.test("replaces the inbox when its address is changed", async () => {
+    const setup = (body) => call(bob, "POST /mailboxes/setup", body);
+    const first = (await setup({ address: "shpo@wrong.example.com" })).data;
+    await call(bob, "PUT /mailboxes", { ...first.config.mailboxes[0], senderName: "山田", signature: "--" });
+    const fixed = (await setup({ address: "shop@new.example.com", replaces: first.mailboxId })).data;
+    assert.deepEqual([fixed.config.domains, fixed.isNewDomain], [["new.example.com"], true]);
+    const { name, senderName, signature } = fixed.config.mailboxes[0];
+    assert.deepEqual(
+      [fixed.config.mailboxes.length, name, senderName, signature],
+      [1, "shop@new.example.com", "山田", "--"]
+    );
+    assert.equal(fixed.config.mailboxes[0].id, fixed.mailboxId);
+    // Keeps a custom name, and keeps domains that other inboxes use
+    const second = (await setup({ address: "info@new.example.com" })).data;
+    await call(bob, "PUT /mailboxes", { ...second.config.mailboxes[1], name: "窓口" });
+    const moved = (await setup({ address: "help@new.example.com", replaces: second.mailboxId })).data.config;
+    assert.deepEqual(
+      [moved.domains, moved.mailboxes.map((item) => item.name)],
+      [["new.example.com"], ["shop@new.example.com", "窓口"]]
+    );
+    // The same address changes nothing, and it can't collide with another inbox
+    const [shop, help] = moved.mailboxes;
+    assert.deepEqual((await setup({ address: "help@new.example.com", replaces: help.id })).data.config, moved);
+    assert.equal((await setup({ address: "shop@new.example.com", replaces: help.id })).status, 400);
+    assert.equal((await setup({ address: "x@new.example.com", replaces: "nope" })).status, 404);
+    assert.equal(
+      (await setup({ address: "all@new.example.com", replaces: shop.id, takesRest: true })).data.config.mailboxes[0]
+        .senderLocal,
+      "all"
+    );
+    await db.deleteRow({ databaseId, tableId: "resend_configs", rowId: bob });
+  });
+  await t.test("creates only the inbox for a sending-only key, without changing Resend", async () => {
+    resendMock.set("GET /domains", [401, { name: "restricted_api_key" }]);
+    const before = sentTo("POST /domains").length;
+    const { data } = await call(bob, "POST /mailboxes/setup", { apiKey: "re_send", address: "a@new.example.com" });
+    assert.deepEqual(
+      [data.config.hasApiKey, data.config.hasWebhookSecret, data.config.mailboxes.length],
+      [true, false, 1]
+    );
+    assert.equal(sentTo("POST /domains").length, before);
+  });
+  await t.test("returns all DNS records, and does not treat a receive-only domain as able to send", async () => {
+    const records = [
+      { record: "SPF", type: "TXT", name: "send.new", value: '"v=spf1 include:amazonses.com ~all"', status: "pending" },
+      { record: "DKIM", type: "TXT", name: "resend._domainkey.new", value: "p=abc", status: "failed" },
+      { record: "Receiving", type: "MX", name: "new", value: "inbound.example", priority: 10, status: "verified" },
+      { record: "Tracking", type: "CNAME", name: "links", value: "x.example", status: "not_started" }
+    ];
+    const details = {
+      id: "d9",
+      name: "new.example.com",
+      status: "partially_verified",
+      capabilities: { receiving: "enabled" }
+    };
+    resendMock.set("GET /domains", [200, { data: [details] }]);
+    resendMock.set("GET /domains/d9", [200, { ...details, records }]);
+    const only = async () => (await call(bob, "POST /connect/status", { domain: "new.example.com" })).data.domains;
+    const [found] = await only();
+    assert.equal(found.state, "unverified");
+    assert.deepEqual(
+      found.records.map(({ purpose, value, status }) => [purpose, value, status]),
+      [
+        ["send", "v=spf1 include:amazonses.com ~all", "pending"],
+        ["send", "p=abc", "failed"],
+        ["receive", "inbound.example", "verified"]
+      ]
+    );
+    resendMock.set("GET /domains/d9", [
+      200,
+      { ...details, records: records.map((item) => ({ ...item, status: "verified" })) }
+    ]);
+    assert.equal((await only())[0].state, "ready");
+    assert.deepEqual((await call(bob, "POST /connect/status", { domain: "nope.example" })).data.domains, []);
+    await db.deleteRow({ databaseId, tableId: "resend_configs", rowId: bob });
+  });
+  await t.test("warns about a domain that is used for other mail", async () => {
+    await call(bob, "PUT /config", { domain: "gmail.com", apiKey: "re_bob" });
+    resendMock.set("GET /domains", [200, { data: [{ ...domain, name: "gmail.com" }] }]);
+    resendMock.set("GET /domains/d1", [200, { ...domain, name: "gmail.com", records: [spf] }]);
+    const [{ otherServers }] = (await call(bob, "GET /connect/status")).data.domains;
+    // Returns the DNS provider, which decides the instructions to show
+    const [{ dns }] = (await call(bob, "POST /connect/status", { domain: "gmail.com" })).data.domains;
+    assert.equal(dns.zone, "gmail.com");
+    assert.match(dns.server, /google\.com$/);
+    assert.ok(
+      otherServers.some((name) => name.endsWith("google.com")),
+      otherServers.join()
+    );
+    await db.deleteRow({ databaseId, tableId: "resend_configs", rowId: bob });
+  });
+});
+
+test("receiving", async (t) => {
+  resendMock.set("GET /emails/receiving/in-1", [
+    200,
+    {
+      from: "Carol <carol@example.org>",
+      to: ["me@mail.example.com"],
+      cc: [],
+      bcc: [],
+      created_at: "2026-12-01T00:00:00.000Z",
+      subject: "こんにちは",
+      html: "<style>p{}</style><p>HTML&amp;だけ</p>",
+      text: null,
+      headers: {},
+      message_id: "<in-1@example.org>",
+      attachments: [{ id: "att-1" }]
+    }
+  ]);
+  resendMock.set("GET /emails/receiving/in-1/attachments", [
+    200,
+    {
+      data: [
+        {
+          id: "att-1",
+          filename: "メモ.txt",
+          size: 5,
+          content_type: "text/plain",
+          content_disposition: "attachment",
+          download_url: "https://files.example.com/att-1"
+        }
+      ]
+    }
+  ]);
+
+  await t.test("rejects bad, old and tampered signatures and users without settings", async () => {
+    const other = `whsec_${randomBytes(24).toString("base64")}`;
+    assert.equal((await webhook("in-1", { signWith: other })).status, 401);
+    assert.equal((await webhook("in-1", { age: 3600 })).status, 401);
+    assert.equal((await webhook("in-1", { tamper: true })).status, 401);
+    assert.equal((await webhook("in-1", { uid: bob })).status, 401);
+    assert.equal((await list("emails", alice)).length, 0);
+  });
+  await t.test("returns 5xx on failure and leaves no email without a body", async () => {
+    assert.equal((await webhook("missing")).status, 500);
+    resendMock.set("GET /att-1", [503, "down"]);
+    assert.equal((await webhook("in-1")).status, 500);
+    assert.equal((await list("emails", alice)).length, 0);
+  });
+  await t.test("stores the body and attachments on retry, without duplicates", async () => {
+    resendMock.set("GET /att-1", [200, "hello"]);
+    const first = await webhook("in-1");
+    assert.equal(first.status, 200, first.errors.join());
+    assert.equal((await webhook("in-1")).data.duplicate, true);
+    const [email, ...rest] = await list("emails", alice);
+    assert.equal(rest.length, 0);
+    assert.equal(email.snippet, "HTML&だけ");
+    assert.equal(email.thread_id, email.$id);
+    assert.equal(email.has_attachments, true);
+    assert.deepEqual(
+      email.$permissions.sort(),
+      [Permission.read(Role.user(alice)), Permission.update(Role.user(alice))].sort()
+    );
+    const [attachment] = await list("attachments", alice);
+    const content = await storage.getFileDownload({ bucketId: "attachments", fileId: attachment.file_id });
+    assert.equal(Buffer.from(content).toString(), "hello");
+    assert.equal(attachment.filename, "メモ.txt");
+  });
+});
+
+test("sending", async (t) => {
+  const [original] = await list("emails", alice);
+  const mailboxId = (await boxOf(alice)).id;
+  const message = { to: ["carol@example.org"], subject: "Re: こんにちは", text: "返事です", mailboxId };
+
+  await t.test("rejects invalid input", async () => {
+    const bad = (extra) => call(alice, "POST /send", { ...message, requestId: "x", ...extra });
+    assert.equal((await bad({ to: [] })).status, 400);
+    assert.equal((await bad({ scheduledAt: "2020-01-01T00:00:00Z" })).status, 400);
+    assert.equal((await call(bob, "POST /send", { ...message, requestId: "x" })).status, 400);
+  });
+  await t.test("returns the reason when Resend fails and keeps nothing in sent", async () => {
+    resendMock.set("POST /emails", [422, { message: "Invalid `to` field" }]);
+    const result = await call(alice, "POST /send", { ...message, requestId: "fail" });
+    assert.equal(result.status, 400);
+    assert.match(result.data.error, /Invalid `to`/);
+    assert.equal((await list("emails", alice, Query.equal("folder", "sent"))).length, 0);
+  });
+
+  const fileId = ID.unique();
+  await storage.createFile({
+    bucketId: "attachments",
+    fileId,
+    file: InputFile.fromBuffer(Buffer.from("file!"), "a.txt"),
+    permissions: [Permission.read(Role.user(alice))]
+  });
+
+  await t.test("rejects replying to another user's email and attaching another user's file", async () => {
+    await call(bob, "PUT /config", { domain: "bob.example.com", apiKey: "re_bob" });
+    const bobs = (await boxOf(bob)).id;
+    const byBob = (extra) => call(bob, "POST /send", { ...message, mailboxId: bobs, requestId: "bob", ...extra });
+    resendMock.set("POST /emails", [200, { id: "should-not-happen" }]);
+    assert.equal((await byBob({ replyToId: original.$id })).status, 400);
+    assert.equal((await byBob({ fileIds: [fileId] })).status, 400);
+    assert.match((await byBob({ mailboxId })).data.error, /受信箱が見つかりません/);
+    assert.equal((await list("emails", bob)).length, 0);
+  });
+  await t.test("sets reply headers, attachments and the thread correctly", async () => {
+    resendMock.set("POST /emails", [200, { id: "out-1" }]);
+    resendMock.set("GET /emails/out-1", [200, { message_id: null }]);
+    const result = await call(alice, "POST /send", {
+      ...message,
+      requestId: "r1",
+      replyToId: original.$id,
+      fileIds: [fileId]
+    });
+    assert.deepEqual(result.data, { saved: true }, result.errors.join());
+    const { init } = calls.findLast((c) => c.key === "POST /emails");
+    const sent = JSON.parse(init.body);
+    assert.equal(sent.headers["In-Reply-To"], "<in-1@example.org>");
+    assert.equal(Buffer.from(sent.attachments[0].content, "base64").toString(), "file!");
+    assert.match(sent.from, /@mail\.example\.com$/);
+    assert.ok(init.headers["Idempotency-Key"]);
+    const [row] = await list("emails", alice, Query.equal("folder", "sent"));
+    assert.equal(row.thread_id, original.$id);
+  });
+  await t.test("fills in Message-IDs on a schedule, however many emails were sent", async () => {
+    const ids = Array.from({ length: 13 }, (_, i) => `bulk-${i}`);
+    const make = (id, data) =>
+      db.createRow({
+        databaseId,
+        tableId: "emails",
+        rowId: ID.unique(),
+        data: {
+          user_id: alice,
+          resend_id: id,
+          from_address: "me@mail.example.com",
+          folder: "sent",
+          date: new Date().toISOString(),
+          sorted_at: new Date().toISOString(),
+          ...data
+        }
+      });
+    const rows = await Promise.all([
+      ...ids.map((id) => make(id)),
+      make("bulk-later", { scheduled_at: new Date(Date.now() + 3_600_000).toISOString() }),
+      make("bulk-due", { scheduled_at: new Date(Date.now() - 60_000).toISOString() })
+    ]);
+    for (const id of [...ids, "bulk-later", "bulk-due"]) {
+      resendMock.set(`GET /emails/${id}`, [200, { message_id: `<${id}@ses.example>` }]);
+    }
+    resendMock.set("GET /emails/bulk-0", [200, { message_id: null }]);
+    const result = await run(wake, { method: "POST" });
+    assert.deepEqual(result.errors, []);
+    const saved = await list("emails", alice, Query.startsWith("resend_id", "bulk-"));
+    assert.deepEqual(
+      saved
+        .filter((row) => !row.message_id)
+        .map((row) => row.resend_id)
+        .sort(),
+      ["bulk-0", "bulk-later"]
+    );
+
+    // Replying to your own email before its ID is filled in still sets the reply headers
+    resendMock.set("GET /emails/bulk-0", [200, { message_id: "<bulk-0@ses.example>" }]);
+    resendMock.set("POST /emails", [200, { id: "bulk-reply" }]);
+    resendMock.set("GET /emails/bulk-reply", [200, { message_id: "<bulk-reply@ses.example>" }]);
+    const reply = await call(alice, "POST /send", { ...message, requestId: "bulk", replyToId: rows[0].$id });
+    assert.deepEqual(reply.data, { saved: true }, reply.errors.join());
+    const sent = JSON.parse(calls.findLast((c) => c.key === "POST /emails").init.body);
+    assert.equal(sent.headers["In-Reply-To"], "<bulk-0@ses.example>");
+    for (const row of await list("emails", alice, Query.startsWith("resend_id", "bulk-"))) {
+      await db.deleteRow({ databaseId, tableId: "emails", rowId: row.$id });
+    }
+  });
+  await t.test("fills in a Message-ID decided after sending and threads the reply", async () => {
+    resendMock.set("GET /emails/out-1", [200, { message_id: "<out-1@ses.example>" }]);
+    resendMock.set("GET /emails/receiving/in-2", [
+      200,
+      {
+        from: "carol@example.org",
+        to: ["me@mail.example.com"],
+        subject: "別の件名",
+        text: "了解です",
+        headers: { "In-Reply-To": "<out-1@ses.example>" },
+        message_id: "<in-2@example.org>"
+      }
+    ]);
+    const result = await webhook("in-2");
+    assert.equal(result.status, 200, result.errors.join());
+    assert.equal((await list("emails", alice, Query.equal("thread_id", original.$id))).length, 3);
+  });
+});
+
+test("push subscriptions", async (t) => {
+  const keys = {
+    p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+    auth: "tBHItJI5svbpez7KI4CCXg"
+  };
+  const endpoint = "https://fcm.googleapis.com/fcm/send/abc";
+  await t.test("rejects endpoints that are not push services", async () => {
+    for (const bad of [
+      "http://fcm.googleapis.com/x",
+      "https://localhost/x",
+      "https://169.254.169.254/x",
+      "https://fcm.googleapis.com.evil.example/x",
+      "https://evil.example/?fcm.googleapis.com",
+      "https://a@fcm.googleapis.com/x",
+      "https://fcm.googleapis.com:8443/x",
+      null
+    ]) {
+      assert.equal((await call(alice, "PUT /push", { endpoint: bad, keys })).status, 400, String(bad));
+    }
+    assert.equal((await call(alice, "PUT /push", { endpoint, keys: { p256dh: "", auth: "" } })).status, 400);
+    assert.equal((await call(alice, "GET /push")).data.publicKey, publicKey);
+  });
+  await t.test("delivers only to the last user who set up the browser", async () => {
+    await call(bob, "PUT /push", { endpoint, keys });
+    await call(alice, "PUT /push", { endpoint, keys });
+    assert.equal((await list("push_subscriptions", bob)).length, 0);
+    assert.equal((await list("push_subscriptions", alice)).length, 1);
+    assert.equal((await call(bob, "POST /push/test", { endpoint })).status, 404);
+    await call(bob, "POST /push/delete", { endpoint });
+    assert.equal((await list("push_subscriptions", alice)).length, 1);
+    assert.equal((await call(alice, "POST /push/test", { endpoint })).status, 200);
+    assert.equal(pushes.at(-1).tag, "test");
+  });
+  await t.test("shows the sender and subject, and where to open", async () => {
+    resendMock.set("GET /emails/receiving/push-1", [
+      200,
+      {
+        from: "yamada@example.org",
+        to: ["me@mail.example.com"],
+        subject: "見積もりの件",
+        text: "本文は通知に入れない",
+        headers: { from: "=?UTF-8?B?5bGx55Sw5ZWG5bqX?= <yamada@example.org>" },
+        message_id: "<push-1@example.org>"
+      }
+    ]);
+    const count = pushes.length;
+    assert.equal((await webhook("push-1")).status, 200);
+    const [row] = await list("emails", alice, Query.equal("resend_id", "push-1"));
+    assert.equal(row.from_address, "山田商店 <yamada@example.org>");
+    assert.deepEqual(pushes.slice(count), [
+      { endpoint, title: "山田商店", body: "見積もりの件", url: `/inbox?open=${row.thread_id}`, tag: row.$id }
+    ]);
+  });
+  await t.test("stays silent for spam, removes dead subscriptions and still saves the email", async () => {
+    const base = { from: "x@example.org", to: ["me@mail.example.com"], subject: "s", text: "t" };
+    resendMock.set("GET /emails/receiving/push-2", [
+      200,
+      { ...base, message_id: "<p2@x>", authentication: { dmarc: "fail" } }
+    ]);
+    resendMock.set("GET /emails/receiving/push-3", [200, { ...base, message_id: "<p3@x>" }]);
+    const count = pushes.length;
+    await webhook("push-2");
+    assert.equal(pushes.length, count);
+    pushStatus = 410;
+    assert.equal((await webhook("push-3")).status, 200);
+    pushStatus = 201;
+    assert.equal((await list("push_subscriptions", alice)).length, 0);
+    assert.equal((await list("emails", alice, Query.equal("resend_id", "push-3"))).length, 1);
+    for (const id of ["push-1", "push-2", "push-3"]) {
+      const [row] = await list("emails", alice, Query.equal("resend_id", id));
+      await db.deleteRow({ databaseId, tableId: "emails", rowId: row.$id });
+    }
+  });
+});
+
+test("delivery results", async (t) => {
+  const box = await boxOf(alice);
+  resendMock.set("POST /emails", [200, { id: "dl-1" }]);
+  resendMock.set("GET /emails/dl-1", [200, { message_id: null }]);
+  const sent = await call(alice, "POST /send", {
+    to: ["Carol <Carol@example.org>", "dan@example.org"],
+    cc: ["eve@example.org"],
+    subject: "配信",
+    text: "本文",
+    mailboxId: box.id,
+    requestId: "dl"
+  });
+  assert.deepEqual(sent.data, { saved: true }, sent.errors.join());
+  const { tags } = JSON.parse(calls.findLast((c) => c.key === "POST /emails").init.body);
+  const event = (type, to, extra = {}, id = "dl-1") => ({
+    type: `email.${type}`,
+    created_at: new Date().toISOString(),
+    data: { email_id: id, to, tags: { [tags[0].name]: tags[0].value }, ...extra }
+  });
+  const get = async () => (await list("emails", alice, Query.equal("resend_id", "dl-1")))[0];
+  const results = async () =>
+    Object.fromEntries((await list("deliveries", alice)).map((row) => [row.address, [row.status, row.reason]]));
+
+  await t.test("records delivery per recipient and fills in the Message-ID", async () => {
+    const message_id = "<dl-1@ses.example>";
+    await webhook("", { event: event("delivery_delayed", ["carol@example.org"]) });
+    assert.equal((await get()).delivery, "delayed");
+    await Promise.all(
+      ["carol@example.org", "eve@example.org"].map((to) =>
+        webhook("", { event: event("delivered", [to], { message_id }) })
+      )
+    );
+    const email = await get();
+    assert.deepEqual([email.delivery, email.message_id, email.is_read], ["delivered", message_id, true]);
+    // A late, outdated event does not undo the state
+    await webhook("", { event: event("delivery_delayed", ["carol@example.org"]) });
+    assert.equal((await get()).delivery, "delivered");
+    assert.equal(email.recipients, "Carol <Carol@example.org>, dan@example.org, eve@example.org");
+  });
+  await t.test("shows who was not reached and why, marks it unread and notifies", async () => {
+    await call(alice, "PUT /push", {
+      endpoint: "https://fcm.googleapis.com/fcm/send/dl",
+      keys: {
+        p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+        auth: "tBHItJI5svbpez7KI4CCXg"
+      }
+    });
+    const bounce = {
+      type: "Permanent",
+      subType: "General",
+      message: "bounced",
+      diagnosticCode: ["smtp; 550 5.1.1 user unknown"]
+    };
+    const count = pushes.length;
+    const result = await webhook("", { event: event("bounced", ["dan@example.org"], { bounce }) });
+    assert.equal(result.status, 200, result.errors.join());
+    await webhook("", { event: event("bounced", ["dan@example.org"], { bounce }) });
+    assert.equal(pushes.length, count + 1);
+    assert.match(pushes.at(-1).body, /dan@example\.org/);
+    const email = await get();
+    assert.deepEqual([email.delivery, email.is_read], ["failed", false]);
+    assert.deepEqual(await results(), {
+      "carol@example.org": ["delivered", null],
+      "eve@example.org": ["delivered", null],
+      "dan@example.org": ["bounced", "address"]
+    });
+    // An out-of-office reply is not mistaken for a bounce
+    await webhook("", {
+      event: event("bounced", ["eve@example.org"], { bounce: { type: "Transient", subType: "General" } })
+    });
+    assert.equal((await results())["eve@example.org"][0], "delivered");
+  });
+  await t.test("ignores other apps' emails and asks for a retry if the email is not saved yet", async () => {
+    const other = event("bounced", ["x@example.org"]);
+    other.data.tags = {};
+    assert.deepEqual((await webhook("", { event: other })).data, { ignored: true });
+    assert.equal(
+      (await webhook("", { event: event("delivered", ["x@example.org"], {}, "not-saved-yet") })).status,
+      503
+    );
+    const old = event("delivered", ["x@example.org"], {}, "gone");
+    old.created_at = new Date(Date.now() - 3_600_000).toISOString();
+    assert.equal((await webhook("", { event: old })).status, 200);
+    assert.equal(
+      (await webhook("", { event: event("delivered", ["dan@example.org"]), signWith: `whsec_${"A".repeat(32)}` }))
+        .status,
+      401
+    );
+  });
+  await db.deleteRow({ databaseId, tableId: "emails", rowId: (await get()).$id });
+});
+
+const removeAll = async (prefix) => {
+  for (const row of await list("emails", alice, Query.startsWith("resend_id", prefix))) {
+    await db.deleteRow({ databaseId, tableId: "emails", rowId: row.$id });
+  }
+};
+const receive = async (id, email) => {
+  resendMock.set(`GET /emails/receiving/${id}`, [
+    200,
+    { from: "x@example.org", to: ["me@mail.example.com"], subject: "s", text: "t", message_id: `<${id}@x>`, ...email }
+  ]);
+  const result = await webhook(id);
+  assert.equal(result.status, 200, result.errors.join());
+  return (await list("emails", alice, Query.equal("resend_id", id)))[0];
+};
+
+test("spam", async (t) => {
+  const pass = { spf: "pass", dkim: "pass", dmarc: "pass" };
+  const gray = { spf: "gray", dkim: "gray", dmarc: "gray" };
+  const clues = (from, email = {}) => inspect({ authentication: pass, ...email }, from).map(([name]) => name);
+  await t.test("finds the signs without suspecting normal mail", () => {
+    assert.deepEqual(clues("Amazon.co.jp <account@amazon.co.jp>"), []);
+    assert.deepEqual(clues("Amazon <x@mail-check.example>"), ["brand"]);
+    assert.deepEqual(clues("三井住友カード <info@smbc-card.com>"), []);
+    assert.deepEqual(clues("三井住友カード <a@qwe.example>", { authentication: gray }), ["brand", "unsigned"]);
+    assert.deepEqual(clues("Apple Tree <hi@appletree.example>"), []);
+    assert.deepEqual(clues("山田 <y@example.org>", { authentication: null }), []);
+    assert.deepEqual(clues("info@bank.co.jp <x@evil.example>"), ["name"]);
+    assert.deepEqual(clues("info@mail.bank.co.jp <x@bank.co.jp>"), []);
+    assert.deepEqual(clues("'a@b.example' via Team <team@groups.example>", { headers: { "List-ID": "<t>" } }), []);
+    assert.deepEqual(clues("a <a@b.example>", { attachments: [{ filename: "請求書.pdf.exe" }] }), ["program"]);
+    assert.deepEqual(clues("a <a@b.example>", { attachments: [{ filename: "請求書.pdf" }] }), []);
+    const link = (href, text) =>
+      clues("a <a@b.example>", { html: `<p><a class=x href="${href}"><b>${text}</b></a></p>` });
+    assert.deepEqual(link("https://evil.example/login", "https://www.bank.co.jp/login"), ["link"]);
+    assert.deepEqual(link("https://app.bank.co.jp/login", "www.bank.co.jp"), []);
+    assert.deepEqual(link("https://click.example/1", "こちらをクリック"), []);
+  });
+  await t.test("moves mail to spam only when signs add up, and only warns for one", async () => {
+    const both = await receive("sp-1", {
+      from: "z@evil.example",
+      headers: { From: "PayPay <z@evil.example>" },
+      authentication: gray
+    });
+    assert.deepEqual([both.folder, both.spam_reason], ["spam", "brand"]);
+    const one = await receive("sp-2", {
+      from: "z@evil.example",
+      headers: { From: "PayPay <z@evil.example>" },
+      authentication: pass
+    });
+    assert.deepEqual([one.folder, one.spam_reason], ["inbox", "brand"]);
+    const weak = await receive("sp-3", { from: "z@small.example", authentication: gray });
+    assert.deepEqual([weak.folder, weak.spam_reason], ["inbox", null]);
+  });
+  await t.test("blocks whole domains, with address decisions taking priority", async () => {
+    assert.equal((await call(alice, "PUT /senders", { addresses: ["@"], rule: "blocked" })).status, 400);
+    assert.equal((await call(alice, "PUT /senders", { addresses: ["@Bulk.example"], rule: "blocked" })).status, 200);
+    await call(alice, "PUT /senders", { addresses: ["ok@bulk.example"], rule: "allowed" });
+    assert.equal((await receive("sp-4", { from: "any@bulk.example" })).folder, "spam");
+    assert.equal((await receive("sp-5", { from: "ok@bulk.example" })).folder, "inbox");
+    await call(alice, "PUT /senders", { addresses: ["@bulk.example", "ok@bulk.example"], rule: null });
+  });
+  await removeAll("sp-");
+});
+
+test("unsubscribing", async (t) => {
+  await t.test("reads the method from headers", () => {
+    const read = (value, post) =>
+      readUnsubscribe({ "List-Unsubscribe": value, ...(post && { "List-Unsubscribe-Post": post }) });
+    assert.deepEqual(read("<mailto:u@x.jp?subject=stop>, <https://x.jp/u?a=1>", "List-Unsubscribe=One-Click"), {
+      url: "https://x.jp/u?a=1",
+      mailto: "mailto:u@x.jp?subject=stop",
+      oneClick: true
+    });
+    assert.deepEqual(read("<http://x.jp/u>"), null);
+    assert.deepEqual(read("<javascript:alert(1)>, <https://x.jp/u>"), {
+      url: "https://x.jp/u",
+      mailto: null,
+      oneClick: false
+    });
+    assert.equal(readUnsubscribe({}), null);
+  });
+  await t.test("does not open non-public destinations", async () => {
+    for (const address of [
+      "127.0.0.1",
+      "10.1.2.3",
+      "172.17.0.2",
+      "192.168.0.1",
+      "169.254.169.254",
+      "100.88.1.1",
+      "0.0.0.0",
+      "::1",
+      "fd00::1",
+      "fe80::1",
+      "::ffff:10.0.0.1",
+      "2002:0a00:0001::",
+      "2001:0:1::"
+    ]) {
+      assert.equal(isPublicAddress(address), false, address);
+    }
+    for (const address of ["8.8.8.8", "2606:4700::1111"]) assert.equal(isPublicAddress(address), true, address);
+    for (const url of ["https://127.0.0.1/", "https://[::1]/", "https://localhost/", "https://2130706433/"]) {
+      await assert.rejects(web.post(url), undefined, url);
+    }
+  });
+  await t.test("unsubscribes only the user's own mail that supports one-click", async () => {
+    const opened = [];
+    const post = web.post;
+    web.post = async (url) => (opened.push(url), url.includes("bad") ? 500 : 200);
+    const make = (id, url, oneClick) =>
+      receive(id, {
+        headers: {
+          "list-unsubscribe": `<${url}>`,
+          ...(oneClick && { "list-unsubscribe-post": "List-Unsubscribe=One-Click" })
+        }
+      });
+    const [good, bad, plain, port] = [
+      await make("us-1", "https://news.example/u/1", true),
+      await make("us-2", "https://news.example/bad", true),
+      await make("us-3", "https://news.example/u/3", false),
+      await make("us-4", "https://news.example:8080/u", true)
+    ];
+    assert.equal((await call(bob, "POST /unsubscribe", { id: good.$id })).status, 404);
+    assert.equal((await call(alice, "POST /unsubscribe", { id: good.$id })).status, 200);
+    assert.equal((await call(alice, "POST /unsubscribe", { id: bad.$id })).status, 502);
+    assert.equal((await call(alice, "POST /unsubscribe", { id: plain.$id })).status, 400);
+    assert.equal((await call(alice, "POST /unsubscribe", { id: port.$id })).status, 400);
+    assert.deepEqual(opened, ["https://news.example/u/1", "https://news.example/bad"]);
+    web.post = post;
+    await removeAll("us-");
+  });
+});
+
+test("applying rules to existing mail, and permanent deletion", async (t) => {
+  const make = (id, data) =>
+    db.createRow({
+      databaseId,
+      tableId: "emails",
+      rowId: ID.unique(),
+      data: {
+        user_id: alice,
+        resend_id: id,
+        from_address: "News <news@shop.example>",
+        folder: "inbox",
+        date: new Date().toISOString(),
+        sorted_at: new Date().toISOString(),
+        ...data
+      }
+    });
+  await t.test("affects only the inbox and archive, and changes nothing the second time", async () => {
+    const label = (await call(alice, "PUT /labels", { name: "あとから", color: "#3b62a8" })).data.id;
+    const filter = (await call(alice, "PUT /filters", { from: "@shop.example", labelId: label, archive: true })).data
+      .id;
+    await Promise.all([
+      make("ap-1"),
+      make("ap-2", { folder: "archive" }),
+      make("ap-3", { folder: "trash" }),
+      make("ap-4", { from_address: "x@y.example" })
+    ]);
+    assert.equal((await call(bob, "POST /filters/apply", { id: filter })).status, 404);
+    assert.deepEqual((await call(alice, "POST /filters/apply", { id: filter })).data, { cursor: null, changed: 2 });
+    assert.deepEqual((await call(alice, "POST /filters/apply", { id: filter })).data, { cursor: null, changed: 0 });
+    const rows = await list("emails", alice, Query.startsWith("resend_id", "ap-"), Query.orderAsc("resend_id"));
+    assert.deepEqual(
+      rows.map((row) => [row.folder, row.labels?.length ?? 0]),
+      [
+        ["archive", 1],
+        ["archive", 1],
+        ["trash", 0],
+        ["inbox", 0]
+      ]
+    );
+    await call(alice, "POST /labels/delete", { id: label });
+    await call(alice, "POST /filters/delete", { id: filter }).catch(() => undefined);
+    await removeAll("ap-");
+  });
+  await t.test("deletes only from trash and keeps files used elsewhere", async () => {
+    const [gone, shared] = await Promise.all(
+      [1, 2].map((n) =>
+        storage.createFile({
+          bucketId: "attachments",
+          fileId: ID.unique(),
+          file: InputFile.fromBuffer(Buffer.from("x"), `${n}.txt`),
+          permissions: [Permission.read(Role.user(alice))]
+        })
+      )
+    );
+    const [trashed, kept, other] = await Promise.all([
+      make("rm-1", { folder: "trash" }),
+      make("rm-2"),
+      make("rm-3", { folder: "trash" })
+    ]);
+    const attach = (email, file) =>
+      db.createRow({
+        databaseId,
+        tableId: "attachments",
+        rowId: ID.unique(),
+        data: {
+          user_id: alice,
+          email_id: email.$id,
+          file_id: file.$id,
+          filename: "x",
+          mime_type: "text/plain",
+          size: 1
+        }
+      });
+    await Promise.all([attach(trashed, gone), attach(trashed, shared), attach(kept, shared)]);
+    const remove = (userId, body) => call(userId, "POST /emails/delete", body);
+    assert.equal((await remove(alice, { folder: "inbox" })).status, 400);
+    assert.equal((await remove(alice, { ids: [] })).status, 400);
+    await remove(bob, { ids: [trashed.$id] });
+    await remove(bob, { folder: "trash" });
+    assert.equal((await list("emails", alice, Query.startsWith("resend_id", "rm-"))).length, 3);
+    assert.deepEqual((await remove(alice, { ids: [trashed.$id, kept.$id] })).data, { isDone: true });
+    assert.deepEqual(
+      (await list("emails", alice, Query.startsWith("resend_id", "rm-"), Query.orderAsc("resend_id"))).map(
+        (row) => row.$id
+      ),
+      [kept.$id, other.$id]
+    );
+    await assert.rejects(storage.getFile({ bucketId: "attachments", fileId: gone.$id }));
+    await storage.getFile({ bucketId: "attachments", fileId: shared.$id });
+    assert.deepEqual((await remove(alice, { folder: "trash" })).data, { isDone: true });
+    assert.equal((await list("emails", alice, Query.equal("folder", "trash"))).length, 0);
+    await removeAll("rm-");
+  });
+  await t.test("sends pasted images so that the body can refer to them", async () => {
+    const file = await storage.createFile({
+      bucketId: "attachments",
+      fileId: ID.unique(),
+      file: InputFile.fromBuffer(Buffer.from("png"), "図.png"),
+      permissions: [Permission.read(Role.user(alice))]
+    });
+    const box = await boxOf(alice);
+    resendMock.set("POST /emails", [200, { id: "im-1" }]);
+    const send = (extra) =>
+      call(alice, "POST /send", {
+        to: ["c@example.org"],
+        subject: "図",
+        text: "[画像]",
+        mailboxId: box.id,
+        requestId: ID.unique(),
+        ...extra
+      });
+    const html = `<p><img src="cid:${file.$id}"></p>`;
+    assert.equal(
+      (await send({ html, inlineFileIds: [file.$id], scheduledAt: new Date(Date.now() + 9e5).toISOString() })).status,
+      400
+    );
+    const result = await send({ html, inlineFileIds: [file.$id, "unused-id"] });
+    assert.deepEqual(result.data, { saved: true }, result.errors.join());
+    const { attachments } = JSON.parse(calls.findLast((c) => c.key === "POST /emails").init.body);
+    assert.deepEqual(
+      attachments.map((item) => item.content_id),
+      [file.$id]
+    );
+    const [row] = await list("emails", alice, Query.equal("resend_id", "im-1"));
+    assert.equal(row.has_attachments, false);
+    assert.equal((await list("attachments", alice, Query.equal("email_id", row.$id)))[0].content_id, file.$id);
+    await removeAll("im-");
+  });
+});
+
+test("sender names and canceling a schedule", async (t) => {
+  const lastSent = () => JSON.parse(calls.findLast((c) => c.key === "POST /emails").init.body);
+  const box = await boxOf(alice);
+  const message = {
+    to: ["carol@example.org"],
+    cc: ["dan@example.org"],
+    subject: "予約",
+    text: "本文",
+    mailboxId: box.id
+  };
+  resendMock.set("GET /emails/out-2", [200, { message_id: "<out-2@ses.example>" }]);
+
+  await t.test("rejects names and addresses usable for spoofing", async () => {
+    for (const name of ["a <x@evil.example>", "a, b", "a\r\nBcc: x", 'a"b', "x".repeat(79)]) {
+      assert.equal((await call(alice, "PUT /mailboxes", { ...box, senderName: name })).status, 400, name);
+    }
+    for (const fromLocal of ["a@evil.example", "a b", ".a", "a>", "a\nb"]) {
+      const result = await call(alice, "POST /send", { ...message, requestId: "bad", fromLocal });
+      assert.equal(result.status, 400, fromLocal);
+    }
+  });
+  await t.test("uses the default name and address, which each email can override", async () => {
+    const saved = await call(alice, "PUT /mailboxes", {
+      ...box,
+      senderName: "山田 アキ",
+      senderLocal: "aki",
+      signature: "山田\n"
+    });
+    assert.equal(saved.status, 200, saved.errors.join());
+    assert.deepEqual(
+      [saved.data.mailboxes[0].senderName, saved.data.mailboxes[0].senderLocal, saved.data.mailboxes[0].signature],
+      ["山田 アキ", "aki", "山田"]
+    );
+    resendMock.set("POST /emails", [200, { id: "out-3" }]);
+    await call(alice, "POST /send", { ...message, requestId: "s1" });
+    assert.equal(lastSent().from, "山田 アキ <aki@mail.example.com>");
+    assert.ok(!("html" in lastSent()));
+    assert.equal(
+      (await call(alice, "POST /send", { ...message, requestId: "long", html: "a".repeat(2_000_001) })).status,
+      400
+    );
+    resendMock.set("POST /emails", [200, { id: "out-2" }]);
+    const scheduledAt = new Date(Date.now() + 3_600_000).toISOString();
+    const [parent] = await list("emails", alice, Query.equal("message_id", "<in-1@example.org>"));
+    await call(alice, "POST /send", {
+      ...message,
+      requestId: "s2",
+      fromLocal: "info",
+      scheduledAt,
+      replyToId: parent.$id,
+      html: "<p><strong>本文</strong></p>"
+    });
+    assert.equal(lastSent().html, "<p><strong>本文</strong></p>");
+    assert.equal(lastSent().from, "山田 アキ <info@mail.example.com>");
+  });
+  await t.test("returns a canceled email to drafts, and only for its owner", async () => {
+    const [email] = await list("emails", alice, Query.equal("resend_id", "out-2"));
+    await call(bob, "PUT /config", { domain: "bob.example.com", apiKey: "re_bob" });
+    assert.equal((await call(bob, "POST /cancel", { id: email.$id })).status, 404);
+    resendMock.set("POST /emails/out-2/cancel", [422, { message: "already sent" }]);
+    assert.equal((await call(alice, "POST /cancel", { id: email.$id })).status, 400);
+    assert.equal((await list("drafts", alice)).length, 0);
+
+    resendMock.set("POST /emails/out-2/cancel", [200, { id: "out-2" }]);
+    const result = await call(alice, "POST /cancel", { id: email.$id });
+    assert.equal(result.status, 200, result.errors.join());
+    const [draft, ...rest] = await list("drafts", alice);
+    assert.equal(rest.length, 0);
+    assert.equal(draft.$id, result.data.draftId);
+    assert.deepEqual(
+      [draft.kind, draft.to, draft.cc, draft.body, draft.from_local, draft.mailbox_id],
+      ["reply", "carol@example.org", "dan@example.org", "本文", "info", box.id]
+    );
+    assert.equal(draft.body_html, "<p><strong>本文</strong></p>");
+    assert.ok(draft.reply_to_id);
+    assert.equal(draft.$permissions.length, 3);
+    assert.equal((await list("emails", alice, Query.equal("resend_id", "out-2"))).length, 0);
+    const [plain] = await list("emails", alice, Query.equal("resend_id", "out-3"));
+    assert.equal((await call(alice, "POST /cancel", { id: plain.$id })).status, 404);
+    await db.deleteRow({ databaseId, tableId: "emails", rowId: plain.$id });
+  });
+});
+
+test("sorting spam", async (t) => {
+  const receive = async (id, from, dmarc) => {
+    resendMock.set(`GET /emails/receiving/${id}`, [
+      200,
+      { from, to: ["me@mail.example.com"], subject: id, text: id, headers: {}, authentication: dmarc && { dmarc } }
+    ]);
+    const result = await webhook(id);
+    assert.equal(result.status, 200, result.errors.join());
+    const [row] = await list("emails", alice, Query.equal("resend_id", id));
+    await db.deleteRow({ databaseId, tableId: "emails", rowId: row.$id });
+    return row;
+  };
+  const rule = (userId, addresses, value) => call(userId, "PUT /senders", { addresses, rule: value });
+
+  await t.test("moves only suspected spoofing to spam", async () => {
+    const failed = await receive("s-1", "Eve <eve@example.net>", "fail");
+    assert.deepEqual([failed.folder, failed.auth_result], ["spam", "fail"]);
+    assert.equal((await receive("s-2", "eve@example.net", "gray")).folder, "inbox");
+    assert.equal((await receive("s-3", "eve@example.net")).folder, "inbox");
+  });
+  await t.test("puts the user's decision first and lets it be removed", async () => {
+    assert.equal((await rule(alice, ["Eve@Example.net"], "blocked")).status, 200);
+    assert.equal((await receive("s-4", '"x@y.example" <EVE@example.net>', "pass")).folder, "spam");
+    await rule(alice, ["eve@example.net"], "allowed");
+    assert.equal((await receive("s-5", "eve@example.net", "fail")).folder, "inbox");
+    await rule(alice, ["eve@example.net"], null);
+    assert.equal((await rule(alice, ["eve@example.net"], null)).status, 200);
+    assert.equal((await receive("s-6", "eve@example.net", "pass")).folder, "inbox");
+  });
+  await t.test("does not affect other users and rejects invalid values", async () => {
+    await rule(bob, ["eve@example.net"], "blocked");
+    assert.equal((await receive("s-7", "eve@example.net", "pass")).folder, "inbox");
+    assert.equal((await rule(alice, ["not-an-address"], "blocked")).status, 400);
+    assert.equal((await rule(alice, ["a@b.example"], "other")).status, 400);
+    const [row] = await list("senders", bob);
+    assert.deepEqual(row.$permissions, [Permission.read(Role.user(bob))]);
+  });
+});
+
+test("labels and rules", async (t) => {
+  const color = "#3b62a8";
+  const newLabel = async (userId, name) => (await call(userId, "PUT /labels", { name, color })).data.id;
+  const receive = async (id, email, keep = false) => {
+    resendMock.set(`GET /emails/receiving/${id}`, [
+      200,
+      {
+        from: "Shop <news@shop.example>",
+        to: ["me@mail.example.com"],
+        subject: "セール",
+        text: id,
+        headers: {},
+        ...email
+      }
+    ]);
+    const result = await webhook(id);
+    assert.equal(result.status, 200, result.errors.join());
+    const [row] = await list("emails", alice, Query.equal("resend_id", id));
+    if (!keep) await db.deleteRow({ databaseId, tableId: "emails", rowId: row.$id });
+    return row;
+  };
+  const work = await newLabel(alice, "仕事");
+  const shop = await newLabel(alice, "買い物");
+  const bobs = await newLabel(bob, "仕事");
+
+  await t.test("validates labels and renames them", async () => {
+    const put = (body) => call(alice, "PUT /labels", { color, ...body });
+    assert.equal((await put({ name: " " })).status, 400);
+    assert.equal((await put({ name: "仕事" })).status, 400);
+    assert.equal((await put({ name: "x", color: "red;x" })).status, 400);
+    assert.equal((await put({ name: "x", id: bobs })).status, 404);
+    assert.equal((await put({ name: "お仕事", id: work })).status, 200);
+    const [row] = await list("labels", bob);
+    assert.deepEqual([row.name, row.$permissions], ["仕事", [Permission.read(Role.user(bob))]]);
+  });
+  await t.test("validates rules", async () => {
+    const put = (body) => call(alice, "PUT /filters", body);
+    assert.equal((await put({ archive: true })).status, 400);
+    assert.equal((await put({ from: "a" })).status, 400);
+    assert.equal((await put({ from: "a", labelId: bobs })).status, 404);
+  });
+  await t.test("applies every matching rule to incoming mail", async () => {
+    await call(alice, "PUT /filters", { from: "@SHOP.example", labelId: shop });
+    await call(alice, "PUT /filters", { from: "shop", subject: "セール", archive: true, markRead: true });
+    await call(alice, "PUT /filters", { to: "work@", labelId: work });
+    await call(bob, "PUT /filters", { from: "shop", labelId: bobs });
+    const sale = await receive("f-1", {});
+    assert.deepEqual([sale.folder, sale.is_read, sale.labels], ["archive", true, [shop]]);
+    const other = await receive("f-2", { subject: "発送", cc: ["Work@mail.example.com"] });
+    assert.deepEqual([other.folder, other.is_read, other.labels.toSorted()], ["inbox", false, [shop, work].toSorted()]);
+    const spam = await receive("f-3", { authentication: { dmarc: "fail" } });
+    assert.deepEqual([spam.folder, spam.is_read, spam.labels], ["spam", false, []]);
+  });
+  await t.test("adds and removes a label per email and keeps the others", async () => {
+    const email = await receive("f-4", { subject: "発送" }, true);
+    const set = (userId, id, on) => call(userId, "PATCH /emails", { ids: [email.$id], changes: { label: { id, on } } });
+    const labels = async () => (await db.getRow({ databaseId, tableId: "emails", rowId: email.$id })).labels.toSorted();
+    await set(alice, work, true);
+    assert.deepEqual(await labels(), [shop, work].toSorted());
+    assert.equal((await set(alice, bobs, true)).status, 404);
+    await set(bob, bobs, true);
+    await set(alice, work, false);
+    assert.deepEqual(await labels(), [shop]);
+  });
+  await t.test("removes a deleted label from emails and rules", async () => {
+    assert.equal((await call(bob, "POST /labels/delete", { id: shop })).status, 404);
+    const removed = await call(alice, "POST /labels/delete", { id: shop });
+    assert.equal(removed.status, 200, removed.errors.join());
+    const [email] = await list("emails", alice, Query.equal("resend_id", "f-4"));
+    assert.deepEqual(email.labels, []);
+    await db.deleteRow({ databaseId, tableId: "emails", rowId: email.$id });
+    const filters = await list("filters", alice);
+    assert.equal(filters.length, 2);
+    assert.ok(filters.every((filter) => filter.label_id !== shop));
+    assert.equal((await call(bob, "POST /filters/delete", { id: filters[0].$id })).status, 404);
+    const edited = { id: filters[0].$id, subject: "領収書", markRead: true };
+    assert.equal((await call(bob, "PUT /filters", edited)).status, 404);
+    assert.equal((await call(alice, "PUT /filters", edited)).data.id, edited.id);
+    const saved = (await list("filters", alice)).find((filter) => filter.$id === edited.id);
+    assert.deepEqual(
+      [saved.from_text, saved.subject_text, saved.archive, saved.mark_read],
+      ["", "領収書", false, true]
+    );
+    for (const { $id } of filters) await call(alice, "POST /filters/delete", { id: $id });
+    assert.equal((await list("filters", alice)).length, 0);
+  });
+});
+
+test("multiple inboxes", async (t) => {
+  const put = (body, userId = alice) => call(userId, "PUT /mailboxes", body);
+  const receive = async (id, fields) => {
+    resendMock.set(`GET /emails/receiving/${id}`, [
+      200,
+      { from: "carol@example.org", subject: id, text: "x", headers: {}, message_id: `<${id}@x>`, ...fields }
+    ]);
+    const result = await webhook(id);
+    assert.equal(result.status, 200, result.errors.join());
+    return (await list("emails", alice, Query.equal("message_id", `<${id}@x>`)))[0];
+  };
+  const assign = async () => {
+    let cursor = null;
+    let changed = 0;
+    do {
+      const { data, errors } = await call(alice, "POST /mailboxes/assign", { cursor });
+      assert.deepEqual(errors, []);
+      ({ cursor } = data);
+      changed += data.changed;
+    } while (cursor);
+    return changed;
+  };
+  const rest = await boxOf(alice);
+  const before = await receive("box-0", { to: ["Shop@mail.example.com"] });
+  let shop;
+
+  await t.test("rejects invalid inboxes", async () => {
+    const good = { name: "お店", domain: "mail.example.com", local: "shop" };
+    assert.equal((await put({ ...good, name: "" })).status, 400);
+    assert.equal((await put({ ...good, name: rest.name })).status, 400);
+    assert.equal((await put({ ...good, local: "a@b" })).status, 400);
+    assert.equal((await put({ ...good, local: "" })).status, 400);
+    assert.equal((await put({ ...good, domain: "other.example.com" })).status, 400);
+    assert.equal((await put({ ...good, id: "nope" })).status, 404);
+    const saved = await put({ ...good, local: "Shop", senderName: "山田商店", senderLocal: "x" });
+    assert.equal(saved.status, 200, saved.errors.join());
+    shop = saved.data.mailboxes[1];
+    assert.deepEqual([shop.local, shop.senderLocal, saved.data.mailboxes[0].id], ["shop", "", rest.id]);
+    assert.equal((await put({ ...good, name: "別名" })).status, 400);
+    assert.equal(
+      (await put({ ...shop, domain: "evil.example", local: "x", name: "お店2" })).data.mailboxes[1].domain,
+      "mail.example.com"
+    );
+  });
+  await t.test("sorts by address, using the actual delivery address for Bcc and forwarding", async () => {
+    const ids = async (id, fields) => (await receive(id, fields)).mailboxes;
+    assert.deepEqual(await ids("box-1", { to: ["お店 <SHOP@mail.example.com>"] }), [shop.id]);
+    assert.deepEqual(await ids("box-2", { to: ["any@mail.example.com"], cc: ["shop+a@mail.example.com"] }), [
+      rest.id,
+      shop.id
+    ]);
+    assert.deepEqual(await ids("box-3", { to: ["list@other.example"], received_for: ["shop@mail.example.com"] }), [
+      shop.id
+    ]);
+    assert.deepEqual(await ids("box-4", { to: ["x@unknown.example"] }), []);
+    assert.deepEqual(await ids("box-5", { to: ["x@evil-mail.example.com"] }), []);
+  });
+  await t.test("sends only from its own address in a single-address inbox", async () => {
+    resendMock.set("POST /emails", [200, { id: "out-shop" }]);
+    resendMock.set("GET /emails/out-shop", [200, { message_id: "<out-shop@x>" }]);
+    const message = {
+      to: ["carol@example.org"],
+      subject: "お店から",
+      text: "x",
+      mailboxId: shop.id,
+      requestId: "shop"
+    };
+    await call(alice, "POST /send", { ...message, fromLocal: "other" });
+    assert.equal(
+      JSON.parse(calls.findLast((c) => c.key === "POST /emails").init.body).from,
+      "山田商店 <shop@mail.example.com>"
+    );
+    const [sent] = await list("emails", alice, Query.equal("message_id", "<out-shop@x>"));
+    assert.deepEqual(sent.mailboxes, [shop.id]);
+  });
+  await t.test("reassigns past mail to the current inboxes", async () => {
+    assert.deepEqual(before.mailboxes, [rest.id]);
+    assert.ok((await assign()) > 0);
+    const row = await db.getRow({ databaseId, tableId: "emails", rowId: before.$id });
+    assert.deepEqual(row.mailboxes, [shop.id]);
+    const [bcc] = await list("emails", alice, Query.equal("message_id", "<box-3@x>"));
+    const [sent] = await list("emails", alice, Query.equal("message_id", "<out-shop@x>"));
+    assert.deepEqual([bcc.mailboxes, sent.mailboxes], [[shop.id], [shop.id]]);
+    assert.equal(await assign(), 0);
+  });
+  await t.test("puts the default inbox first and keeps mail when an inbox is deleted", async () => {
+    assert.equal((await put({ ...shop, isDefault: true })).data.mailboxes[0].id, shop.id);
+    const count = (await list("emails", alice)).length;
+    assert.equal((await call(alice, "POST /mailboxes/delete", { id: shop.id })).data.mailboxes.length, 1);
+    assert.equal((await call(alice, "POST /mailboxes/delete", { id: rest.id })).status, 400);
+    await assign();
+    const rows = await list("emails", alice);
+    assert.equal(rows.length, count);
+    assert.ok(rows.every((row) => !row.mailboxes?.includes(shop.id)));
+  });
+  await t.test("creates an inbox with a new domain and removes it with the domain", async () => {
+    const added = await call(alice, "PUT /config", { domain: "shop.example.com" });
+    assert.deepEqual(added.data.domains, ["mail.example.com", "shop.example.com"]);
+    assert.equal(added.data.mailboxes[1].domain, "shop.example.com");
+    const again = await call(alice, "PUT /config", { domain: "shop.example.com" });
+    assert.equal(again.data.mailboxes.length, 2);
+    assert.equal((await call(alice, "POST /connect/remove", { domain: "nope.example" })).status, 404);
+    const removed = await call(alice, "POST /connect/remove", { domain: "mail.example.com" });
+    assert.deepEqual([removed.data.domains, removed.data.mailboxes.length], [["shop.example.com"], 1]);
+    assert.equal((await call(alice, "POST /connect/remove", { domain: "shop.example.com" })).status, 400);
+    await call(alice, "PUT /config", { domain: "mail.example.com" });
+  });
+});
+
+test("retries a send once after a dropped connection, never running it twice", async () => {
+  resendMock.set("POST /emails", [200, { id: "out-retry" }]);
+  resendMock.set("GET /emails/out-retry", [200, { message_id: "<out-retry@x>" }]);
+  const { id: mailboxId } = await boxOf(alice);
+  const send = (requestId) =>
+    call(alice, "POST /send", { to: ["x@example.org"], subject: "再送", text: "a", requestId, mailboxId });
+  const sends = () => calls.filter(({ key }) => key === "POST /emails");
+
+  const before = sends().length;
+  dropped.set("POST /emails", 1);
+  assert.deepEqual((await send("retry-1")).data, { saved: true });
+  const [first, second] = sends()
+    .slice(before)
+    .map(({ init }) => init.headers["Idempotency-Key"]);
+  assert.ok(first && first === second);
+
+  dropped.set("POST /emails", 2);
+  const failed = await send("retry-2");
+  assert.deepEqual([failed.status, failed.errors.length], [502, 0]);
+  assert.match(failed.data.error, /Resendに接続できませんでした/);
+
+  dropped.set("GET /domains", 2);
+  assert.deepEqual((await call(alice, "GET /connect/status")).data, { key: "unreachable" });
+
+  // Registering the webhook twice would create two of them
+  const domain = {
+    id: "d1",
+    name: (await call(alice, "GET /config")).data.domains[0],
+    capabilities: { receiving: "enabled" }
+  };
+  resendMock.set("GET /domains", [200, { data: [domain] }]);
+  resendMock.set("GET /domains/d1", [200, domain]);
+  resendMock.set("GET /webhooks", [200, { data: [] }]);
+  const hooks = () => calls.filter(({ key }) => key === "POST /webhooks").length;
+  const count = hooks();
+  dropped.set("POST /webhooks", 1);
+  assert.equal((await call(alice, "POST /connect/receiving", { domain: domain.name })).status, 502);
+  assert.equal(hooks(), count + 1);
+});
+
+test("bulk actions change only the user's own mail", async () => {
+  const ids = (await list("emails", alice)).map((email) => email.$id);
+  await call(bob, "PATCH /emails", { ids, changes: { folder: "trash" } });
+  assert.equal((await list("emails", alice, Query.equal("folder", "trash"))).length, 0);
+  assert.equal((await call(alice, "PATCH /emails", { ids, changes: { user_id: bob } })).status, 400);
+  const done = await call(alice, "PATCH /emails", { ids, changes: { is_read: true, folder: "archive" } });
+  assert.equal(done.status, 200, done.errors.join());
+  assert.equal(
+    (await list("emails", alice, Query.equal("folder", "archive"), Query.equal("is_read", true))).length,
+    ids.length
+  );
+});
+
+test("only snoozed mail whose time has come returns to the inbox", async () => {
+  const [due, later] = await list("emails", alice);
+  const snooze = (id, until) =>
+    call(alice, "PATCH /emails", { ids: [id], changes: { folder: "snoozed", snoozed_until: until } });
+  assert.equal((await snooze(due.$id, "いつか")).status, 400);
+  const past = new Date(Date.now() - 60_000).toISOString();
+  await snooze(due.$id, past);
+  await snooze(later.$id, new Date(Date.now() + 3_600_000).toISOString());
+  await run(wake, { method: "POST" });
+
+  const get = (rowId) => db.getRow({ databaseId, tableId: "emails", rowId });
+  const [woken, waiting] = await Promise.all([get(due.$id), get(later.$id)]);
+  assert.deepEqual([woken.folder, woken.is_read, woken.snoozed_until], ["inbox", false, null]);
+  assert.equal(Date.parse(woken.sorted_at), Date.parse(past));
+  assert.equal(woken.date, due.date);
+  assert.equal(waiting.folder, "snoozed");
+});
