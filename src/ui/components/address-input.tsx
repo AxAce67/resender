@@ -1,18 +1,21 @@
-import { useId, useState, type ComponentProps } from "react";
+import { useId, useRef, useState, type ComponentProps } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { X } from "lucide-react";
 import { useAuth } from "../../lib/auth-context";
-import { splitAddresses } from "../../lib/format";
+import { isAddress, parseAddress, splitAddresses } from "../../lib/format";
 import { listContacts } from "../../lib/mail";
 import { t } from "../../lib/i18n";
 
 type AddressInputProps = Omit<ComponentProps<"input">, "value" | "onChange"> & {
+  /** Addresses separated by commas. What follows the last comma is still being typed */
   value: string;
   onChange: (value: string) => void;
 };
 
-export function AddressInput({ value, onChange, ...input }: AddressInputProps) {
+export function AddressInput({ value, onChange, className, placeholder, ...input }: AddressInputProps) {
   const listId = useId();
   const { user } = useAuth();
+  const field = useRef<HTMLInputElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [active, setActive] = useState(0);
   const { data: contacts = [] } = useQuery({
@@ -23,8 +26,13 @@ export function AddressInput({ value, onChange, ...input }: AddressInputProps) {
   });
 
   const parts = splitAddresses(value);
-  const typed = parts.at(-1)!.trim().toLowerCase();
-  const already = parts.slice(0, -1).join(",").toLowerCase();
+  const text = parts.at(-1)!.trimStart();
+  const chosen = parts
+    .slice(0, -1)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const typed = text.trim().toLowerCase();
+  const already = chosen.join(",").toLowerCase();
   const options =
     isOpen && typed
       ? contacts
@@ -38,18 +46,69 @@ export function AddressInput({ value, onChange, ...input }: AddressInputProps) {
       : [];
   const current = Math.min(active, options.length - 1);
 
+  const update = (addresses: string[], typing = "") => onChange([...addresses, typing].join(", "));
+
   function choose(index: number) {
     const { name, address } = options[index];
-    const entry = name === address || /[",<>]/.test(name) ? address : `${name} <${address}>`;
-    onChange([...parts.slice(0, -1).map((part) => part.trim()), entry, ""].join(", "));
+    update([...chosen, name === address || /[",<>]/.test(name) ? address : `${name} <${address}>`]);
     setIsOpen(false);
   }
 
+  function finish() {
+    if (!isAddress(text)) return false;
+    update([...chosen, text.trim()]);
+    setIsOpen(false);
+    return true;
+  }
+
+  function edit(index: number) {
+    const others = chosen.filter((_, at) => at !== index);
+    update(isAddress(text) ? [...others, text.trim()] : others, chosen[index]);
+    field.current?.focus();
+  }
+
   return (
-    <div className="relative min-w-0 flex-1">
+    <div className={`relative flex min-w-0 flex-1 flex-wrap items-center gap-1.5 ${chosen.length ? "py-1.5" : ""}`}>
+      {chosen.map((entry, index) => {
+        const { name, address } = parseAddress(entry);
+        return (
+          <span
+            key={`${entry}-${index}`}
+            className={`flex h-8 max-w-full items-center rounded-full border text-sm ${
+              isAddress(entry) ? "border-line bg-hover" : "border-danger text-danger"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => edit(index)}
+              title={address}
+              aria-label={t.addressInput.edit(entry)}
+              className="h-full min-w-0 truncate rounded-l-full pl-3"
+            >
+              {name}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                update(
+                  chosen.filter((_, at) => at !== index),
+                  text
+                );
+                field.current?.focus();
+              }}
+              aria-label={t.addressInput.remove(entry)}
+              className="flex h-full w-8 shrink-0 items-center justify-center rounded-r-full text-muted hover:text-ink"
+            >
+              <X size={14} />
+            </button>
+          </span>
+        );
+      })}
       <input
         {...input}
-        value={value}
+        ref={field}
+        value={text}
+        placeholder={chosen.length ? "" : placeholder}
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={options.length > 0}
@@ -58,15 +117,22 @@ export function AddressInput({ value, onChange, ...input }: AddressInputProps) {
         autoComplete="off"
         autoCapitalize="none"
         spellCheck={false}
+        className={`${chosen.length ? "h-8" : "h-12"} ${chosen.length && !text ? "min-w-4" : "min-w-32"} flex-1 ${className ?? ""}`}
         onChange={(event) => {
-          onChange(event.target.value);
+          onChange([...chosen, event.target.value.replaceAll(";", ",")].join(", "));
           setIsOpen(true);
           setActive(0);
         }}
-        onBlur={() => setIsOpen(false)}
+        onBlur={() => {
+          setIsOpen(false);
+          finish();
+        }}
         onKeyDown={(event) => {
-          if (!options.length || event.nativeEvent.isComposing || event.metaKey || event.ctrlKey) return;
-          if (event.key === "ArrowDown") setActive((current + 1) % options.length);
+          if (event.nativeEvent.isComposing || event.metaKey || event.ctrlKey) return;
+          if (event.key === "Backspace" && !text && chosen.length) update(chosen.slice(0, -1));
+          else if (!options.length) {
+            if (event.key !== "Enter" || !finish()) return;
+          } else if (event.key === "ArrowDown") setActive((current + 1) % options.length);
           else if (event.key === "ArrowUp") setActive((current - 1 + options.length) % options.length);
           else if (event.key === "Enter" || (event.key === "Tab" && !event.shiftKey)) choose(current);
           else if (event.key === "Escape") setIsOpen(false);

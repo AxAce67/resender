@@ -89,4 +89,4 @@ docker build -t resender-web \
 
 ## ライセンス
 
-[MIT](LICENSE)
+[MIT](LICENSE)。ただし `public/resend/` のロゴは[Resend](https://resend.com/design/brand/logo)のものです。ResenderはResendの公式サービスではありません。

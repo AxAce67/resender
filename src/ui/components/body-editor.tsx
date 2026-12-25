@@ -1,11 +1,13 @@
-import { useState, type KeyboardEvent } from "react";
-import { DOMSerializer, Fragment, Slice } from "@tiptap/pm/model";
-import { TextSelection } from "@tiptap/pm/state";
+import { useEffect, useState, type KeyboardEvent } from "react";
+import { DOMSerializer, Fragment, Slice, type Node } from "@tiptap/pm/model";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import {
   Baseline,
   Bold,
+  Ellipsis,
   Image,
   Italic,
   Link,
@@ -146,9 +148,74 @@ export function replaceSignature(editor: Editor, before: string, after: string) 
   editor.commands.insertContentAt(position, [{ type: "paragraph" }, ...added], { updateSelection: false });
 }
 
-export function BodyEditor({ editor, isCompact = false }: { editor: Editor; isCompact?: boolean }) {
+// In any language, because the draft may have been written before the language was changed
+const quoteStart = /^---- .+ ----$/;
+
+function findQuote(doc: Node) {
+  let position: number | null = null;
+  doc.forEach((node, offset) => {
+    if (position === null && offset > 0 && quoteStart.test(node.textContent)) position = offset;
+  });
+  return position;
+}
+
+const quoteFold = new PluginKey<boolean>("quoteFold");
+
+/** Hides the quoted message without removing it from the email */
+const createQuoteFold = () =>
+  new Plugin<boolean>({
+    key: quoteFold,
+    state: {
+      init: () => true,
+      apply(transaction, isFolded) {
+        const chosen: boolean | undefined = transaction.getMeta(quoteFold);
+        if (chosen !== undefined) return chosen;
+        // Never let anyone type where they can't see it
+        const position = isFolded ? findQuote(transaction.doc) : null;
+        return isFolded && (position === null || transaction.selection.from <= position);
+      }
+    },
+    props: {
+      decorations(state) {
+        const position = quoteFold.getState(state) ? findQuote(state.doc) : null;
+        if (position === null) return null;
+        const hidden: Decoration[] = [];
+        state.doc.forEach((node, offset) => {
+          if (offset < position) return;
+          hidden.push(Decoration.node(offset, offset + node.nodeSize, { class: "hidden" }));
+        });
+        return DecorationSet.create(state.doc, hidden);
+      }
+    }
+  });
+
+type BodyEditorProps = { editor: Editor; isCompact?: boolean; foldsQuote?: boolean };
+
+export function BodyEditor({ editor, isCompact = false, foldsQuote = false }: BodyEditorProps) {
+  useEffect(() => {
+    if (!foldsQuote) return;
+    editor.registerPlugin(createQuoteFold());
+    return () => void editor.unregisterPlugin(quoteFold);
+  }, [editor, foldsQuote]);
+  const isFolded = useEditorState({
+    editor,
+    selector: ({ editor }) => Boolean(quoteFold.getState(editor.state)) && findQuote(editor.state.doc) !== null
+  });
+
   return (
-    <EditorContent editor={editor} className={`flex w-full flex-1 flex-col ${isCompact ? "min-h-32" : "min-h-60"}`} />
+    <>
+      <EditorContent editor={editor} className={`flex w-full flex-1 flex-col ${isCompact ? "min-h-32" : "min-h-60"}`} />
+      {isFolded && (
+        <button
+          type="button"
+          onClick={() => editor.view.dispatch(editor.state.tr.setMeta(quoteFold, false))}
+          className="mb-4 flex items-center gap-2 self-start rounded-md bg-hover px-2.5 py-1.5 text-left text-xs text-muted hover:text-ink"
+        >
+          <Ellipsis size={16} aria-hidden className="shrink-0" />
+          {t.editor.showQuote}
+        </button>
+      )}
+    </>
   );
 }
 

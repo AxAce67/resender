@@ -200,6 +200,7 @@ export const en: Messages = {
     gray: "Gray",
     imageFailed: "Couldn’t show the image",
     body: "Body",
+    showQuote: "The original message will be included. Show it",
     quoteStart: "---- Original message ----",
     bold: "Bold (⌘B)",
     italic: "Italic (⌘I)",
@@ -305,6 +306,8 @@ export const en: Messages = {
     menu: "Account menu"
   },
   addressInput: {
+    edit: (address: string) => `Edit ${address}`,
+    remove: (address: string) => `Remove ${address}`,
     suggestions: "Suggested recipients"
   },
   commandPalette: {
@@ -564,12 +567,12 @@ export const en: Messages = {
       faq: "FAQ"
     },
     how: {
-      receiving: "When an email arrives",
+      receiving: "Receiving",
       other: "Sender or recipient",
       receive1: "Someone sends an email to your domain",
       receive2: "Accepts the email and announces it with a webhook",
       receive3: "Fetches the text and attachments and shows them in your inbox",
-      sending: "When you send an email",
+      sending: "Sending",
       send1: "Hands your email to Resend with your API key",
       send2: "Delivers it from your verified domain",
       send3: "They receive it in their usual mail app",
@@ -586,13 +589,35 @@ export const en: Messages = {
       point2: "Reply from the address the email was sent to",
       point3: "Schedule an email, or cancel one you scheduled"
     },
-    snooze: {
-      alt: "The snooze dialog with choices such as this evening, tomorrow morning and next Monday morning",
-      title: "Hide email you don’t need to read yet",
-      text: "Snoozed email leaves your inbox and returns as unread after the time you chose. It can take up to about 5 minutes to return.",
-      point1: "Stars, archive and trash",
-      point2: "A mailbox per address, labels and rules",
-      point3: "Undo after moving an email"
+    small: {
+      sending: "Sending",
+      undo: "Undo",
+      boxesTitle: "A mailbox per address",
+      boxesText:
+        "Use a different address for each purpose, each with its own unread count, sender name and signature. Or read them all together.",
+      snoozeTitle: "Snooze",
+      snoozeText: "Hide email you don’t need to read yet. It returns to your inbox as unread at the time you choose.",
+      evening: ["This evening", "18:00"],
+      tomorrow: ["Tomorrow morning", "8:00"],
+      monday: ["Next Monday morning", "8:00"],
+      rulesTitle: "Labels and rules",
+      rulesText: "Choose a sender or words in the subject. Matching email gets a label and can skip your inbox.",
+      ruleFrom: "From",
+      ruleThen: "Label",
+      ruleLabel: "Work",
+      bounceTitle: "Know when email isn’t delivered",
+      bounceText:
+        "Get an alert when an email doesn’t arrive, for example because of a typo. Fix the address and send it again.",
+      bounced: "Not delivered",
+      sendAgain: "Fix the address and resend",
+      spamTitle: "Spam detection",
+      spamText:
+        "Email that fails sender authentication (DMARC) or shows several warning signs is kept apart, and you can see why.",
+      spamReason: "It uses a well-known company’s name, but the address doesn’t belong to it.",
+      noticeTitle: "Notifications when it’s closed",
+      noticeText: "Hear about new email even after you close the tab, on your phone too.",
+      noticeFrom: "Sam Carter",
+      noticeSubject: "Meeting next week"
     },
     search: {
       alt: "Search results for “meeting” next to the conversation that was found",
@@ -654,29 +679,6 @@ export const en: Messages = {
       item: "Item",
       source: "Based on Resend’s official documentation as of December 2026."
     },
-    can: {
-      item1: "Receive, send, reply and forward",
-      item2: "A mailbox per address, and multiple domains",
-      item3: "Bold, text colors, lists, links and images",
-      item4: "Send and receive attachments",
-      item5: "Conversation view, search and printing",
-      item6: "Drafts, templates, scheduled sending and undo send",
-      item7: "A sender name and signature for each mailbox",
-      item8: "Snooze, stars and archive",
-      item9: "Alerts for undelivered email, with a quick way to fix the address and resend",
-      item10: "Spam detection, and blocking by address or domain",
-      item11: "Unsubscribe from newsletters",
-      item12: "Labels and rules",
-      item13: "Keyboard shortcuts, and notifications while the page is closed",
-      sectionTitle: "What it can do, and what it can’t yet",
-      title: "Available"
-    },
-    cannot: {
-      item1: "Spam detection that learns as you use it",
-      item2: "Scheduled emails with attachments or images",
-      item3: "Importing mail from Gmail or IMAP",
-      title: "Not available yet"
-    },
     safety: {
       key: "API key",
       keyText:
@@ -685,14 +687,16 @@ export const en: Messages = {
       mailText:
         "Emails and attachments are stored on Resender’s server. Other users can’t read them. Unlike the API key, the contents are not individually encrypted. Deleting your account deletes all of it, though encrypted backups keep a copy for up to about 13 months.",
       webhookText: "Only notices whose Resend signature is verified are accepted.",
-      spam: "Spam",
-      spamText:
-        "Email that fails sender authentication (DMARC) or shows several warning signs goes to Spam, with the reason shown when you open it.",
       images: "Images in email",
       imagesText:
         "External images don’t load until you press a button, so senders can’t tell that you opened the email.",
       html: "HTML email",
       htmlText: "Shown in a frame isolated from the app. Scripts in the email never run.",
+      code: "Open source",
+      codeBefore: "Check everything described here in ",
+      codeLink: "the source code on GitHub",
+      codeAfter: ". You can also run Resender on your own server.",
+      policy: "Read the privacy policy",
       title: "How your API key and mail are handled"
     },
     faq: {
@@ -702,6 +706,11 @@ export const en: Messages = {
       whatAfter: " for details.",
       account: "Can I use this without a Resend account?",
       accountText: "No. All email is sent and received through your own Resend account.",
+      free: "Is Resender free?",
+      freeText: "Yes, and it has no ads. Each person can store up to 100 MB.",
+      missing: "What can’t it do yet?",
+      missingText:
+        "It can’t import mail from Gmail or IMAP, schedule emails with attachments or images, or learn what is spam as you use it.",
       price: "Does Resend cost money?",
       priceBefore:
         "It depends on your Resend plan. As of December 2026, the free plan covers 100 emails a day and 3,000 a month, sending and receiving combined. For current terms, see ",
@@ -724,18 +733,19 @@ export const en: Messages = {
       officialText: "No. It is made by an individual and is not an official Resend service.",
       title: "Frequently asked questions"
     },
+    source: "View the code",
     openInbox: "Open inbox",
     createAccount: "Create account",
     onThisPage: "On this page",
     heroTitle: "Use Resend like|your everyday mail app.",
     heroText:
       "Resender is a web mail client that works with Resend, the email delivery service. Add your own API key to read mail for your domain in the browser and reply from that domain.",
-    heroNeeds: "You need a Resend account and your own domain.",
+    heroNeeds: "account and your own domain required.",
     heroAlt: "The inbox, with a list of emails on the left and the selected conversation on the right",
     heroPhoneAlt: "The inbox on a phone",
     featuresTitle: "Made for everyday email",
     closing: "Read the mail that reaches Resend, here.",
-    disclaimer: "Made by an individual. Not an official Resend service."
+    disclaimer: "Made by an individual. Not an official Resend service. The Resend logo belongs to Resend."
   },
   login: {
     shortPassword: "Use at least 8 characters",
@@ -835,7 +845,7 @@ export const en: Messages = {
   },
   settingsPage: {
     sections: "Settings sections",
-    unfinished: "Not finished"
+    unfinished: "To do"
   },
   signUp: {
     mustAgree: "You need to agree to the terms and the privacy policy",

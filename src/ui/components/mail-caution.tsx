@@ -6,7 +6,7 @@ import type { Email } from "../../lib/mail";
 import { notify } from "../../lib/notify";
 import { setSenderRule } from "../../lib/senders";
 import { ConfirmDialog } from "./confirm-dialog";
-import { t } from "../../lib/i18n";
+import { lang, t } from "../../lib/i18n";
 
 const cautions: Record<string, string> = {
   spoofed: t.mailCaution.spoofed,
@@ -29,9 +29,13 @@ export function MailCaution({ email }: { email: Email }) {
       <p className="flex gap-2">
         <ShieldAlert size={17} aria-hidden className="mt-1 shrink-0" />
         <span>
-          {reason ? cautions[reason] : t.mailCaution.blocked}
-          {t.mailCaution.dontOpen}
-          {!isSpam && t.mailCaution.checkSender}
+          {[
+            reason ? cautions[reason] : t.mailCaution.blocked,
+            t.mailCaution.dontOpen,
+            !isSpam && t.mailCaution.checkSender
+          ]
+            .filter(Boolean)
+            .join(lang === "ja" ? "" : " ")}
         </span>
       </p>
       {isSpam && domain && (

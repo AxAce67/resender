@@ -368,9 +368,13 @@ export function Reader({
             </div>
           )}
           {last && !reply.mode && (
-            <div className="flex flex-wrap gap-2 px-5 pt-2 pb-8 sm:pr-8 sm:pl-20">
+            <div className="flex gap-2 px-5 pt-2 pb-8 sm:pr-8 sm:pl-20">
               {replyActions.map(({ mode, label, icon: Icon }) => (
-                <button key={mode} onClick={() => compose(mode)} className="btn">
+                <button
+                  key={mode}
+                  onClick={() => compose(mode)}
+                  className="btn max-sm:flex-1 max-sm:gap-1.5 max-sm:px-2"
+                >
                   <Icon size={16} />
                   {label}
                 </button>

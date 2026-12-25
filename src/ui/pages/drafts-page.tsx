@@ -4,7 +4,8 @@ import { Link } from "react-router-dom";
 import { toErrorMessage } from "../../lib/appwrite";
 import { useAuth } from "../../lib/auth-context";
 import { listDrafts, type SavedDraft } from "../../lib/drafts";
-import { formatListDate } from "../../lib/format";
+import { formatListDate, parseAddress, splitAddresses } from "../../lib/format";
+import { Avatar } from "../components/avatar";
 import { discardDraft } from "../../lib/discard-draft";
 import { t } from "../../lib/i18n";
 
@@ -47,9 +48,10 @@ export function DraftsPage() {
                 aria-label={t.draftsPage.open(draft.subject || t.common.noSubject)}
                 className="absolute inset-0 focus-visible:-outline-offset-2"
               />
+              <Avatar name={parseAddress(splitAddresses(draft.to)[0]).name || "?"} />
               <div className="pointer-events-none min-w-0 flex-1">
                 <p className="truncate text-sm">
-                  {draft.to || <span className="text-muted">{t.draftsPage.noRecipient}</span>}
+                  {draft.to.replace(/,\s*$/, "") || <span className="text-muted">{t.draftsPage.noRecipient}</span>}
                 </p>
                 <p className="mt-0.5 truncate text-sm">
                   <span className="font-semibold">{draft.subject || t.common.noSubject}</span>

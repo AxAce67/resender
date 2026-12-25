@@ -29,7 +29,7 @@ import { notify } from "../../lib/notify";
 import { cancelSend, isSending, queueSend } from "../../lib/outbox";
 import { useResendConfig } from "../../lib/use-resend-config";
 import { rememberImage } from "../../lib/files";
-import { splitAddresses } from "../../lib/format";
+import { closeAddresses, splitAddresses } from "../../lib/format";
 import { toEmailHtml } from "../../lib/rich-text";
 import { AddressInput } from "./address-input";
 import { BodyEditor, EditorToolbar, insertBody, insertImage, replaceSignature, useBodyEditor } from "./body-editor";
@@ -312,7 +312,13 @@ type ComposeFormProps = Record<"draftId" | "userId" | "loginLocal", string> & {
 function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline, onLeave }: ComposeFormProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState(initial);
+  const [start] = useState(() => ({
+    ...initial,
+    to: closeAddresses(initial.to),
+    cc: closeAddresses(initial.cc),
+    bcc: closeAddresses(initial.bcc)
+  }));
+  const [draft, setDraft] = useState(start);
   const [uploading, setUploading] = useState(0);
   const [showCopyFields, setShowCopyFields] = useState(Boolean(initial.cc || initial.bcc));
   const [showSchedule, setShowSchedule] = useState(Boolean(initial.scheduledAt));
@@ -320,7 +326,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
   const [isLeaving, setIsLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const reopen = useCallback((id: string) => navigate(`/compose?${new URLSearchParams({ draft: id })}`), [navigate]);
-  const { status, save, close, latest } = useAutosave(draftId, initial, draft, reopen);
+  const { status, save, close, latest } = useAutosave(draftId, start, draft, reopen);
   const { attachments, scheduledAt } = draft;
 
   const change = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }));
@@ -517,14 +523,17 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
           </div>
         )}
         {addressRows.map(({ label, key }) => (
-          <label key={label} className={`${rowClass} focus-within:border-ink`}>
-            <span className="w-12 shrink-0 text-sm text-muted">{label}</span>
+          <div key={label} className={`${rowClass} focus-within:border-ink`}>
+            <span aria-hidden className="w-12 shrink-0 text-sm text-muted">
+              {label}
+            </span>
             <AddressInput
               value={draft[key]}
               onChange={(value) => change({ [key]: value })}
               autoFocus={key === "to" && !initial.to}
               placeholder={key === "to" ? "name@example.com, ..." : ""}
-              className={`${inputClass} w-full`}
+              aria-label={label}
+              className="bg-transparent text-base outline-hidden placeholder:text-muted sm:text-sm"
             />
             {key === "to" && !showCopyFields && (
               <button
@@ -535,7 +544,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
                 Cc / Bcc
               </button>
             )}
-          </label>
+          </div>
         ))}
         {!isInline && (
           <label className={`${rowClass} focus-within:border-ink`}>
@@ -547,7 +556,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
             />
           </label>
         )}
-        <BodyEditor editor={editor} isCompact={isInline} />
+        <BodyEditor editor={editor} isCompact={isInline} foldsQuote={draft.kind !== "forward"} />
         {listed.length > 0 && (
           <ul className="flex flex-wrap gap-2 pb-4">
             {listed.map((file) => (

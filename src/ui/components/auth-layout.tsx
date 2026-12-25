@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Brand } from "./brand";
 import { LanguageSwitch } from "./language-switch";
+import { t } from "../../lib/i18n";
 
 export function AuthLayout({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
   return (
@@ -18,7 +19,13 @@ export function AuthLayout({ title, children, footer }: { title: string; childre
           {footer}
         </div>
       )}
-      <div className="mt-6">
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 text-xs text-muted">
+        <Link to="/terms" className="py-2 hover:text-ink">
+          {t.legal.terms}
+        </Link>
+        <Link to="/privacy" className="py-2 hover:text-ink">
+          {t.legal.privacy}
+        </Link>
         <LanguageSwitch />
       </div>
     </main>

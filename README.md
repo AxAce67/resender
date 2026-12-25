@@ -90,4 +90,4 @@ The container serves the app on port 8080 and forwards `/webhooks/resend` to the
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), except for the logos in `public/resend/`, which belong to [Resend](https://resend.com/design/brand/logo). Resender is not an official Resend service.

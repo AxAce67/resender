@@ -60,6 +60,11 @@ export function parseAddress(value: string) {
   return { name: address === UNKNOWN ? t.common.unknownSender : name || address, address };
 }
 
+export const isAddress = (value: string) => /^[^\s@<>",]+@[^\s@<>",]+\.[^\s@<>",]+$/.test(parseAddress(value).address);
+
+/** Marks the last address as finished, so that it is shown like the others */
+export const closeAddresses = (value: string) => (/[^\s,]\s*$/.test(value) ? `${value.trim()}, ` : value);
+
 export const joinList = (items: Array<string | null | false | undefined>) =>
   items.filter(Boolean).join(t.dates.listSeparator);
 

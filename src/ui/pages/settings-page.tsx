@@ -52,7 +52,7 @@ export function SettingsPage() {
                 }
               >
                 <Icon size={18} className="shrink-0 text-muted" />
-                <span className="flex-1">{label}</span>
+                <span className="min-w-0 flex-1 truncate">{label}</span>
                 {id === "connection" && connection && connection.key !== "unreachable" && !isReceiving(connection) && (
                   <span className="rounded-full bg-ink px-2 py-0.5 text-[0.6875rem] font-semibold text-surface">
                     {t.settingsPage.unfinished}
