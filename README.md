@@ -12,7 +12,7 @@ A web mail client for your own domain, using your own [Resend](https://resend.co
 
 This is a personal project, not an official Resend service. The interface is available in English and Japanese.
 
-Live site: https://resender.aki.sh (sign-up is closed)
+Live site: https://resender.aki.sh (sign-up is open, up to 100 accounts)
 
 <img src="public/lp/en/app-light.webp" width="100%" alt="The Resender inbox">
 

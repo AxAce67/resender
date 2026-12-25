@@ -12,7 +12,7 @@
 
 個人が開発しているもので、Resendの公式サービスではありません。画面は日本語と英語に対応しています。
 
-公開中のサイト: https://resender.aki.sh （新規登録は受け付けていません）
+公開中のサイト: https://resender.aki.sh （新規登録は100人まで）
 
 <img src="public/lp/ja/app-light.webp" width="100%" alt="Resenderの受信トレイ">
 
