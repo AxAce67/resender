@@ -2,7 +2,7 @@
 // such as attachments of an email that was closed before it was saved.
 import { Query } from "node-appwrite";
 import { BUCKET, DB, isStatus, services } from "./lib.js";
-import { listAll } from "./usage.js";
+import { deleteFile, listAll, release } from "./usage.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const PAGE = 100;
@@ -60,11 +60,32 @@ export async function clean({ db, storage }, files, pause = 60_000) {
   await new Promise((resolve) => setTimeout(resolve, pause));
   const unused = await findUnused(db, candidates);
   for (const { $id } of unused) {
-    await storage.deleteFile({ bucketId: BUCKET, fileId: $id }).catch((error) => {
-      if (!isStatus(error, 404)) throw error;
-    });
+    await deleteFile({ db, storage }, $id);
   }
   return unused.length;
+}
+
+/** Space that was held for something that was never saved, for example because the function stopped halfway */
+export async function releaseAbandoned({ db, storage }, before = Date.now() - DAY) {
+  const { rows } = await db.listRows({
+    databaseId: DB,
+    tableId: "uploads",
+    queries: [Query.lessThan("$createdAt", new Date(before).toISOString()), Query.select(["$id"]), Query.limit(5000)]
+  });
+  let count = 0;
+  for (const { $id } of rows) {
+    const isStored = await storage.getFile({ bucketId: BUCKET, fileId: $id }).then(
+      () => true,
+      (error) => {
+        if (!isStatus(error, 404)) throw error;
+        return false;
+      }
+    );
+    if (isStored) continue;
+    await release(db, $id);
+    count += 1;
+  }
+  return count;
 }
 
 export default async ({ req, res, log, error }) => {
@@ -72,6 +93,8 @@ export default async ({ req, res, log, error }) => {
     const context = services(req);
     const files = await listOldFiles(context.storage);
     const count = await clean(context, files);
+    const abandoned = await releaseAbandoned(context);
+    log(`Released ${abandoned} abandoned claims`);
     log(`Deleted ${count} of ${files.length} files`);
     return res.json({ count });
   } catch (e) {

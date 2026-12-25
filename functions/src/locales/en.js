@@ -1,4 +1,8 @@
 export const en = {
+  badUpload: "The file didn’t arrive correctly. Attach it again.",
+  tooManyDrafts: (max) => `You can keep up to ${max} drafts. Discard ones you don’t need.`,
+  tooManyTemplates: (max) => `You can create up to ${max} templates.`,
+  tooManySenders: (max) => `You can block or allow up to ${max} senders.`,
   storageFull: "Your storage is full. Move email you don’t need to Trash, then delete it forever.",
   wrongPassword: "The password is incorrect.",
   tooManyTries: "Too many attempts. Wait a while and try again.",

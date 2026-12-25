@@ -1,12 +1,14 @@
 // API for signed-in users. Only "users" can execute it, so Appwrite has already verified x-appwrite-user-id.
 import { deleteAccount } from "./account.js";
-import { byteSize, getUsage, requireSpace } from "./usage.js";
+import { deleteDraft, deleteTemplate, saveDraft, saveTemplate } from "./drafts.js";
+import { deleteUploads, uploadPiece } from "./files.js";
+import { byteSize, deleteFile, getUsage, withSpace } from "./usage.js";
 import { SENT_TAG, sentRowId } from "./deliveries.js";
 import { unsubscribe } from "./unsubscribe.js";
 import { deletePush, savePush, testPush } from "./push.js";
 import { Permission, Query, Role } from "node-appwrite";
 import {
-  BUCKET, DB, HttpError, MAX_FILE_BYTES, bareAddress, createOnce, decrypt, emailPermissions, encrypt, fillMessageId, findByMessageIds,
+  BUCKET, DB, HttpError, MAX_BODY_CHARS, MAX_FILE_BYTES, bareAddress, createOnce, decrypt, encrypt, fillMessageId, findByMessageIds,
   getRowOrNull, isStatus, makeSnippet, readOnly, resend, senderRowId, services,
   stableId
 } from "./lib.js";
@@ -30,8 +32,6 @@ function addresses(value, label) {
   }
   return list;
 }
-
-const MAX_BODY_CHARS = 2_000_000;
 
 async function saveConfig({ db, userId, body }) {
   const current = await getRowOrNull(db, "resend_configs", userId);
@@ -98,7 +98,12 @@ async function loadAttachments(storage, userId, fileIds) {
   );
 }
 
-async function send({ db, storage, users, userId, body, lang, error }) {
+const send = (context) => {
+  const { text, html } = context.body;
+  return withSpace(context.db, context.userId, byteSize(String(text ?? ""), String(html ?? "")), () => sendEmail(context));
+};
+
+async function sendEmail({ db, storage, users, userId, body, lang, error }) {
   const to = addresses(body.to, say(lang, "to"));
   const cc = addresses(body.cc, "Cc");
   const bcc = addresses(body.bcc, "Bcc");
@@ -130,7 +135,6 @@ async function send({ db, storage, users, userId, body, lang, error }) {
       parent.message_id = await fillMessageId(db, config.apiKey, parent).catch(() => null);
     }
   }
-  await requireSpace(db, userId);
   const references = parent
     ? [...new Set([...(parent.references ?? []), parent.message_id].filter(Boolean))].slice(-20)
     : [];
@@ -229,7 +233,7 @@ async function send({ db, storage, users, userId, body, lang, error }) {
           sorted_at: date,
           scheduled_at: scheduledAt
         },
-        permissions: emailPermissions(userId)
+        permissions: readOnly(userId)
       })
     );
     return { saved: true };
@@ -270,17 +274,20 @@ async function cancelScheduled({ db, userId, body }) {
         subject: email.subject ?? "",
         body: email.text_body ?? "",
         body_html: email.html_body ?? null,
+        size: byteSize(email.text_body, email.html_body),
         attachments: "[]",
         scheduled_at: "",
         mailbox_id: email.mailboxes?.[0] ?? null,
         from_local: email.from_address.replace(/^.*<|>$/g, "").split("@")[0]
       },
-      permissions: [...emailPermissions(userId), Permission.delete(Role.user(userId))]
+      permissions: readOnly(userId)
     })
   );
   await db.deleteRow({ databaseId: DB, tableId: "emails", rowId: email.$id });
   return { draftId };
 }
+
+const MAX_SENDERS = 5000;
 
 async function saveSenders({ db, userId, body }) {
   const { addresses: list, rule } = body;
@@ -289,6 +296,15 @@ async function saveSenders({ db, userId, body }) {
     throw new HttpError(400, "badSender");
   }
   if (rule !== null && rule !== "blocked" && rule !== "allowed") throw new HttpError(400, "badSenderRule");
+
+  if (rule) {
+    const { total } = await db.listRows({
+      databaseId: DB,
+      tableId: "senders",
+      queries: [Query.equal("user_id", userId), Query.select(["$id"]), Query.limit(1)]
+    });
+    if (total >= MAX_SENDERS) throw new HttpError(400, "tooManySenders", MAX_SENDERS);
+  }
 
   const unique = [...new Set(list.map(bareAddress))];
   for (let i = 0; i < unique.length; i += 10) {
@@ -394,9 +410,7 @@ async function deleteEmail({ db, storage, userId }, emailId) {
     for (const row of rows) {
       await db.deleteRow({ databaseId: DB, tableId, rowId: row.$id });
       if (row.file_id && !(await isFileUsed(db, userId, row.file_id))) {
-        await storage.deleteFile({ bucketId: BUCKET, fileId: row.file_id }).catch((error) => {
-          if (!isStatus(error, 404)) throw error;
-        });
+        await deleteFile({ db, storage }, row.file_id);
       }
     }
   }
@@ -422,6 +436,12 @@ const routes = {
   "POST /push/delete": deletePush,
   "POST /push/test": testPush,
   "GET /usage": getUsage,
+  "POST /files": uploadPiece,
+  "POST /files/delete": deleteUploads,
+  "PUT /drafts": saveDraft,
+  "POST /drafts/delete": deleteDraft,
+  "PUT /templates": saveTemplate,
+  "POST /templates/delete": deleteTemplate,
   "POST /account/delete": deleteAccount,
   "GET /config": async ({ db, userId }) =>
     publicConfig(await getRowOrNull(db, "resend_configs", userId), userId),
@@ -467,7 +487,7 @@ export default async ({ req, res, error }) => {
       }
     }
 
-    const context = { ...services(req), userId, body, lang, error };
+    const context = { ...services(req), userId, body, lang, error, key: req.headers["x-appwrite-key"] };
     return res.json(await route(context));
   } catch (e) {
     if (e instanceof HttpError) return res.json({ error: say(lang, e.message, ...e.args) }, e.status);

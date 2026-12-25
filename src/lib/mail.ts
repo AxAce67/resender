@@ -1,8 +1,8 @@
 import type { Mailbox } from "./mailboxes";
 import type { QueryClient } from "@tanstack/react-query";
 import type { SearchFilters } from "./search";
-import { ID, Query, type Models } from "appwrite";
-import { callApi, db, storage } from "./appwrite";
+import { Query, type Models } from "appwrite";
+import { callApi, db } from "./appwrite";
 import { parseAddress } from "./format";
 
 const databaseId = "mail";
@@ -244,11 +244,6 @@ export async function countSidebar(userId: string) {
 }
 
 export async function updateEmails(ids: string[], changes: EmailChanges) {
-  if (ids.length === 1) {
-    await db.updateRow({ databaseId, tableId: "emails", rowId: ids[0], data: changes });
-    return;
-  }
-  // Many updates from the browser would hit the rate limit, so the server does them in bulk
   for (let i = 0; i < ids.length; i += 100) {
     await callApi("PATCH", "/emails", { ids: ids.slice(i, i + 100), changes });
   }
@@ -279,9 +274,33 @@ export async function labelEmails(ids: string[], id: string, on: boolean) {
   }
 }
 
+const UPLOAD_PIECE = 5 * 1024 * 1024;
+
+const toBase64 = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(reader.error!);
+    reader.readAsDataURL(blob);
+  });
+
 export async function uploadAttachment(file: File) {
-  const uploaded = await storage.createFile({ bucketId: "attachments", fileId: ID.unique(), file });
-  return uploaded.$id;
+  let id: string | undefined;
+  for (let index = 0; ; index++) {
+    const start = index * UPLOAD_PIECE;
+    const data = await toBase64(file.slice(start, start + UPLOAD_PIECE));
+    const { name, type, size } = file;
+    const result = await callApi<{ id: string; isDone: boolean }>("POST", "/files", {
+      id,
+      name,
+      type,
+      size,
+      index,
+      data
+    });
+    if (result.isDone) return result.id;
+    id = result.id;
+  }
 }
 
 export const pendingSchedule = (mail: EmailSummary) =>

@@ -6,11 +6,11 @@ import { InputFile } from "node-appwrite/file";
 import {
   BUCKET,
   DB,
+  HttpError,
   MAX_FILE_BYTES,
   bareAddress,
   createOnce,
   decrypt,
-  emailPermissions,
   fillMessageId,
   findByMessageIds,
   getRowOrNull,
@@ -29,7 +29,7 @@ import { applyFilters, listOwn } from "./rules.js";
 import { judge } from "./spam.js";
 import { readUnsubscribe } from "./unsubscribe.js";
 import { say } from "./i18n.js";
-import { byteSize, isFull } from "./usage.js";
+import { byteSize, withSpace } from "./usage.js";
 
 const TOLERANCE_SECONDS = 5 * 60;
 const MAX_HTML_CHARS = 4 * 1024 * 1024;
@@ -163,12 +163,6 @@ export default async ({ req, res, log, error }) => {
     const rowId = stableId(userId, "received", emailId);
     if (await getRowOrNull(db, "emails", rowId)) return res.json({ duplicate: true });
 
-    if (await isFull(db, userId)) {
-      // Resend tries again for several hours, so the email arrives if the user makes room
-      log("Not saved: the storage is full");
-      return res.json({ error: "Storage is full" }, 503);
-    }
-
     const apiKey = decrypt(config.api_key, userId);
     const path = `/emails/receiving/${encodeURIComponent(emailId)}`;
     let email = await fetchJson(apiKey, path);
@@ -185,9 +179,6 @@ export default async ({ req, res, log, error }) => {
     let attachments = [];
     if (email.attachments?.length) {
       attachments = (await fetchJson(apiKey, `${path}/attachments?limit=100`)).data ?? [];
-      for (const attachment of attachments) {
-        await saveAttachment({ db, storage }, userId, rowId, attachment);
-      }
     }
 
     const authResult = email.authentication?.dmarc ?? null;
@@ -199,47 +190,54 @@ export default async ({ req, res, log, error }) => {
         ? applyFilters(await listOwn(db, "filters", userId), { ...email, from })
         : { folder, is_read: false, labels: [] };
     const date = email.created_at ?? new Date().toISOString();
-    // The account may have been deleted in the meantime
-    if (!(await getRowOrNull(db, "resend_configs", userId))) return res.json({ ignored: true });
-    // Save the email last: if it exists, its attachments are complete.
-    await createOnce(() =>
-      db.createRow({
-        databaseId: DB,
-        tableId: "emails",
-        rowId,
-        data: {
-          user_id: userId,
-          resend_id: emailId,
-          message_id: email.message_id || null,
-          thread_id: threadId ?? rowId,
-          in_reply_to: inReplyTo,
-          references,
-          from_address: from,
-          to_addresses: email.to ?? [],
-          cc_addresses: email.cc ?? [],
-          bcc_addresses: email.bcc ?? [],
-          delivered_to: email.received_for ?? [],
-          mailboxes: mailboxIds(
-            readMailboxes(config),
-            [email.received_for, email.to, email.cc, email.bcc].flatMap((list) => list ?? [])
-          ),
-          recipients: [email.to, email.cc].flatMap((list) => list ?? []).join(", "),
-          subject: email.subject ?? "",
-          snippet: makeSnippet(email.text, email.html),
-          text_body: email.text || null,
-          html_body: email.html || null,
-          size: byteSize(email.text, email.html),
-          ...sorted,
-          auth_result: authResult,
-          spam_reason,
-          unsubscribe: unsubscribe && JSON.stringify(unsubscribe),
-          has_attachments: attachments.some((a) => a.content_disposition !== "inline"),
-          date,
-          sorted_at: date
-        },
-        permissions: emailPermissions(userId)
-      })
-    );
+    const sizes = attachments.map((item) => Number(item.size) || 0).filter((bytes) => bytes <= MAX_FILE_BYTES);
+    const save = async () => {
+      for (const attachment of attachments) await saveAttachment({ db, storage }, userId, rowId, attachment);
+      // The account may have been deleted in the meantime
+      if (!(await getRowOrNull(db, "resend_configs", userId))) return false;
+      // Save the email last: if it exists, its attachments are complete.
+      await createOnce(() =>
+        db.createRow({
+          databaseId: DB,
+          tableId: "emails",
+          rowId,
+          data: {
+            user_id: userId,
+            resend_id: emailId,
+            message_id: email.message_id || null,
+            thread_id: threadId ?? rowId,
+            in_reply_to: inReplyTo,
+            references,
+            from_address: from,
+            to_addresses: email.to ?? [],
+            cc_addresses: email.cc ?? [],
+            bcc_addresses: email.bcc ?? [],
+            delivered_to: email.received_for ?? [],
+            mailboxes: mailboxIds(
+              readMailboxes(config),
+              [email.received_for, email.to, email.cc, email.bcc].flatMap((list) => list ?? [])
+            ),
+            recipients: [email.to, email.cc].flatMap((list) => list ?? []).join(", "),
+            subject: email.subject ?? "",
+            snippet: makeSnippet(email.text, email.html),
+            text_body: email.text || null,
+            html_body: email.html || null,
+            size: byteSize(email.text, email.html),
+            ...sorted,
+            auth_result: authResult,
+            spam_reason,
+            unsubscribe: unsubscribe && JSON.stringify(unsubscribe),
+            has_attachments: attachments.some((a) => a.content_disposition !== "inline"),
+            date,
+            sorted_at: date
+          },
+          permissions: readOnly(userId)
+        })
+      );
+      return true;
+    };
+    const total = sizes.reduce((sum, bytes) => sum + bytes, byteSize(email.text, email.html));
+    if (!(await withSpace(db, userId, total, save))) return res.json({ ignored: true });
     log(`Saved ${rowId}`);
     if (sorted.folder === "inbox" && !sorted.is_read) {
       await sendPush(
@@ -256,6 +254,11 @@ export default async ({ req, res, log, error }) => {
     }
     return res.json({ ok: true });
   } catch (e) {
+    if (e instanceof HttpError && e.message === "storageFull") {
+      // Resend tries again for several hours, so the email arrives if the user makes room
+      log("Not saved: the storage is full");
+      return res.json({ error: "Storage is full" }, 503);
+    }
     error(e.stack ?? String(e));
     return res.json({ error: "Temporary failure" }, 500);
   }

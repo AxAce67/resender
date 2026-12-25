@@ -3,6 +3,7 @@ import { AppwriteException, Client, Permission, Query, Role, Storage, TablesDB, 
 
 export const DB = "mail";
 export const BUCKET = "attachments";
+export const MAX_BODY_CHARS = 2_000_000;
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
 export class HttpError extends Error {
@@ -97,7 +98,6 @@ export const bareAddress = (value) =>
 export const senderRowId = (userId, address) => stableId(userId, "sender", address);
 
 export const readOnly = (userId) => [Permission.read(Role.user(userId))];
-export const emailPermissions = (userId) => [Permission.read(Role.user(userId)), Permission.update(Role.user(userId))];
 
 function htmlToText(html) {
   const entities = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" };

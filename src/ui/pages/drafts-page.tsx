@@ -20,7 +20,7 @@ export function DraftsPage() {
 
   function onDiscard(draft: SavedDraft) {
     queryClient.setQueryData<SavedDraft[]>(queryKey, (rows) => rows?.filter((row) => row.id !== draft.id));
-    void discardDraft(queryClient, user!.id, draft.id, draft);
+    void discardDraft(queryClient, draft.id, draft);
   }
 
   return (

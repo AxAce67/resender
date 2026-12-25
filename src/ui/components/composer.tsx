@@ -242,7 +242,7 @@ export function Composer({ draftId, emailId, mode, mailboxId, isInline = false, 
   );
 }
 
-function useAutosave(userId: string, draftId: string, initial: Draft, draft: Draft, reopen: (id: string) => void) {
+function useAutosave(draftId: string, initial: Draft, draft: Draft, reopen: (id: string) => void) {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState("");
   const latest = useRef(draft);
@@ -259,7 +259,7 @@ function useAutosave(userId: string, draftId: string, initial: Draft, draft: Dra
       setStatus(t.common.saving);
       queue.current = queue.current.then(async () => {
         try {
-          await saveDraft(userId, draftId, snapshot);
+          await saveDraft(draftId, snapshot);
           setStatus(t.composer.saved);
           return true;
         } catch {
@@ -270,7 +270,7 @@ function useAutosave(userId: string, draftId: string, initial: Draft, draft: Dra
       });
       return queue.current;
     },
-    [userId, draftId]
+    [draftId]
   );
 
   useEffect(() => {
@@ -282,13 +282,13 @@ function useAutosave(userId: string, draftId: string, initial: Draft, draft: Dra
   useEffect(
     () => () => {
       if (isClosed.current) return;
-      void saveAfterLeaving(userId, draftId, latest.current, save()).then((isSaved) => {
+      void saveAfterLeaving(draftId, latest.current, save()).then((isSaved) => {
         void queryClient.invalidateQueries({ queryKey: ["drafts"] });
         void queryClient.invalidateQueries({ queryKey: ["sidebar-counts"] });
         if (!isSaved) notify(t.composer.lost, { label: t.composer.open, run: () => reopen(draftId) }, 60_000);
       });
     },
-    [save, queryClient, userId, draftId, reopen]
+    [save, queryClient, draftId, reopen]
   );
 
   const close = useCallback(() => {
@@ -320,7 +320,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
   const [isLeaving, setIsLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const reopen = useCallback((id: string) => navigate(`/compose?${new URLSearchParams({ draft: id })}`), [navigate]);
-  const { status, save, close, latest } = useAutosave(userId, draftId, initial, draft, reopen);
+  const { status, save, close, latest } = useAutosave(draftId, initial, draft, reopen);
   const { attachments, scheduledAt } = draft;
 
   const change = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }));
@@ -428,7 +428,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
   async function onDiscard() {
     setIsLeaving(true);
     await close();
-    void discardDraft(queryClient, userId, draftId, draft);
+    void discardDraft(queryClient, draftId, draft);
     onLeave();
   }
 

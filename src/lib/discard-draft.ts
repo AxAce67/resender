@@ -4,7 +4,7 @@ import { deleteDraft, deleteOwnFiles, saveDraft, type Draft } from "./drafts";
 import { notify } from "./notify";
 import { t } from "./i18n";
 
-export async function discardDraft(queryClient: QueryClient, userId: string, id: string, draft: Draft) {
+export async function discardDraft(queryClient: QueryClient, id: string, draft: Draft) {
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["drafts"] });
     void queryClient.invalidateQueries({ queryKey: ["sidebar-counts"] });
@@ -22,7 +22,7 @@ export async function discardDraft(queryClient: QueryClient, userId: string, id:
     label: t.common.undo,
     run: () => {
       window.clearTimeout(timer);
-      saveDraft(userId, id, draft).then(refresh, (error) => notify(t.discardDraft.undoFailed(toErrorMessage(error))));
+      saveDraft(id, draft).then(refresh, (error) => notify(t.discardDraft.undoFailed(toErrorMessage(error))));
     }
   });
 }

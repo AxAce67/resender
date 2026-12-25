@@ -1,5 +1,5 @@
-import { ID, Permission, Query, Role, type Models } from "appwrite";
-import { db, isAppwriteError, storage } from "./appwrite";
+import { ID, Query, type Models } from "appwrite";
+import { callApi, db } from "./appwrite";
 
 export type DraftKind = "new" | "reply" | "replyAll" | "forward";
 
@@ -85,27 +85,21 @@ export async function getDraft(id: string) {
   return rows[0] ? fromRow(rows[0]) : null;
 }
 
-export async function saveDraft(userId: string, id: string, draft: Draft) {
-  const owner = Role.user(userId);
-  await db.upsertRow({
-    ...table,
-    rowId: id,
-    data: {
-      user_id: userId,
-      kind: draft.kind,
-      reply_to_id: draft.replyToId,
-      to: draft.to,
-      cc: draft.cc,
-      bcc: draft.bcc,
-      subject: draft.subject,
-      body: draft.body,
-      body_html: draft.bodyHtml || null,
-      scheduled_at: draft.scheduledAt,
-      mailbox_id: draft.mailboxId || null,
-      from_local: draft.fromLocal,
-      attachments: JSON.stringify(draft.attachments)
-    },
-    permissions: [Permission.read(owner), Permission.update(owner), Permission.delete(owner)]
+export async function saveDraft(id: string, draft: Draft) {
+  await callApi("PUT", "/drafts", {
+    id,
+    kind: draft.kind,
+    reply_to_id: draft.replyToId,
+    to: draft.to,
+    cc: draft.cc,
+    bcc: draft.bcc,
+    subject: draft.subject,
+    body: draft.body,
+    body_html: draft.bodyHtml,
+    scheduled_at: draft.scheduledAt,
+    mailbox_id: draft.mailboxId,
+    from_local: draft.fromLocal,
+    attachments: draft.attachments
   });
 }
 
@@ -131,7 +125,7 @@ export function takeUnsavedDraft(id: string) {
 }
 
 /** Keeps the content in memory until it is saved. Returns false if every attempt failed */
-export async function saveAfterLeaving(userId: string, id: string, draft: Draft, firstTry: Promise<boolean>) {
+export async function saveAfterLeaving(id: string, draft: Draft, firstTry: Promise<boolean>) {
   unsaved.set(id, draft);
   updateLeaveWarning();
   const isWaiting = () => unsaved.get(id) === draft;
@@ -140,7 +134,7 @@ export async function saveAfterLeaving(userId: string, id: string, draft: Draft,
     if (isSaved || !isWaiting()) break;
     await new Promise((resolve) => window.setTimeout(resolve, delay));
     if (!isWaiting()) break;
-    isSaved = await saveDraft(userId, id, draft).then(
+    isSaved = await saveDraft(id, draft).then(
       () => true,
       () => false
     );
@@ -150,18 +144,10 @@ export async function saveAfterLeaving(userId: string, id: string, draft: Draft,
   return isSaved;
 }
 
-export async function deleteDraft(id: string) {
-  try {
-    await db.deleteRow({ ...table, rowId: id });
-  } catch (error) {
-    if (!isAppwriteError(error, "row_not_found")) throw error;
-  }
-}
+export const deleteDraft = (id: string) => callApi("POST", "/drafts/delete", { id });
 
+/** Not worth an error message: whatever stays is removed by the daily cleanup */
 export async function deleteOwnFiles(attachments: DraftAttachment[]) {
-  await Promise.allSettled(
-    attachments
-      .filter((item) => item.isOwn)
-      .map(({ fileId }) => storage.deleteFile({ bucketId: "attachments", fileId }))
-  );
+  const ids = attachments.filter((item) => item.isOwn).map(({ fileId }) => fileId);
+  if (ids.length) await callApi("POST", "/files/delete", { ids }).catch(() => undefined);
 }

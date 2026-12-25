@@ -121,7 +121,6 @@ const tables = [
     tableId: "drafts",
     name: "Drafts",
     rowSecurity: true,
-    permissions: [Permission.create(Role.users())],
     columns: [
       varchar("user_id", 36, required),
       varchar("kind", 16),
@@ -135,21 +134,22 @@ const tables = [
       text("attachments"),
       varchar("scheduled_at", 32),
       varchar("mailbox_id", 16),
-      varchar("from_local", 64)
+      varchar("from_local", 64),
+      { method: "createIntegerColumn", key: "size", required: false, min: 0 }
     ],
-    indexes: []
+    indexes: [{ key: "user", columns: ["user_id"], orders: ["asc"] }]
   },
   {
     tableId: "templates",
     name: "Templates",
     rowSecurity: true,
-    permissions: [Permission.create(Role.users())],
     columns: [
       varchar("user_id", 36, required),
       varchar("name", 60, required),
       text("subject"),
       mediumtext("body"),
-      mediumtext("body_html")
+      mediumtext("body_html"),
+      { method: "createIntegerColumn", key: "size", required: false, min: 0 }
     ],
     indexes: [{ key: "user_name", columns: ["user_id", "name"], orders: ["asc", "asc"] }]
   },
@@ -182,6 +182,14 @@ const tables = [
       varchar("auth", 64, required),
       varchar("lang", 8)
     ],
+    indexes: [{ key: "user", columns: ["user_id"], orders: ["asc"] }]
+  },
+  {
+    // Files uploaded by the user (the row ID is the file ID), and space held while something is being saved
+    tableId: "uploads",
+    name: "Uploads",
+    rowSecurity: true,
+    columns: [varchar("user_id", 36, required), { method: "createIntegerColumn", key: "size", required: true, min: 0 }],
     indexes: [{ key: "user", columns: ["user_id"], orders: ["asc"] }]
   },
   {
@@ -235,13 +243,18 @@ await ensure(
   () => db.create({ databaseId, name: "Mail" })
 );
 
-for (const { tableId, name, rowSecurity, permissions = [], columns, indexes } of tables) {
+for (const { tableId, name, rowSecurity, columns, indexes } of tables) {
   const target = { databaseId, tableId };
-  await ensure(
+  const table = await ensure(
     `table ${tableId}`,
     () => db.getTable(target),
-    () => db.createTable({ ...target, name, rowSecurity, permissions })
+    () => db.createTable({ ...target, name, rowSecurity, permissions: [] })
   );
+  // Only the server may create rows. Older versions let the browser do it
+  if (table.$permissions.length) {
+    await db.updateTable({ ...target, name, rowSecurity, permissions: [] });
+    console.log(`Closed: table ${tableId}`);
+  }
 
   for (const { method, ...column } of columns) {
     await ensure(
@@ -262,16 +275,23 @@ for (const { tableId, name, rowSecurity, permissions = [], columns, indexes } of
   await waitUntilReady(tableId, () => db.listIndexes(target), "indexes");
 }
 
-await ensure(
+const bucket = { bucketId: "attachments", name: "Attachments", permissions: [], fileSecurity: true };
+const { $permissions, ...current } = await ensure(
   "bucket attachments",
   () => storage.getBucket({ bucketId: "attachments" }),
-  () =>
-    storage.createBucket({
-      bucketId: "attachments",
-      name: "Attachments",
-      permissions: [Permission.create(Role.users())],
-      fileSecurity: true,
-      maximumFileSize: 25 * 1024 * 1024
-    })
+  () => storage.createBucket({ ...bucket, maximumFileSize: 25 * 1024 * 1024 })
 );
+if ($permissions.length) {
+  const { enabled, maximumFileSize, allowedFileExtensions, compression, encryption, antivirus } = current;
+  await storage.updateBucket({
+    ...bucket,
+    enabled,
+    maximumFileSize,
+    allowedFileExtensions,
+    compression,
+    encryption,
+    antivirus
+  });
+  console.log("Closed: bucket attachments");
+}
 console.log("Done: the schema is up to date");

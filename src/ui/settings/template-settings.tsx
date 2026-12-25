@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toErrorMessage } from "../../lib/appwrite";
-import { useAuth } from "../../lib/auth-context";
 import { notify } from "../../lib/notify";
 import { deleteTemplate, saveTemplate, useTemplates, type Template } from "../../lib/templates";
 import { BodyEditor, EditorToolbar, useBodyEditor } from "../components/body-editor";
@@ -11,7 +10,6 @@ import { EmptyNote, SettingsSection } from "./section";
 import { t } from "../../lib/i18n";
 
 function TemplateForm({ template, onClose }: { template: Template | null; onClose: () => void }) {
-  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [name, setName] = useState(template?.name ?? "");
   const [subject, setSubject] = useState(template?.subject ?? "");
@@ -19,7 +17,7 @@ function TemplateForm({ template, onClose }: { template: Template | null; onClos
   const editor = useBodyEditor(content, false, setContent);
   const save = useMutation({
     mutationFn: () =>
-      saveTemplate(user!.id, template?.$id, {
+      saveTemplate(template?.$id, {
         name: name.trim(),
         subject: subject.trim(),
         body: content.body,
@@ -80,7 +78,6 @@ function TemplateForm({ template, onClose }: { template: Template | null; onClos
 }
 
 export function TemplateSettings() {
-  const { user } = useAuth();
   const queryClient = useQueryClient();
   const { data, error } = useTemplates();
   const [editing, setEditing] = useState<Template | "new" | null>(null);
@@ -91,7 +88,7 @@ export function TemplateSettings() {
       notify(t.templates.deleted, {
         label: t.common.undo,
         run: () =>
-          void saveTemplate(user!.id, $id, { name, subject, body, body_html }).then(refresh, (error: unknown) =>
+          void saveTemplate($id, { name, subject, body, body_html }).then(refresh, (error: unknown) =>
             notify(t.templates.undoFailed(toErrorMessage(error)))
           )
       }),

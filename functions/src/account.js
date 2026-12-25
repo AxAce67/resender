@@ -1,8 +1,8 @@
 // Deletes an account with everything stored for it. Safe to run again after an interruption.
-import { Account, AppwriteException, Client, Permission, Query, Role } from "node-appwrite";
-import { BUCKET, DB, HttpError, decrypt, getRowOrNull, isStatus } from "./lib.js";
+import { Account, AppwriteException, Client, Query } from "node-appwrite";
+import { DB, HttpError, decrypt, getRowOrNull, isStatus } from "./lib.js";
 import { deleteWebhook } from "./connect.js";
-import { draftFiles } from "./usage.js";
+import { deleteFile } from "./usage.js";
 
 const OWN_TABLES = [
   "drafts",
@@ -37,36 +37,29 @@ async function checkPassword(users, userId, password) {
   }
 }
 
-async function deleteDraftFiles({ db, storage, userId }) {
-  const { rows } = await db.listRows({
-    databaseId: DB,
-    tableId: "drafts",
-    queries: [Query.equal("user_id", userId), Query.select(["$id", "attachments"]), Query.limit(1000)]
-  });
-  for (const { fileId } of rows.flatMap(draftFiles)) {
-    const file = await storage.getFile({ bucketId: BUCKET, fileId }).catch(() => null);
-    if (!file?.$permissions.includes(Permission.read(Role.user(userId)))) continue;
-    await storage.deleteFile({ bucketId: BUCKET, fileId }).catch(ignoreMissing);
-  }
-}
-
 /** Returns false if there was not enough time */
-async function deleteAttachments({ db, storage, userId }, deadline) {
-  for (;;) {
-    const { rows } = await db.listRows({
-      databaseId: DB,
-      tableId: "attachments",
-      queries: [Query.equal("user_id", userId), Query.select(["$id", "file_id"]), Query.limit(20)]
-    });
-    if (!rows.length) return true;
-    await Promise.all(
-      rows.map(async ({ $id, file_id }) => {
-        if (file_id) await storage.deleteFile({ bucketId: BUCKET, fileId: file_id }).catch(ignoreMissing);
-        await db.deleteRow({ databaseId: DB, tableId: "attachments", rowId: $id }).catch(ignoreMissing);
-      })
-    );
-    if (Date.now() > deadline) return false;
+async function deleteFiles({ db, storage, userId }, deadline) {
+  for (const [tableId, fileIdOf] of [
+    ["attachments", (row) => row.file_id],
+    ["uploads", (row) => row.$id]
+  ]) {
+    for (;;) {
+      const { rows } = await db.listRows({
+        databaseId: DB,
+        tableId,
+        queries: [Query.equal("user_id", userId), Query.limit(20)]
+      });
+      if (!rows.length) break;
+      await Promise.all(
+        rows.map(async (row) => {
+          if (fileIdOf(row)) await deleteFile({ db, storage }, fileIdOf(row));
+          await db.deleteRow({ databaseId: DB, tableId, rowId: row.$id }).catch(ignoreMissing);
+        })
+      );
+      if (Date.now() > deadline) return false;
+    }
   }
+  return true;
 }
 
 export async function deleteAccount(context) {
@@ -85,8 +78,7 @@ export async function deleteAccount(context) {
     await db.deleteRow({ databaseId: DB, tableId: "resend_configs", rowId: userId }).catch(ignoreMissing);
   }
 
-  if (!(await deleteAttachments(context, deadline))) return { isDone: false };
-  await deleteDraftFiles(context);
+  if (!(await deleteFiles(context, deadline))) return { isDone: false };
   for (const tableId of OWN_TABLES) {
     await db.deleteRows({ databaseId: DB, tableId, queries: [Query.equal("user_id", userId)] });
   }
