@@ -1125,6 +1125,16 @@ export const en: Messages = {
     toInbox: "Go to inbox",
     toLogin: "Go to log in"
   },
+  confirmEmail: {
+    title: "Confirm your email address first",
+    text: (email: string) =>
+      `We sent an email to ${email}. Use the button in it, and this page will continue by itself.`,
+    hint: "If you can’t find it, check your spam folder too.",
+    sent: "We sent the email again.",
+    wrongBefore: "Wrong address? ",
+    wrongLink: "Delete this account",
+    wrongAfter: " and sign up again."
+  },
   usage: {
     title: "Storage",
     of: (used: string, limit: string) => `${used} of ${limit} used`,

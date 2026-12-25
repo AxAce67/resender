@@ -141,7 +141,7 @@ export default async ({ req, res, log, error }) => {
   try {
     const { db, storage } = services(req);
     const userId = req.query?.uid ?? "";
-    const config = /^[a-zA-Z0-9][\w.-]{0,35}$/.test(userId) ? await getRowOrNull(db, "resend_configs", userId) : null;
+    const config = await getRowOrNull(db, "resend_configs", userId);
 
     // Don't tell "not configured" from "bad signature", so outsiders can't find out which users exist
     if (

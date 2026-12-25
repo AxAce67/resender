@@ -43,6 +43,7 @@ const { default: inbound } = await import("../src/inbound.js");
 const { default: wake } = await import("../src/wake.js");
 // Only findUnused and clean are called, with files made here. The handler itself would go through every real file
 const { clean, releaseAbandoned } = await import("../src/clean.js");
+const { limitRate } = await import("../src/guard.js");
 const { transport } = await import("../src/push.js");
 const { transport: web, isPublicAddress, readUnsubscribe } = await import("../src/unsubscribe.js");
 const { inspect } = await import("../src/spam.js");
@@ -121,6 +122,7 @@ before(async () => {
     ["alice", "bob"].map(async (name) => {
       const userId = ID.unique();
       await users.create({ userId, email: `${name}-${userId}@example.com`, password: ID.unique() + ID.unique() });
+      await users.updateEmailVerification({ userId, emailVerification: true });
       return userId;
     })
   );
@@ -1504,10 +1506,11 @@ test("only snoozed mail whose time has come returns to the inbox", async () => {
   assert.equal(waiting.folder, "snoozed");
 });
 
-async function makeUser(name) {
+async function makeUser(name, isConfirmed = true) {
   const userId = ID.unique();
   const password = ID.unique() + ID.unique();
   await users.create({ userId, email: `${name}-${userId}@example.com`, password });
+  await users.updateEmailVerification({ userId, emailVerification: isConfirmed });
   const own = [Permission.read(Role.user(userId)), Permission.update(Role.user(userId))];
   const add = (tableId, data) =>
     db.createRow({ databaseId, tableId, rowId: ID.unique(), data: { user_id: userId, ...data }, permissions: own });
@@ -1800,4 +1803,68 @@ test("everything the browser saves goes through the limit", async (t) => {
       [stored.$id]
     );
   });
+});
+
+test("only people with a confirmed address can use the service", async (t) => {
+  const erin = await makeUser("erin", false);
+  const { userId } = erin;
+  t.after(async () => {
+    await db.deleteRow({ databaseId, tableId: "resend_configs", rowId: userId }).catch(() => {});
+    for (const row of await list("labels", userId))
+      await db.deleteRow({ databaseId, tableId: "labels", rowId: row.$id });
+    await users.delete({ userId }).catch(() => {});
+  });
+  const label = (name) => call(userId, "PUT /labels", { name, color: "#3b62a8" });
+
+  await t.test("refuses to connect or save before that, but shows the settings", async () => {
+    for (const route of ["PUT /connect/key", "PUT /config", "POST /files", "PUT /drafts", "POST /send"]) {
+      const { status, data } = await call(userId, route, { apiKey: "re_erin", domain: "erin.example.com" });
+      assert.deepEqual([status, data.error], [403, ja.confirmEmail], route);
+    }
+    assert.equal((await call(userId, "GET /config")).status, 200);
+    assert.equal((await call(userId, "POST /account/delete", { password: "wrong" })).data.error, ja.wrongPassword);
+  });
+  await t.test("does not lock out people who connected earlier", async () => {
+    await db.createRow({ databaseId, tableId: "resend_configs", rowId: userId, data: { api_key: "x", domains: [] } });
+    assert.equal((await label("a")).status, 200);
+  });
+  await t.test("works after confirming, and can be deleted", async () => {
+    const other = await makeUser("frank", false);
+    const save = () => call(other.userId, "PUT /labels", { name: "a", color: "#3b62a8" });
+    assert.equal((await save()).status, 403);
+    await users.updateEmailVerification({ userId: other.userId, emailVerification: true });
+    assert.equal((await save()).status, 200);
+    assert.equal((await call(other.userId, "POST /account/delete", { password: other.password })).data.isDone, true);
+  });
+});
+
+test("limits how often one user can make requests", () => {
+  const now = Date.now();
+  const tryMany = (user, route, times, at = now) => {
+    let refused = 0;
+    for (let i = 0; i < times; i++) {
+      try {
+        limitRate(user, route, at);
+      } catch (error) {
+        assert.deepEqual([error.status, error.message], [429, "tooManyRequests"]);
+        refused += 1;
+      }
+    }
+    return refused;
+  };
+  assert.equal(tryMany("rate-a", "POST /send", 35), 5);
+  assert.equal(tryMany("rate-a", "PATCH /emails", 100), 0);
+  assert.equal(tryMany("rate-b", "POST /send", 30), 0);
+  assert.equal(tryMany("rate-a", "POST /send", 1, now + 61_000), 0);
+  assert.equal(tryMany("rate-c", "POST /connect/status", 61), 1);
+  assert.equal(tryMany("rate-d", "PATCH /emails", 301), 1);
+  assert.equal(tryMany("rate-e", "GET /made-up", 301), 1);
+});
+
+test("a missing or malformed ID is a normal error", async () => {
+  for (const id of [undefined, "", "../x", "a".repeat(100), { a: 1 }]) {
+    for (const route of ["POST /unsubscribe", "POST /cancel"]) {
+      assert.equal((await call(alice, route, { id })).status, 404, `${route} ${id}`);
+    }
+  }
 });

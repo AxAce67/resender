@@ -2,6 +2,7 @@
 import { deleteAccount } from "./account.js";
 import { deleteDraft, deleteTemplate, saveDraft, saveTemplate } from "./drafts.js";
 import { deleteUploads, uploadPiece } from "./files.js";
+import { limitRate, requireConfirmed } from "./guard.js";
 import { byteSize, deleteFile, getUsage, withSpace } from "./usage.js";
 import { SENT_TAG, sentRowId } from "./deliveries.js";
 import { unsubscribe } from "./unsubscribe.js";
@@ -475,7 +476,9 @@ export default async ({ req, res, error }) => {
   try {
     const userId = req.headers["x-appwrite-user-id"];
     if (!userId) throw new HttpError(401, "logIn");
-    const route = routes[`${req.method} ${req.path}`];
+    const name = `${req.method} ${req.path}`;
+    const route = Object.hasOwn(routes, name) && routes[name];
+    limitRate(userId, name);
     if (!route) throw new HttpError(404, "unknownRoute");
 
     let body = {};
@@ -488,6 +491,7 @@ export default async ({ req, res, error }) => {
     }
 
     const context = { ...services(req), userId, body, lang, error, key: req.headers["x-appwrite-key"] };
+    await requireConfirmed(context, name);
     return res.json(await route(context));
   } catch (e) {
     if (e instanceof HttpError) return res.json({ error: say(lang, e.message, ...e.args) }, e.status);

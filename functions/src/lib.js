@@ -25,7 +25,10 @@ export function services(req) {
 
 export const isStatus = (error, code) => error instanceof AppwriteException && error.code === code;
 
+export const ROW_ID = /^[a-zA-Z0-9][\w.-]{0,35}$/;
+
 export async function getRowOrNull(db, tableId, rowId) {
+  if (!ROW_ID.test(rowId)) return null;
   try {
     return await db.getRow({ databaseId: DB, tableId, rowId });
   } catch (error) {

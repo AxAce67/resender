@@ -29,6 +29,7 @@
 |---|---|---|
 | Resend APIキー、Webhookシークレット | AES-256-GCMで暗号化して保存する。ユーザーIDを結び付けているので、ほかの人の行に移しても復号できない。登録後はブラウザに返さない | `encrypt` / `decrypt`（`functions/src/lib.js`） |
 | メールの本文、添付ファイル | 本人だけが読める権限を付けて保存する。**アプリとしての暗号化はしていない** | `functions/src/inbound.js` |
+| 利用の制限 | メールアドレスの確認が済むまでResendと接続できない。操作の回数にも利用者ごとの上限がある | `functions/src/guard.js` |
 | 届いたWebhook | Resendの署名を確かめてから処理する | `verifySignature`（`functions/src/inbound.js`） |
 | HTMLメール | スクリプトの動かない枠に表示し、外部の画像は選ぶまで読み込まない | `src/ui/components/email-content.tsx` |
 

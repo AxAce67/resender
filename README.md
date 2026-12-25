@@ -30,6 +30,7 @@ Live site: https://resender.aki.sh (sign-up is closed)
 |---|---|---|
 | Resend API key, webhook secret | Stored encrypted with AES-256-GCM. Bound to the user ID, so a value moved to another user's row cannot be decrypted. Never sent back to the browser after it is saved | `encrypt` / `decrypt` (`functions/src/lib.js`) |
 | Email bodies, attachments | Stored with permissions that let only their owner read them. **The app does not encrypt them** | `functions/src/inbound.js` |
+| Access | An account can be connected to Resend only after its email address is confirmed. Requests are limited per user | `functions/src/guard.js` |
 | Incoming webhooks | Processed only after Resend's signature is verified | `verifySignature` (`functions/src/inbound.js`) |
 | HTML email | Shown in a frame where scripts cannot run. External images load only when you choose to | `src/ui/components/email-content.tsx` |
 

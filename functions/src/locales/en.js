@@ -1,4 +1,6 @@
 export const en = {
+  tooManyRequests: "Too many requests in a short time. Wait about a minute and try again.",
+  confirmEmail: "Confirm your email address first, using the button in the email we sent you.",
   badUpload: "The file didn’t arrive correctly. Attach it again.",
   tooManyDrafts: (max) => `You can keep up to ${max} drafts. Discard ones you don’t need.`,
   tooManyTemplates: (max) => `You can create up to ${max} templates.`,

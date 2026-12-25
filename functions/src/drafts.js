@@ -1,10 +1,9 @@
 // Drafts and templates. The browser reads them directly but saves them here, so that their size counts.
 import { ID, Query } from "node-appwrite";
-import { DB, HttpError, MAX_BODY_CHARS, getRowOrNull, isStatus, readOnly } from "./lib.js";
+import { DB, HttpError, MAX_BODY_CHARS, ROW_ID, getRowOrNull, isStatus, readOnly } from "./lib.js";
 import { byteSize, withDraftSpace } from "./usage.js";
 
 const MAX_LINE = 16_000;
-const ROW_ID = /^[a-zA-Z0-9][\w.-]{0,35}$/;
 
 function text(value, max = MAX_LINE) {
   if (value === undefined || value === null) return "";

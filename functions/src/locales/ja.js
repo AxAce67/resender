@@ -1,4 +1,6 @@
 export const ja = {
+  tooManyRequests: "操作が続いたため、少しの間受け付けられません。1分ほど待ってからやり直してください。",
+  confirmEmail: "先にメールアドレスを確認してください。届いた確認メールのボタンを押すと使えます。",
   badUpload: "ファイルを受け取れませんでした。添付し直してください。",
   tooManyDrafts: (max) => `下書きは${max}件まで保存できます。いらない下書きを破棄してください。`,
   tooManyTemplates: (max) => `定型文は${max}件まで作れます。`,

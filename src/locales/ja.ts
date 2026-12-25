@@ -1110,6 +1110,15 @@ export const ja = {
     toInbox: "受信トレイへ",
     toLogin: "ログインへ"
   },
+  confirmEmail: {
+    title: "先にメールアドレスを確認してください",
+    text: (email: string) => `${email}に確認メールを送りました。メールのボタンを押すと、この画面が自動で次に進みます。`,
+    hint: "見つからないときは、迷惑メールのフォルダも確かめてください。",
+    sent: "確認メールをもう一度送りました。",
+    wrongBefore: "アドレスを間違えたときは、",
+    wrongLink: "アカウントを削除",
+    wrongAfter: "して、登録し直してください。"
+  },
   usage: {
     title: "保存容量",
     of: (used: string, limit: string) => `${limit}のうち${used}を使用中`,
