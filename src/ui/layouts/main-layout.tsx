@@ -207,7 +207,7 @@ export function MainLayout() {
   });
 
   return (
-    <div className="grid h-dvh min-h-0 grid-cols-[minmax(0,1fr)] lg:grid-cols-[224px_minmax(0,1fr)]">
+    <div className="grid h-dvh min-h-0 grid-rows-[minmax(0,1fr)] grid-cols-[minmax(0,1fr)] lg:grid-cols-[224px_minmax(0,1fr)]">
       <aside className="hidden min-h-0 border-r border-line lg:block">
         <Sidebar counts={sidebarCounts} mailboxId={mailboxId} composePath={composePath} />
       </aside>
