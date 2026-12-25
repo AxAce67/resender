@@ -840,7 +840,7 @@ export const ja = {
     agreeBefore: "",
     agreeBetween: "と",
     agreeAfter: "に同意する",
-    checkFirst: "下の確認が終わるまで、少しお待ちください",
+    checkFirst: "Cloudflareの確認（ロボットではないことの確認）を済ませてください",
     checkFailed: "自動の登録ではないことを確かめられませんでした。広告ブロックなどを止めて、ページを開き直してください"
   },
   connectionSettings: {

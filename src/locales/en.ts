@@ -854,7 +854,7 @@ export const en: Messages = {
     agreeBefore: "I agree to the ",
     agreeBetween: " and the ",
     agreeAfter: "",
-    checkFirst: "Please wait until the check below is finished",
+    checkFirst: "Please complete the Cloudflare check that you’re not a robot",
     checkFailed: "We couldn’t check that you’re not a bot. Turn off any content blocker and reload the page"
   },
   connectionSettings: {
