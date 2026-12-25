@@ -16,7 +16,7 @@ export const legal: Legal = {
       {
         title: "2. Your account",
         items: [
-          "Sign up with an email address you can receive mail at. You can’t connect to Resend until you confirm it.",
+          "Sign up with an email address you can receive mail at. You can’t connect to Resend until you confirm it. Accounts that are not confirmed within 7 days of signing up are deleted automatically.",
           "Keep your password to yourself. If you notice someone else using your account, change the password right away and tell the operator.",
           "If you are a minor, get the consent of a parent or guardian first."
         ]
@@ -154,6 +154,7 @@ export const legal: Legal = {
         title: "6. How long it is kept",
         items: [
           "Email and settings: until you delete them or your account",
+          "Accounts that are not confirmed: about 7 days after signing up",
           "Records of requests to the app: 14 days",
           "Access logs: the oldest are removed once a set size is reached",
           "Details of logged-in devices: until you log out or the session expires",

@@ -1,7 +1,7 @@
 // Creates accounts for the sign-up page. Sign-up through Appwrite itself stays closed,
 // so the bot check and the limit on the number of accounts cannot be skipped.
 import { AppwriteException, ID, Query } from "node-appwrite";
-import { HttpError, services } from "./lib.js";
+import { HttpError, SIGNUP_LABEL, services } from "./lib.js";
 import { say, toLang } from "./i18n.js";
 
 const HOUR = 60 * 60 * 1000;
@@ -58,7 +58,10 @@ export default async ({ req, res, error }) => {
     if (total >= (Number(process.env.MAX_USERS) || 100)) throw new HttpError(403, "signUpFull");
     checkPace();
     try {
-      await users.create({ userId: ID.unique(), email: body.email, password: body.password });
+      const { $id: userId } = await users.create({ userId: ID.unique(), email: body.email, password: body.password });
+      await users
+        .updateLabels({ userId, labels: [SIGNUP_LABEL] })
+        .catch((e) => error(`Could not mark the account: ${e.message}`));
     } catch (e) {
       if (e instanceof AppwriteException && (e.code === 409 || e.code === 400))
         throw new HttpError(400, "cannotRegister");

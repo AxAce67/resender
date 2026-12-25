@@ -63,9 +63,14 @@ async function deleteFiles({ db, storage, userId }, deadline) {
 }
 
 export async function deleteAccount(context) {
-  const { db, users, userId, body, error } = context;
+  await checkPassword(context.users, context.userId, context.body.password);
+  return { isDone: await removeUser(context) };
+}
+
+/** Returns false if there was not enough time */
+export async function removeUser(context) {
+  const { db, users, userId, error } = context;
   const deadline = Date.now() + 15_000;
-  await checkPassword(users, userId, body.password);
 
   // Without the settings, no new mail is accepted while the rest is being deleted
   const config = await getRowOrNull(db, "resend_configs", userId);
@@ -78,10 +83,10 @@ export async function deleteAccount(context) {
     await db.deleteRow({ databaseId: DB, tableId: "resend_configs", rowId: userId }).catch(ignoreMissing);
   }
 
-  if (!(await deleteFiles(context, deadline))) return { isDone: false };
+  if (!(await deleteFiles(context, deadline))) return false;
   for (const tableId of OWN_TABLES) {
     await db.deleteRows({ databaseId: DB, tableId, queries: [Query.equal("user_id", userId)] });
   }
   await users.delete({ userId }).catch(ignoreMissing);
-  return { isDone: true };
+  return true;
 }

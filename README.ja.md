@@ -78,7 +78,7 @@ docker build -t resender-web \
 | `functions/src/inbound.js` | ResendのWebhook（受信と配達結果） |
 | `functions/src/wake.js` | 5分ごとの処理（スヌーズ、返信のつながり） |
 | `functions/src/signup.js` | アカウントの作成（機械での登録の防止、人数の上限） |
-| `functions/src/clean.js` | 1日1回の処理（使われていないファイルの削除） |
+| `functions/src/clean.js` | 1日1回の処理（使われていないファイルと、登録から7日たっても確認されないアカウントの削除） |
 | `scripts/` | Appwriteのテーブル作成と関数のデプロイ |
 | `deploy/`、`Dockerfile` | 画面の配信 |
 

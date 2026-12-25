@@ -1,11 +1,13 @@
-// Runs once a day and deletes files that no email, draft or template uses,
-// such as attachments of an email that was closed before it was saved.
+// Runs once a day. Deletes files that no email, draft or template uses, such as attachments
+// of an email that was closed before it was saved, and accounts that were never confirmed.
 import { Query } from "node-appwrite";
-import { BUCKET, DB, isStatus, services } from "./lib.js";
+import { removeUser } from "./account.js";
+import { BUCKET, DB, SIGNUP_LABEL, getRowOrNull, isStatus, services } from "./lib.js";
 import { deleteFile, listAll, release } from "./usage.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const PAGE = 100;
+const CONFIRM_WITHIN = 7 * DAY;
 
 const ownersOf = (file) => [
   ...new Set(file.$permissions.map((permission) => permission.match(/\("user:([^"/]+)/)?.[1]).filter(Boolean))
@@ -88,9 +90,32 @@ export async function releaseAbandoned({ db, storage }, before = Date.now() - DA
   return count;
 }
 
+/** Accounts from the sign-up page whose address was not confirmed in time. Others may have been made by the operator */
+export async function deleteUnconfirmed(context, before = Date.now() - CONFIRM_WITHIN) {
+  const { db, users } = context;
+  const { users: found } = await users.list({
+    queries: [
+      Query.equal("emailVerification", false),
+      Query.contains("labels", [SIGNUP_LABEL]),
+      Query.lessThan("$createdAt", new Date(before).toISOString()),
+      Query.limit(PAGE)
+    ]
+  });
+  let count = 0;
+  for (const { $id: userId } of found) {
+    // Look again, because the address may have been confirmed since
+    const user = await users.get({ userId });
+    if (user.emailVerification || !user.labels.includes(SIGNUP_LABEL)) continue;
+    if ((await getRowOrNull(db, "resend_configs", userId))?.api_key) continue;
+    if (await removeUser({ ...context, userId })) count += 1;
+  }
+  return count;
+}
+
 export default async ({ req, res, log, error }) => {
   try {
-    const context = services(req);
+    const context = { ...services(req), error };
+    log(`Deleted ${await deleteUnconfirmed(context)} accounts that were never confirmed`);
     const files = await listOldFiles(context.storage);
     const count = await clean(context, files);
     const abandoned = await releaseAbandoned(context);

@@ -50,7 +50,7 @@ const { default: api } = await import("../src/api.js");
 const { default: inbound } = await import("../src/inbound.js");
 const { default: wake } = await import("../src/wake.js");
 // Only findUnused and clean are called, with files made here. The handler itself would go through every real file
-const { clean, releaseAbandoned } = await import("../src/clean.js");
+const { clean, deleteUnconfirmed, releaseAbandoned } = await import("../src/clean.js");
 const { limitRate } = await import("../src/guard.js");
 const { default: signup } = await import("../src/signup.js");
 const { transport } = await import("../src/push.js");
@@ -1915,7 +1915,7 @@ test("signing up", async (t) => {
   await t.test("creates an unconfirmed account, once", async () => {
     assert.equal((await signUp()).status, 200);
     const { users: made } = await users.list({ queries: [Query.equal("email", email)] });
-    assert.deepEqual([made.length, made[0].emailVerification], [1, false]);
+    assert.deepEqual([made.length, made[0].emailVerification, made[0].labels], [1, false, ["signup"]]);
     await refused({}, 400, "cannotRegister");
   });
   await t.test("slows down when many people sign up", async () => {
@@ -1923,4 +1923,39 @@ test("signing up", async (t) => {
     for (let i = 0; i < 30; i += 1) last = await signUp();
     assert.deepEqual([last.status, last.data.error], [429, en.signUpBusy]);
   });
+});
+
+test("deletes sign-ups that were never confirmed, and nobody else", async (t) => {
+  const people = {};
+  for (const name of ["waiting", "confirmed", "connected", "operator"]) {
+    const { userId } = await makeUser(name, name === "confirmed");
+    people[name] = userId;
+    if (name !== "operator") await users.updateLabels({ userId, labels: ["signup"] });
+  }
+  const ids = Object.values(people);
+  await db.createRow({
+    databaseId,
+    tableId: "resend_configs",
+    rowId: people.connected,
+    data: { api_key: "x", domains: [] }
+  });
+  t.after(async () => {
+    await db.deleteRow({ databaseId, tableId: "resend_configs", rowId: people.connected }).catch(() => {});
+    for (const userId of ids) await users.delete({ userId }).catch(() => {});
+  });
+  // Only looks at the people made here
+  const mine = new Proxy(users, {
+    get: (target, key) =>
+      key === "list"
+        ? ({ queries }) => users.list({ queries: [...queries, Query.equal("$id", ids)] })
+        : target[key].bind(target)
+  });
+  const context = { db, storage, users: mine, error: assert.fail };
+  const left = async () =>
+    (await users.list({ queries: [Query.equal("$id", ids)] })).users.map(({ $id }) => $id).sort();
+
+  assert.equal(await deleteUnconfirmed(context), 0);
+  assert.deepEqual(await left(), [...ids].sort());
+  assert.equal(await deleteUnconfirmed(context, Date.now() + 60_000), 1);
+  assert.deepEqual(await left(), ids.filter((id) => id !== people.waiting).sort());
 });

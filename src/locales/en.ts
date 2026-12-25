@@ -1141,7 +1141,7 @@ export const en: Messages = {
     title: "Confirm your email address first",
     text: (email: string) =>
       `We sent an email to ${email}. Use the button in it, and this page will continue by itself.`,
-    hint: "If you can’t find it, check your spam folder too.",
+    hint: "If you can’t find it, check your spam folder too. Accounts that aren’t confirmed within 7 days are deleted automatically.",
     sent: "We sent the email again.",
     wrongBefore: "Wrong address? ",
     wrongLink: "Delete this account",

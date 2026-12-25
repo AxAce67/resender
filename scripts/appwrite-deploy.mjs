@@ -82,12 +82,12 @@ const targets = [
   },
   {
     functionId: "clean-files",
-    name: "Clean up unused files",
+    name: "Clean up unused files and accounts",
     entrypoint: "src/clean.js",
     execute: [],
     schedule: "30 18 * * *",
     timeout: 300,
-    scopes: ["rows.read", "rows.write", "files.read", "files.write"]
+    scopes: ["rows.read", "rows.write", "files.read", "files.write", "users.read", "users.write"]
   }
 ];
 const shared = {

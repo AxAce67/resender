@@ -79,7 +79,7 @@ The container serves the app on port 8080 and forwards `/webhooks/resend` to the
 | `functions/src/inbound.js` | Resend webhooks (incoming mail and delivery results) |
 | `functions/src/wake.js` | Runs every 5 minutes (snooze, reply threading) |
 | `functions/src/signup.js` | Creates accounts (bot check, limit on the number of accounts) |
-| `functions/src/clean.js` | Runs once a day (deletes files that nothing uses) |
+| `functions/src/clean.js` | Runs once a day (deletes files that nothing uses, and sign-ups not confirmed within 7 days) |
 | `scripts/` | Creates the Appwrite tables and deploys the functions |
 | `deploy/`, `Dockerfile` | Serves the interface |
 

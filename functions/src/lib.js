@@ -3,6 +3,8 @@ import { AppwriteException, Client, Permission, Query, Role, Storage, TablesDB, 
 
 export const DB = "mail";
 export const BUCKET = "attachments";
+/** Marks accounts made on the sign-up page. Only these are deleted when the address is never confirmed */
+export const SIGNUP_LABEL = "signup";
 export const MAX_BODY_CHARS = 2_000_000;
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
