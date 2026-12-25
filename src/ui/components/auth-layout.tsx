@@ -28,6 +28,7 @@ export function AuthLayout({ title, children, footer }: { title: string; childre
         </Link>
         <LanguageSwitch />
       </div>
+      <p className="mt-4 max-w-sm text-center text-xs leading-6 text-muted">{t.common.unofficial}</p>
     </main>
   );
 }

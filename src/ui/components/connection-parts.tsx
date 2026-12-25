@@ -100,6 +100,7 @@ export function KeyForm({
       }}
       className="space-y-5"
     >
+      <p className="rounded-lg bg-hover px-3 py-2.5 text-sm leading-6">{t.common.unofficial}</p>
       <ol className="space-y-6">
         <NumberedStep number={1} title={t.connectionParts.openKeys}>
           <a href="https://resend.com/api-keys" target="_blank" rel="noreferrer" className="btn">

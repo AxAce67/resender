@@ -30,6 +30,7 @@ export const en: Messages = {
     undoFailed: (reason: string) => `Couldn’t restore it: ${reason}`
   },
   common: {
+    unofficial: "Resender is made by an individual. It is not an official Resend service.",
     unknownSender: "(unknown)",
     siteTitle: "Resender - Web mail for Resend",
     undo: "Undo",
@@ -745,7 +746,7 @@ export const en: Messages = {
     heroPhoneAlt: "The inbox on a phone",
     featuresTitle: "Made for everyday email",
     closing: "Read the mail that reaches Resend, here.",
-    disclaimer: "Made by an individual. Not an official Resend service. The Resend logo belongs to Resend."
+    logoOwner: "The Resend logo belongs to Resend."
   },
   login: {
     shortPassword: "Use at least 8 characters",

@@ -28,6 +28,7 @@ export const ja = {
     undoFailed: (reason: string) => `元に戻せませんでした: ${reason}`
   },
   common: {
+    unofficial: "Resenderは個人が開発しているサービスです。Resendの公式サービスではありません。",
     unknownSender: "(不明)",
     siteTitle: "Resender - Resendにつないで使うWebメール",
     undo: "元に戻す",
@@ -732,7 +733,7 @@ export const ja = {
     heroPhoneAlt: "スマートフォンの受信トレイの画面",
     featuresTitle: "毎日のメールに使う機能",
     closing: "Resendに届くメールを、ここで読む。",
-    disclaimer: "個人が開発しているサービスです。Resendの公式サービスではありません。ResendのロゴはResendのものです。"
+    logoOwner: "ResendのロゴはResendのものです。"
   },
   login: {
     shortPassword: "パスワードは8文字以上",

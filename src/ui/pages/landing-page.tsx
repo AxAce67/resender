@@ -242,6 +242,7 @@ export function LandingPage() {
                   <ResendLogo kind="wordmark" on="dark" className="h-6" />
                   {t.landing.heroNeeds}
                 </p>
+                <p className="mt-4 text-sm leading-6 text-white">{t.common.unofficial}</p>
               </div>
               <Globe className="mx-auto mt-4 w-full max-w-md lg:mt-0 lg:-mr-28 lg:w-[calc(100%+9rem)] lg:max-w-none" />
             </div>
@@ -445,7 +446,9 @@ export function LandingPage() {
 
       <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 sm:px-8">
         <Brand />
-        <p className="text-xs leading-relaxed text-muted">{t.landing.disclaimer}</p>
+        <p className="max-w-md text-xs leading-relaxed text-muted">
+          <strong className="text-sm font-semibold text-ink">{t.common.unofficial}</strong> {t.landing.logoOwner}
+        </p>
         <nav aria-label={t.legal.nav} className="flex gap-4 text-xs text-muted [&_a]:py-2 [&_a]:hover:text-ink">
           <Link to="/terms">{t.legal.terms}</Link>
           <Link to="/privacy">{t.legal.privacy}</Link>
