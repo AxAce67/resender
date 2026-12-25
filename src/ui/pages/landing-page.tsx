@@ -227,31 +227,34 @@ export function LandingPage() {
 
       <main>
         <div id="top" className="relative scroll-mt-16 overflow-clip bg-black text-white">
-          <div className="relative mx-auto max-w-6xl px-5 pt-10 pb-20 sm:px-8 sm:pt-14 sm:pb-28">
-            <div className="on-dark relative z-10 grid gap-x-12 gap-y-8 lg:grid-cols-[1fr_auto]">
-              <div>
-                <h1 className="text-[2.6rem] leading-[1.15] font-bold sm:text-6xl sm:leading-[1.12] lg:text-[4.25rem]">
-                  <Phrases text={t.landing.heroTitle} />
-                </h1>
-                <p className="mt-5 max-w-xl text-base leading-8 text-pretty text-white/90 sm:text-lg">
-                  {t.landing.heroText}
-                </p>
-                <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-                  <ResendLogo kind="wordmark" on="dark" className="h-6" />
-                  {t.landing.heroNeeds}
-                </p>
-              </div>
-              <div className="lg:w-96 lg:pt-3">
-                <EntryButtons />
-                <p className="mt-5 text-sm leading-6 text-balance">{t.common.unofficial}</p>
-              </div>
+          <div className="mx-auto flex min-h-[min(calc(100svh-4rem),75rem)] max-w-6xl flex-col px-5 pt-10 sm:px-8 sm:pt-14">
+            <div className="on-dark relative z-10">
+              <h1 className="text-[2.6rem] leading-[1.15] font-bold sm:text-6xl sm:leading-[1.12] lg:text-[4.25rem]">
+                <Phrases text={t.landing.heroTitle} />
+              </h1>
+              <p className="mt-5 max-w-xl text-base leading-8 text-pretty text-white/90 sm:text-lg">
+                {t.landing.heroText}
+              </p>
+              <EntryButtons className="mt-7" />
+              <p className="mt-7 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                <ResendLogo kind="wordmark" on="dark" className="h-6" />
+                {t.landing.heroNeeds}
+              </p>
+              <p className="mt-3 max-w-sm text-sm leading-6 text-balance">{t.common.unofficial}</p>
             </div>
-            <div className="relative h-52 sm:h-72 lg:h-36">
-              <Earth className="absolute top-2 left-1/2 w-[max(150vw,44rem)] -translate-x-1/2 lg:-top-10 lg:w-[max(112vw,96rem)]" />
+            <div className="relative min-h-72 flex-1 lg:min-h-48">
+              <Earth className="absolute top-2 left-1/2 w-[max(150vw,44rem)] -translate-x-1/2 lg:-top-54 lg:left-3/4 lg:w-[max(112vw,96rem)]" />
+              <a
+                href="#demo"
+                className="absolute bottom-6 left-1/2 flex h-11 -translate-x-1/2 items-center gap-2 rounded-lg px-4 text-base font-semibold whitespace-nowrap hover:bg-white/10 focus-visible:outline-white"
+              >
+                {t.landing.tryIt}
+                <ArrowDown size={18} aria-hidden />
+              </a>
             </div>
-            <div className="relative z-10">
-              <Demo />
-            </div>
+          </div>
+          <div id="demo" className="relative z-10 mx-auto max-w-6xl scroll-mt-16 px-5 pt-6 pb-20 sm:px-8 sm:pb-28">
+            <Demo />
           </div>
         </div>
 

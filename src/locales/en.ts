@@ -788,6 +788,7 @@ export const en: Messages = {
       title: "Frequently asked questions"
     },
     source: "View the code",
+    tryIt: "Try it here",
     openInbox: "Open inbox",
     createAccount: "Create account",
     onThisPage: "On this page",

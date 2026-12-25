@@ -778,6 +778,7 @@ export const ja = {
       title: "よくある質問"
     },
     source: "コードを見る",
+    tryIt: "触って試す",
     openInbox: "受信トレイを開く",
     createAccount: "アカウントを作成",
     onThisPage: "ページ内",

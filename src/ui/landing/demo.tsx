@@ -147,8 +147,8 @@ export function Demo() {
 
   return (
     <section aria-label={text.label}>
-      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 text-white">
-        <h2 className="mr-auto text-lg font-bold sm:text-xl">{text.lead}</h2>
+      <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 text-white">
+        <h2 className="mr-auto text-2xl leading-snug font-bold sm:text-3xl lg:text-4xl">{text.lead}</h2>
         <button
           type="button"
           onClick={receive}
@@ -168,7 +168,7 @@ export function Demo() {
         </button>
       </div>
 
-      <div className="relative grid h-[30rem] grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-2xl md:grid-cols-[17rem_minmax(0,1fr)] lg:h-[33rem] lg:grid-cols-[12.5rem_20rem_minmax(0,1fr)]">
+      <div className="on-light relative grid h-[30rem] grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-2xl md:grid-cols-[17rem_minmax(0,1fr)] lg:h-[33rem] lg:grid-cols-[12.5rem_20rem_minmax(0,1fr)]">
         <div className="hidden border-r border-line bg-canvas p-3 lg:block">
           <div className="px-2 pt-1 pb-5">
             <Brand />

@@ -101,7 +101,7 @@ export async function drawEarth(canvas: HTMLCanvasElement, home: [number, number
   const [latitude, longitude] = home.map((degrees) => (degrees * Math.PI) / 180);
   // Home sits near the upper edge, where the page leaves the globe uncovered
   ground.rotation.order = "XYZ";
-  ground.rotation.x = latitude - 0.98;
+  ground.rotation.x = latitude - 0.8;
   const facing = -longitude - Math.PI / 2;
 
   let frame = 0;

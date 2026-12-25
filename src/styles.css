@@ -98,6 +98,17 @@
     --color-ink: #f2f2f2;
     --color-muted: #a3a3a3;
   }
+  /* Always light, whatever the theme */
+  .on-light {
+    color-scheme: light;
+    --color-canvas: #f7f7f7;
+    --color-surface: #ffffff;
+    --color-hover: #f0f0f0;
+    --color-selected: #e6e6e6;
+    --color-line: #e2e2e2;
+    --color-ink: #0d0d0d;
+    --color-muted: #5f5f5f;
+  }
   .btn {
     @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap text-ink transition-colors hover:bg-hover disabled:cursor-default disabled:opacity-50;
   }
