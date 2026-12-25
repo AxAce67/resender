@@ -619,7 +619,6 @@ export const en: Messages = {
         }
       }
     },
-    facts: ["Free, no ads", "Open source", "Works on phones"],
     tiles: {
       undoTitle: "Undo within 6 seconds of sending",
       undoText: "The email goes back to your drafts. Unfinished emails are saved automatically, attachments included.",
@@ -792,7 +791,7 @@ export const en: Messages = {
     openInbox: "Open inbox",
     createAccount: "Create account",
     onThisPage: "On this page",
-    heroTitle: "Use Resend like|your everyday mail app.",
+    heroTitle: "Use Resend like a| regular mail app.",
     heroText: "Web mail for your own domain. Add your Resend API key, then read and reply to email in the browser.",
     heroNeeds: "account and your own domain required.",
     featuresTitle: "Made for everyday email",

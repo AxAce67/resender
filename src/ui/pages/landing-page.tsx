@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { ArrowDown, ArrowUpRight, BadgeCheck, Check, CodeXml, Database, Eye, ImageOff, KeyRound } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
+import { ArrowDown, ArrowUpRight, BadgeCheck, CodeXml, Database, Eye, ImageOff, KeyRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
 import { isSignupOpen } from "../../lib/signup";
@@ -7,7 +7,7 @@ import { Brand, Mark } from "../components/brand";
 import { LanguageSwitch } from "../components/language-switch";
 import { Flow } from "../landing/flow";
 import { Demo } from "../landing/demo";
-import { Globe } from "../landing/globe";
+import { Earth } from "../landing/earth";
 import { ResendLogo } from "../landing/resend-logo";
 import { Vignettes } from "../landing/vignettes";
 import { lang, t } from "../../lib/i18n";
@@ -151,9 +151,10 @@ const Heading = ({ title }: { title: string }) => (
 /** Line breaks are preferred at each "|" */
 const Phrases = ({ text }: { text: string }) =>
   text.split("|").map((phrase) => (
-    <span key={phrase} className="inline-block">
-      {phrase}
-    </span>
+    <Fragment key={phrase}>
+      {phrase.startsWith(" ") && " "}
+      <span className="inline-block">{phrase.trim()}</span>
+    </Fragment>
   ));
 
 function useEntry() {
@@ -225,40 +226,32 @@ export function LandingPage() {
       </header>
 
       <main>
-        <div id="top" className="scroll-mt-16 overflow-x-clip bg-black text-white">
-          <div className="mx-auto max-w-6xl px-5 pt-10 pb-20 sm:px-8 sm:pb-28 lg:pt-0">
-            <div className="on-dark grid items-center lg:h-[37rem] lg:grid-cols-[1.1fr_1fr]">
-              <div className="relative z-10">
-                <h1 className="text-[2.6rem] leading-[1.15] font-bold sm:text-7xl sm:leading-[1.1]">
-                  {t.landing.heroTitle.split("|").map((phrase, index) => (
-                    <span key={phrase} className={index ? "inline-block" : "block"}>
-                      {phrase}
-                    </span>
-                  ))}
+        <div id="top" className="relative scroll-mt-16 overflow-clip bg-black text-white">
+          <div className="relative mx-auto max-w-6xl px-5 pt-10 pb-20 sm:px-8 sm:pt-14 sm:pb-28">
+            <div className="on-dark relative z-10 grid gap-x-12 gap-y-8 lg:grid-cols-[1fr_auto]">
+              <div>
+                <h1 className="text-[2.6rem] leading-[1.15] font-bold sm:text-6xl sm:leading-[1.12] lg:text-[4.25rem]">
+                  <Phrases text={t.landing.heroTitle} />
                 </h1>
-                <p className="mt-6 max-w-lg text-base leading-8 text-white/85 sm:text-lg sm:leading-9">
+                <p className="mt-5 max-w-xl text-base leading-8 text-pretty text-white/90 sm:text-lg">
                   {t.landing.heroText}
                 </p>
-                <EntryButtons className="mt-7" />
-                <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-                  {t.landing.facts.map((fact) => (
-                    <li key={fact} className="flex items-center gap-1.5">
-                      <Check size={16} strokeWidth={2.5} aria-hidden />
-                      {fact}
-                    </li>
-                  ))}
-                </ul>
+                <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                  <ResendLogo kind="wordmark" on="dark" className="h-6" />
+                  {t.landing.heroNeeds}
+                </p>
               </div>
-              <Globe className="mx-auto mt-2 -mb-6 w-full max-w-md lg:my-0 lg:-mr-24 lg:w-[calc(100%+7rem)] lg:max-w-none" />
+              <div className="lg:w-96 lg:pt-3">
+                <EntryButtons />
+                <p className="mt-5 text-sm leading-6 text-balance">{t.common.unofficial}</p>
+              </div>
             </div>
-            <div className="relative z-10 mb-10 flex flex-wrap items-center justify-between gap-x-10 gap-y-4 border-y border-white/20 py-5 text-sm leading-6 sm:mb-14">
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <ResendLogo kind="wordmark" on="dark" className="h-6" />
-                {t.landing.heroNeeds}
-              </p>
-              <p>{t.common.unofficial}</p>
+            <div className="relative h-52 sm:h-72 lg:h-36">
+              <Earth className="absolute top-2 left-1/2 w-[max(150vw,44rem)] -translate-x-1/2 lg:-top-10 lg:w-[max(112vw,96rem)]" />
             </div>
-            <Demo />
+            <div className="relative z-10">
+              <Demo />
+            </div>
           </div>
         </div>
 
@@ -387,14 +380,11 @@ export function LandingPage() {
         </section>
 
         <div className="overflow-hidden bg-black text-center">
-          <div className="relative z-10 mx-auto max-w-6xl px-5 pt-20 sm:px-8 sm:pt-28">
+          <div className="relative z-10 mx-auto max-w-6xl px-5 py-24 sm:px-8 sm:py-32">
             <p className="mb-8 text-3xl leading-snug font-bold text-white sm:text-5xl sm:leading-tight">
               <Phrases text={t.landing.closing} />
             </p>
             <EntryButtons className="justify-center" />
-          </div>
-          <div className="relative mt-2 h-60 sm:h-96">
-            <Globe className="absolute top-0 left-1/2 w-120 -translate-x-1/2 sm:w-3xl" />
           </div>
         </div>
       </main>
