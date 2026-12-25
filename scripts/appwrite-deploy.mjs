@@ -53,6 +53,19 @@ const targets = [
     scopes: ["rows.read", "rows.write", "files.read", "files.write", "users.read", "users.write"]
   },
   {
+    functionId: "signup",
+    name: "Sign up",
+    entrypoint: "src/signup.js",
+    execute: ["any"],
+    scopes: ["users.read", "users.write"],
+    variables: {
+      WEBHOOK_URL: `${appUrl}/webhooks/resend`,
+      SIGNUP_OPEN: String(process.env.VITE_SIGNUP_OPEN === "true"),
+      MAX_USERS: process.env.MAX_USERS || "100",
+      TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY ?? ""
+    }
+  },
+  {
     functionId: "resend-inbound",
     name: "Resend inbound webhook",
     entrypoint: "src/inbound.js",
@@ -77,14 +90,14 @@ const targets = [
     scopes: ["rows.read", "rows.write", "files.read", "files.write"]
   }
 ];
-const variables = {
+const shared = {
   RESEND_CONFIG_ENC_KEY: encryptionKey,
   WEBHOOK_URL: `${appUrl}/webhooks/resend`,
   VAPID_PUBLIC_KEY,
   VAPID_PRIVATE_KEY,
   STORAGE_LIMIT_MB: process.env.STORAGE_LIMIT_MB || "500"
 };
-const secrets = ["RESEND_CONFIG_ENC_KEY", "VAPID_PRIVATE_KEY"];
+const secrets = ["RESEND_CONFIG_ENC_KEY", "VAPID_PRIVATE_KEY", "TURNSTILE_SECRET_KEY"];
 
 const notFound = (error) => {
   if (error instanceof AppwriteException && error.code === 404) return null;
@@ -99,7 +112,7 @@ try {
   });
 
   await Promise.all(
-    targets.map(async (target) => {
+    targets.map(async ({ variables = shared, ...target }) => {
       const { functionId } = target;
       const exists = await functions.get({ functionId }).catch(notFound);
       await (exists ? functions.update({ ...common, ...target }) : functions.create({ ...common, ...target }));
@@ -108,7 +121,7 @@ try {
       for (const [key, value] of Object.entries(variables)) {
         const found = current.find((variable) => variable.key === key);
         if (found) await functions.updateVariable({ functionId, variableId: found.$id, key, value });
-        else {
+        else if (value) {
           await functions.createVariable({
             functionId,
             variableId: ID.unique(),

@@ -49,6 +49,8 @@ Node.js 24と、Appwrite 2.8（セルフホスト）が必要です。
 
 1人が保存できる容量は500MBです。変えるときは `.env.local` に `STORAGE_LIMIT_MB` を書き、手順4をもう一度実行します。
 
+最初は新規登録を閉じています。開くときは `VITE_SIGNUP_OPEN=true` を書き、手順4をもう一度実行して、画面を作り直します。アカウントは関数 `signup` が `MAX_USERS` 人まで作ります。機械での登録を防ぐには、Turnstileの鍵を設定します。関数を通さずに登録されないように、Appwriteのユーザー数の上限は1のままにしてください。`src/locales/legal/` の利用規約とプライバシーポリシーは resender.aki.sh のものなので、自分のものに差し替えてください。
+
 `RESEND_CONFIG_ENC_KEY` を失うと、保存済みのAPIキーを復号できません。安全な場所に控えてください。
 
 パスワードはログイン画面の「パスワードを忘れた場合」から決めます。AppwriteにSMTPの設定が必要です。
@@ -62,6 +64,8 @@ docker build -t resender-web \
   --build-arg APPWRITE_HOST=appwrite.example.com .
 ```
 
+新規登録を開くときは、`VITE_SIGNUP_OPEN` と `VITE_TURNSTILE_SITE_KEY` も渡します。
+
 コンテナは8080番で画面を配信し、`/webhooks/resend` を受信用の関数へ中継します。`resender-inbound.functions.<APPWRITE_HOST>` がAppwriteに届くようにしてください。
 
 ## 構成
@@ -73,6 +77,7 @@ docker build -t resender-web \
 | `functions/src/api.js` | ログインした人からの操作（設定、送信、整理） |
 | `functions/src/inbound.js` | ResendのWebhook（受信と配達結果） |
 | `functions/src/wake.js` | 5分ごとの処理（スヌーズ、返信のつながり） |
+| `functions/src/signup.js` | アカウントの作成（機械での登録の防止、人数の上限） |
 | `functions/src/clean.js` | 1日1回の処理（使われていないファイルの削除） |
 | `scripts/` | Appwriteのテーブル作成と関数のデプロイ |
 | `deploy/`、`Dockerfile` | 画面の配信 |

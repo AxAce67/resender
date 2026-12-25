@@ -683,7 +683,7 @@ export const en: Messages = {
         "Stored encrypted and never shown again after you save it. It is used only inside the server to send and receive.",
       mail: "Your mail",
       mailText:
-        "Emails and attachments are stored on Resender’s server. Other users can’t read them. Unlike the API key, the contents are not individually encrypted. Deleting your account deletes all of it.",
+        "Emails and attachments are stored on Resender’s server. Other users can’t read them. Unlike the API key, the contents are not individually encrypted. Deleting your account deletes all of it, though encrypted backups keep a copy for up to about 13 months.",
       webhookText: "Only notices whose Resend signature is verified are accepted.",
       spam: "Spam",
       spamText:
@@ -838,9 +838,13 @@ export const en: Messages = {
     unfinished: "Not finished"
   },
   signUp: {
-    mustAgree: "You need to agree to the terms of use",
+    mustAgree: "You need to agree to the terms and the privacy policy",
     title: "Create an account",
-    agree: "I agree to the terms of use"
+    agreeBefore: "I agree to the ",
+    agreeBetween: " and the ",
+    agreeAfter: "",
+    checkFirst: "Please wait until the check below is finished",
+    checkFailed: "We couldn’t check that you’re not a bot. Turn off any content blocker and reload the page"
   },
   connectionSettings: {
     invalidKey: "Your saved API key no longer works. Add a new key.",
@@ -1125,6 +1129,14 @@ export const en: Messages = {
     toInbox: "Go to inbox",
     toLogin: "Go to log in"
   },
+  legal: {
+    terms: "Terms of Service",
+    privacy: "Privacy Policy",
+    nav: "Legal",
+    contact: "Contact",
+    updated: (date: string) => `Last updated: ${date}`,
+    toTop: "Resender home"
+  },
   confirmEmail: {
     title: "Confirm your email address first",
     text: (email: string) =>
@@ -1149,7 +1161,8 @@ export const en: Messages = {
     title: "Delete your account?",
     text: (email: string) =>
       `This deletes all email, drafts, attachments, settings and the API key saved for ${email}. You can’t undo this.`,
-    resend: "Your Resend account, its domains and its API keys stay as they are. Scheduled emails will still be sent.",
+    resend:
+      "Your Resend account, its domains and its API keys stay as they are. Scheduled emails will still be sent. Encrypted backups keep a copy for up to about 13 months.",
     action: "Delete everything",
     done: "Your account and all its data have been deleted."
   },

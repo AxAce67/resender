@@ -17,9 +17,16 @@ export const createRealtime = () => new Realtime(client);
 
 export class UserError extends Error {}
 
-export async function callApi<T>(method: "GET" | "POST" | "PUT" | "PATCH", path: string, body?: unknown): Promise<T> {
+type Method = "GET" | "POST" | "PUT" | "PATCH";
+
+export const callApi = <T>(method: Method, path: string, body?: unknown) => run<T>("mail-api", method, path, body);
+
+export const createAccount = (values: { email: string; password: string; token: string | null }) =>
+  run<{ ok: true }>("signup", "POST", "/", values);
+
+async function run<T>(functionId: string, method: Method, path: string, body?: unknown): Promise<T> {
   const execution = await functions.createExecution({
-    functionId: "mail-api",
+    functionId,
     method: method as ExecutionMethod,
     xpath: path,
     body: body === undefined ? undefined : JSON.stringify(body),

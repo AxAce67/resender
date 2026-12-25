@@ -495,6 +495,10 @@ export function LandingPage() {
       <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 sm:px-8">
         <Brand />
         <p className="text-xs leading-relaxed text-muted">{t.landing.disclaimer}</p>
+        <nav aria-label={t.legal.nav} className="flex gap-4 text-xs text-muted [&_a]:py-2 [&_a]:hover:text-ink">
+          <Link to="/terms">{t.legal.terms}</Link>
+          <Link to="/privacy">{t.legal.privacy}</Link>
+        </nav>
         <LanguageSwitch />
       </footer>
     </div>

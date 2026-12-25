@@ -1,4 +1,12 @@
 export const en = {
+  badEmail: "Enter a valid email address.",
+  weakPassword: "Use at least 8 characters, with a letter, a number and a symbol.",
+  notVerified: "We couldn’t check that you’re not a bot. Please try again.",
+  verifyUnavailable: "We couldn’t reach the verification service. Wait a while and try again.",
+  signUpBusy: "Many people are signing up right now. Wait about an hour and try again.",
+  signUpClosed: "Sign-up is currently closed.",
+  signUpFull: "Sign-up is paused because the maximum number of accounts has been reached.",
+  cannotRegister: "This email address can’t be registered. If you already have an account, log in.",
   tooManyRequests: "Too many requests in a short time. Wait about a minute and try again.",
   confirmEmail: "Confirm your email address first, using the button in the email we sent you.",
   badUpload: "The file didn’t arrive correctly. Attach it again.",

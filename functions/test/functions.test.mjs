@@ -17,9 +17,16 @@ Object.assign(process.env, {
   RESEND_CONFIG_ENC_KEY: randomBytes(32).toString("base64"),
   WEBHOOK_URL: "https://app.example.com/webhooks/resend"
 });
+// The tests expect the default limit
+delete process.env.STORAGE_LIMIT_MB;
 const { publicKey, privateKey } = generateVAPIDKeys();
 Object.assign(process.env, { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey });
 
+const turnstile = (token) => ({
+  success: token !== "bot",
+  action: token === "other-page" ? "login" : "signup",
+  hostname: token === "other-site" ? "evil.example" : "app.example.com"
+});
 const resendMock = new Map();
 const calls = [];
 const realFetch = globalThis.fetch;
@@ -27,6 +34,7 @@ const realFetch = globalThis.fetch;
 const dropped = new Map();
 globalThis.fetch = async (input, init) => {
   const url = new URL(typeof input === "string" ? input : (input.url ?? input));
+  if (url.hostname === "challenges.cloudflare.com") return Response.json(turnstile(init.body.get("response")));
   if (url.hostname !== "api.resend.com" && url.hostname !== "files.example.com") return realFetch(input, init);
   const key = `${init?.method ?? "GET"} ${url.pathname}`;
   calls.push({ key, init });
@@ -44,6 +52,7 @@ const { default: wake } = await import("../src/wake.js");
 // Only findUnused and clean are called, with files made here. The handler itself would go through every real file
 const { clean, releaseAbandoned } = await import("../src/clean.js");
 const { limitRate } = await import("../src/guard.js");
+const { default: signup } = await import("../src/signup.js");
 const { transport } = await import("../src/push.js");
 const { transport: web, isPublicAddress, readUnsubscribe } = await import("../src/unsubscribe.js");
 const { inspect } = await import("../src/spam.js");
@@ -1867,4 +1876,51 @@ test("a missing or malformed ID is a normal error", async () => {
       assert.equal((await call(alice, route, { id })).status, 404, `${route} ${id}`);
     }
   }
+});
+
+test("signing up", async (t) => {
+  const email = `signup-${randomBytes(6).toString("hex")}@example.com`;
+  const password = `Aa1!${randomBytes(12).toString("hex")}`;
+  const signUp = (body, headers = { "x-resender-lang": "en" }) =>
+    run(signup, { method: "POST", headers, body: { email, password, token: "human", ...body } });
+  const refused = async (body, status, key) => {
+    const result = await signUp(body);
+    assert.deepEqual([result.status, result.data.error], [status, en[key]]);
+  };
+  Object.assign(process.env, { TURNSTILE_SECRET_KEY: "test", MAX_USERS: "100000" });
+  delete process.env.SIGNUP_OPEN;
+  t.after(async () => {
+    const { users: made } = await users.list({ queries: [Query.equal("email", email)] });
+    for (const user of made) await users.delete({ userId: user.$id });
+  });
+
+  await t.test("is refused while closed", () => refused({}, 403, "signUpClosed"));
+  process.env.SIGNUP_OPEN = "true";
+  await t.test("refuses a bad address or password", async () => {
+    for (const bad of ["", "a", "a@b", "a b@example.com", null, { x: 1 }])
+      await refused({ email: bad }, 400, "badEmail");
+    for (const bad of ["", "Aa1!", "aaaaaaaa1", "12345678!", null])
+      await refused({ password: bad }, 400, "weakPassword");
+  });
+  await t.test("refuses bots, and tokens from elsewhere", async () => {
+    for (const token of [undefined, "", null, 1, "bot", "other-page", "other-site", "x".repeat(3000)]) {
+      await refused({ token }, 400, "notVerified");
+    }
+  });
+  await t.test("stops at the maximum number of accounts", async () => {
+    process.env.MAX_USERS = "1";
+    await refused({}, 403, "signUpFull");
+    process.env.MAX_USERS = "100000";
+  });
+  await t.test("creates an unconfirmed account, once", async () => {
+    assert.equal((await signUp()).status, 200);
+    const { users: made } = await users.list({ queries: [Query.equal("email", email)] });
+    assert.deepEqual([made.length, made[0].emailVerification], [1, false]);
+    await refused({}, 400, "cannotRegister");
+  });
+  await t.test("slows down when many people sign up", async () => {
+    let last;
+    for (let i = 0; i < 30; i += 1) last = await signUp();
+    assert.deepEqual([last.status, last.data.error], [429, en.signUpBusy]);
+  });
 });

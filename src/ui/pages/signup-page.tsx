@@ -3,13 +3,13 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
-import { ID } from "appwrite";
-import { account, toErrorMessage } from "../../lib/appwrite";
+import { account, createAccount, toErrorMessage } from "../../lib/appwrite";
 import { useAuth } from "../../lib/auth-context";
 import { newPassword } from "../../lib/password";
 import { isSignupOpen } from "../../lib/signup";
 import { AuthLayout } from "../components/auth-layout";
 import { FormField } from "../components/form-field";
+import { HumanCheck, siteKey } from "../components/human-check";
 import { lang, t } from "../../lib/i18n";
 
 const schema = z.object({
@@ -26,6 +26,8 @@ export function SignupPage() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const {
     register,
     handleSubmit,
@@ -35,16 +37,19 @@ export function SignupPage() {
   });
 
   async function onSubmit(values: FormValues) {
+    if (siteKey && !token) {
+      setServerError(t.signUp.checkFirst);
+      return;
+    }
     setServerError(null);
     try {
-      await account.create({
-        userId: ID.unique(),
-        email: values.email,
-        password: values.password
-      });
+      await createAccount({ email: values.email, password: values.password, token });
       await signIn(values.email, values.password);
     } catch (error) {
       setServerError(toErrorMessage(error));
+      // A token works only once
+      setToken(null);
+      setAttempt((count) => count + 1);
       return;
     }
 
@@ -81,10 +86,28 @@ export function SignupPage() {
           hint={t.common.passwordHint}
         />
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4" {...register("agreed")} /> {t.signUp.agree}
+          <input type="checkbox" className="size-4" {...register("agreed")} />
+          <span>
+            {t.signUp.agreeBefore}
+            <Link to="/terms" target="_blank" className="underline underline-offset-4">
+              {t.legal.terms}
+            </Link>
+            {t.signUp.agreeBetween}
+            <Link to="/privacy" target="_blank" className="underline underline-offset-4">
+              {t.legal.privacy}
+            </Link>
+            {t.signUp.agreeAfter}
+          </span>
         </label>
         {errors.agreed && <p className="text-xs text-danger">{errors.agreed.message}</p>}
-        {serverError && <p className="alert text-danger">{serverError}</p>}
+        {siteKey && (
+          <HumanCheck key={attempt} onToken={setToken} onError={() => setServerError(t.signUp.checkFailed)} />
+        )}
+        {serverError && (
+          <p role="alert" className="alert text-danger">
+            {serverError}
+          </p>
+        )}
         <button disabled={isSubmitting} className="btn btn-primary w-full">
           {t.common.create}
         </button>

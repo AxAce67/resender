@@ -17,6 +17,13 @@ import { t } from "./lib/i18n";
 
 const ComposePage = lazy(() => import("./ui/pages/compose-page").then(({ ComposePage }) => ({ default: ComposePage })));
 
+const LegalPage = lazy(() => import("./ui/pages/legal-page").then(({ LegalPage }) => ({ default: LegalPage })));
+const legalPage = (name: "terms" | "privacy") => (
+  <Suspense fallback={<p className="p-6 text-sm text-muted">{t.common.loading}</p>}>
+    <LegalPage name={name} />
+  </Suspense>
+);
+
 export function AppRouter() {
   return (
     <Routes>
@@ -29,6 +36,8 @@ export function AppRouter() {
 
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
+      <Route path="/terms" element={legalPage("terms")} />
+      <Route path="/privacy" element={legalPage("privacy")} />
 
       <Route element={<AuthGuard />}>
         <Route path="/mailboxes/new" element={<NewMailboxPage />} />

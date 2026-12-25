@@ -1,3 +1,10 @@
+# Count webhooks per sender. Behind Cloudflare the visitor is in its header
+map $http_cf_connecting_ip $sender_ip {
+  "" $remote_addr;
+  default $http_cf_connecting_ip;
+}
+limit_req_zone $sender_ip zone=webhooks:5m rate=20r/s;
+
 server {
   listen 8080;
   server_tokens off;
@@ -9,7 +16,7 @@ server {
   gzip_types text/css application/javascript image/svg+xml;
 
   # The mail iframe inherits this CSP. External images are allowed for readers who choose to load them; the message's own CSP blocks them by default
-  add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self'; connect-src 'self' ${APPWRITE_ORIGIN} ${APPWRITE_WS_ORIGIN}; frame-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+  add_header Content-Security-Policy "default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self'; connect-src 'self' ${APPWRITE_ORIGIN} ${APPWRITE_WS_ORIGIN}; frame-src 'self' https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
   add_header X-Content-Type-Options nosniff always;
   add_header Referrer-Policy strict-origin-when-cross-origin always;
   add_header Cache-Control $cache_control always;
@@ -27,6 +34,9 @@ server {
     set $cache_control "no-store";
     client_max_body_size 2m;
     limit_except POST { deny all; }
+    # Resend tries again later when it gets an error
+    limit_req zone=webhooks burst=200 nodelay;
+    limit_req_status 429;
     set $inbound_host ${INBOUND_HOST};
     proxy_pass http://$inbound_host/$is_args$args;
     proxy_http_version 1.1;

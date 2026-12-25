@@ -3,9 +3,11 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-# Both values are visible in the browser. Never pass a secret here
+# These values are visible in the browser. Never pass a secret here
 ARG VITE_APPWRITE_ENDPOINT
 ARG VITE_APPWRITE_PROJECT_ID
+ARG VITE_SIGNUP_OPEN=false
+ARG VITE_TURNSTILE_SITE_KEY=
 RUN test -n "$VITE_APPWRITE_ENDPOINT" && test -n "$VITE_APPWRITE_PROJECT_ID" && npm run build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine

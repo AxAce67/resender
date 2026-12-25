@@ -50,6 +50,8 @@ You need Node.js 24 and a self-hosted Appwrite 2.8.
 
 Each user can store 500 MB. To change it, set `STORAGE_LIMIT_MB` in `.env.local` and run step 4 again.
 
+Sign-up is closed at first. To open it, set `VITE_SIGNUP_OPEN=true`, run step 4 again and rebuild the app. Accounts are created by the `signup` function, up to `MAX_USERS`. Set the Turnstile keys to keep bots out, and keep the user limit in Appwrite at 1 so that nobody can sign up around the function. The terms and the privacy policy in `src/locales/legal/` are for resender.aki.sh, so replace them with your own.
+
 If you lose `RESEND_CONFIG_ENC_KEY`, the stored API keys cannot be decrypted. Keep a copy somewhere safe.
 
 Set your password from "Forgot your password?" on the log-in page. This needs SMTP configured in Appwrite.
@@ -63,6 +65,8 @@ docker build -t resender-web \
   --build-arg APPWRITE_HOST=appwrite.example.com .
 ```
 
+To open sign-up, also pass `VITE_SIGNUP_OPEN` and `VITE_TURNSTILE_SITE_KEY`.
+
 The container serves the app on port 8080 and forwards `/webhooks/resend` to the receiving function. Make sure `resender-inbound.functions.<APPWRITE_HOST>` reaches Appwrite.
 
 ## Structure
@@ -74,6 +78,7 @@ The container serves the app on port 8080 and forwards `/webhooks/resend` to the
 | `functions/src/api.js` | Requests from signed-in users (settings, sending, organizing) |
 | `functions/src/inbound.js` | Resend webhooks (incoming mail and delivery results) |
 | `functions/src/wake.js` | Runs every 5 minutes (snooze, reply threading) |
+| `functions/src/signup.js` | Creates accounts (bot check, limit on the number of accounts) |
 | `functions/src/clean.js` | Runs once a day (deletes files that nothing uses) |
 | `scripts/` | Creates the Appwrite tables and deploys the functions |
 | `deploy/`, `Dockerfile` | Serves the interface |
