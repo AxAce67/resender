@@ -6,9 +6,10 @@ import { isSignupOpen } from "../../lib/signup";
 import { Brand, Mark } from "../components/brand";
 import { LanguageSwitch } from "../components/language-switch";
 import { Flow } from "../landing/flow";
+import { Demo } from "../landing/demo";
 import { Globe } from "../landing/globe";
 import { ResendLogo } from "../landing/resend-logo";
-import { UndoToast, Vignettes } from "../landing/vignettes";
+import { Vignettes } from "../landing/vignettes";
 import { lang, t } from "../../lib/i18n";
 
 const SOURCE = "https://github.com/AxAce67/resender";
@@ -19,34 +20,6 @@ const nav = [
   ["#start", t.landing.nav.start],
   ["#compare", t.landing.nav.compare],
   ["#faq", t.landing.nav.faq]
-];
-
-const showcase = [
-  {
-    image: "compose",
-    alt: t.landing.write.alt,
-    title: t.landing.write.title,
-    text: t.landing.write.text,
-    points: [t.landing.write.point1, t.landing.write.point2, t.landing.write.point3]
-  },
-  {
-    image: "search",
-    alt: t.landing.search.alt,
-    title: t.landing.search.title,
-    text: t.landing.search.text,
-    points: [t.landing.search.point1, t.landing.search.point2, t.landing.search.point3]
-  }
-];
-
-const shortcuts = [
-  ["j / k", t.landing.keys.nextPrevious],
-  ["e", t.landing.keys.archive],
-  ["b", t.landing.keys.snooze],
-  ["s", t.landing.keys.star],
-  ["r / a / f", t.landing.keys.reply],
-  ["c", t.landing.keys.compose],
-  ["⌘K", t.common.findAction],
-  ["/", t.landing.keys.search]
 ];
 
 const steps: Array<[string, string, string]> = [
@@ -147,38 +120,56 @@ function Screenshot({ name, alt, width, height, className, isFirst = false }: Sc
   );
 }
 
-type SectionProps = { id?: string; title: string; lead?: ReactNode; isTinted?: boolean; children: ReactNode };
+type SectionProps = {
+  id?: string;
+  title: string;
+  lead?: ReactNode;
+  tone?: "plain" | "tinted" | "black";
+  children: ReactNode;
+};
 
-function Section({ id, title, lead, isTinted = false, children }: SectionProps) {
+const tones = { plain: "", tinted: "bg-canvas", black: "on-dark bg-black text-ink" };
+
+function Section({ id, title, lead, tone = "plain", children }: SectionProps) {
   return (
-    <section id={id} className={isTinted ? "bg-canvas" : undefined}>
-      <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
-        <h2 className="text-[1.65rem] leading-snug font-bold sm:text-4xl sm:leading-tight">
-          {title.split("|").map((phrase) => (
-            <span key={phrase} className="inline-block">
-              {phrase}
-            </span>
-          ))}
-        </h2>
-        {lead && <p className="mt-5 max-w-2xl text-base leading-8 text-muted">{lead}</p>}
+    <section id={id} className={`scroll-mt-16 ${tones[tone]}`}>
+      <div className="mx-auto max-w-6xl px-5 py-18 sm:px-8 sm:py-28">
+        <Heading title={title} />
+        {lead && <p className="mt-4 max-w-3xl text-base leading-8 text-pretty text-muted sm:text-lg">{lead}</p>}
         {children}
       </div>
     </section>
   );
 }
 
-function EntryButton() {
+const Heading = ({ title }: { title: string }) => (
+  <h2 className="text-[1.75rem] leading-snug font-bold text-pretty sm:text-[2.75rem] sm:leading-tight">
+    <Phrases text={title} />
+  </h2>
+);
+
+/** Line breaks are preferred at each "|" */
+const Phrases = ({ text }: { text: string }) =>
+  text.split("|").map((phrase) => (
+    <span key={phrase} className="inline-block">
+      {phrase}
+    </span>
+  ));
+
+function useEntry() {
   const { user } = useAuth();
-  const entry = user
-    ? { to: "/inbox", label: t.landing.openInbox }
-    : isSignupOpen
-      ? { to: "/signup", label: t.landing.createAccount }
-      : { to: "/login", label: t.common.logIn };
+  if (user) return { to: "/inbox", label: t.landing.openInbox };
+  return isSignupOpen ? { to: "/signup", label: t.landing.createAccount } : { to: "/login", label: t.common.logIn };
+}
+
+function EntryButtons({ className = "" }: { className?: string }) {
+  const { user } = useAuth();
+  const entry = useEntry();
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className={`flex flex-wrap items-center gap-3 ${className}`}>
       <Link
         to={entry.to}
-        className="btn h-12 border-transparent bg-white px-7 text-base font-bold text-black hover:bg-white/90"
+        className="btn h-13 border-transparent bg-white px-8 text-base font-bold text-black hover:bg-white/90"
       >
         {entry.label}
       </Link>
@@ -186,7 +177,7 @@ function EntryButton() {
         href={SOURCE}
         target="_blank"
         rel="noreferrer"
-        className="btn h-12 border-white/35 bg-transparent px-5 text-base text-white hover:bg-white/10"
+        className="btn h-13 border-white/35 bg-transparent px-6 text-base text-white hover:bg-white/10"
       >
         {t.landing.source}
         <ArrowUpRight size={17} aria-hidden />
@@ -198,149 +189,108 @@ function EntryButton() {
 
 export function LandingPage() {
   const { user } = useAuth();
+  const entry = useEntry();
 
   return (
     <div className="relative min-h-dvh bg-surface">
-      <header className="on-dark absolute inset-x-0 top-0 z-20 text-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-5 sm:px-8">
-          <Brand />
-          <nav aria-label={t.landing.onThisPage} className="ml-auto hidden gap-6 text-sm text-white/75 lg:flex">
+      <header className="on-dark sticky top-0 z-30 border-b border-white/10 bg-black text-white">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-5 sm:px-8">
+          <a href="#top" className="flex">
+            <Brand />
+          </a>
+          <nav aria-label={t.landing.onThisPage} className="mr-4 ml-auto hidden gap-6 text-sm text-white/75 lg:flex">
             {nav.map(([href, label]) => (
-              <a key={href} href={href} className="hover:text-white">
+              <a key={href} href={href} className="py-2 hover:text-white">
                 {label}
               </a>
             ))}
           </nav>
+          {!user && isSignupOpen && (
+            <Link
+              to="/login"
+              className="btn ml-auto border-transparent bg-transparent px-3 text-white hover:bg-white/10 lg:ml-0"
+            >
+              {t.common.logIn}
+            </Link>
+          )}
           <Link
-            to={user ? "/inbox" : "/login"}
-            className="btn ml-auto border-white/35 bg-transparent text-white hover:bg-white/10 lg:ml-0"
+            to={entry.to}
+            className={`btn border-transparent bg-white font-semibold text-black hover:bg-white/90 lg:ml-0 ${
+              user || !isSignupOpen ? "ml-auto" : "hidden sm:inline-flex"
+            }`}
           >
-            {user ? t.common.inbox : t.common.logIn}
+            {user ? t.common.inbox : entry.label}
           </Link>
         </div>
       </header>
 
       <main>
-        <div className="on-dark overflow-x-clip bg-linear-to-b from-black from-[calc(100%-9rem)] to-transparent to-[calc(100%-9rem)] text-white">
-          <div className="mx-auto max-w-6xl px-5 pt-26 sm:px-8 lg:pt-20">
-            <div className="grid items-center lg:grid-cols-[1.05fr_1fr]">
+        <div id="top" className="scroll-mt-16 overflow-x-clip bg-black text-white">
+          <div className="mx-auto max-w-6xl px-5 pt-10 pb-20 sm:px-8 sm:pb-28 lg:pt-0">
+            <div className="on-dark grid items-center lg:h-[37rem] lg:grid-cols-[1.1fr_1fr]">
               <div className="relative z-10">
-                <h1 className="text-[2.35rem] leading-[1.18] font-bold sm:text-6xl sm:leading-[1.12]">
+                <h1 className="text-[2.6rem] leading-[1.15] font-bold sm:text-7xl sm:leading-[1.1]">
                   {t.landing.heroTitle.split("|").map((phrase, index) => (
                     <span key={phrase} className={index ? "inline-block" : "block"}>
                       {phrase}
                     </span>
                   ))}
                 </h1>
-                <p className="mt-6 max-w-xl text-base leading-8 text-white/85 sm:text-lg sm:leading-9">
+                <p className="mt-6 max-w-lg text-base leading-8 text-white/85 sm:text-lg sm:leading-9">
                   {t.landing.heroText}
                 </p>
-                <div className="mt-8">
-                  <EntryButton />
-                </div>
-                <p className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-white/75">
-                  <ResendLogo kind="wordmark" on="dark" className="h-6" />
-                  {t.landing.heroNeeds}
-                </p>
-                <p className="mt-4 text-sm leading-6 text-white">{t.common.unofficial}</p>
+                <EntryButtons className="mt-7" />
+                <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                  {t.landing.facts.map((fact) => (
+                    <li key={fact} className="flex items-center gap-1.5">
+                      <Check size={16} strokeWidth={2.5} aria-hidden />
+                      {fact}
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <Globe className="mx-auto mt-4 w-full max-w-md lg:mt-0 lg:-mr-28 lg:w-[calc(100%+9rem)] lg:max-w-none" />
+              <Globe className="mx-auto mt-2 -mb-6 w-full max-w-md lg:my-0 lg:-mr-24 lg:w-[calc(100%+7rem)] lg:max-w-none" />
             </div>
-            <div className="relative mt-4 hidden sm:block lg:-mt-6">
-              <Screenshot
-                name="app"
-                alt={t.landing.heroAlt}
-                width={1280}
-                height={760}
-                isFirst
-                className="rounded-xl border border-line shadow-2xl"
-              />
+            <div className="relative z-10 mb-10 flex flex-wrap items-center justify-between gap-x-10 gap-y-4 border-y border-white/20 py-5 text-sm leading-6 sm:mb-14">
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <ResendLogo kind="wordmark" on="dark" className="h-6" />
+                {t.landing.heroNeeds}
+              </p>
+              <p>{t.common.unofficial}</p>
             </div>
-            <div className="mx-auto mt-2 max-w-72 sm:hidden">
-              <Screenshot
-                name="phone"
-                alt={t.landing.heroPhoneAlt}
-                width={390}
-                height={780}
-                isFirst
-                className="rounded-3xl border border-line shadow-2xl"
-              />
-            </div>
+            <Demo />
           </div>
         </div>
 
         <Section id="how" title={t.landing.how.title} lead={t.landing.how.lead}>
           <Flow />
-          <p className="mx-auto mt-14 max-w-2xl text-sm leading-7 text-muted">{t.landing.how.storage}</p>
+          <p className="mt-6 text-sm leading-7 text-muted">{t.landing.how.storage}</p>
         </Section>
 
-        <Section id="features" isTinted title={t.landing.featuresTitle}>
-          <div className="mt-14 space-y-20 sm:space-y-28">
-            {showcase.map(({ image, alt, title, text, points }, index) => (
-              <div
-                key={image}
-                className={`grid items-center gap-8 lg:gap-14 ${index % 2 ? "lg:grid-cols-[2fr_3fr]" : "lg:grid-cols-[3fr_2fr]"}`}
-              >
-                <div className={`relative ${index % 2 ? "lg:order-2" : ""}`}>
-                  <Screenshot
-                    name={image}
-                    alt={alt}
-                    width={964}
-                    height={640}
-                    className="rounded-xl border border-line shadow-lg"
-                  />
-                  {image === "compose" && <UndoToast />}
-                </div>
-                <div>
-                  <h3 className="text-xl leading-snug font-bold sm:text-2xl">{title}</h3>
-                  <p className="mt-4 text-base leading-8 text-muted">{text}</p>
-                  <ul className="mt-5 space-y-2 text-sm leading-7">
-                    {points.map((point) => (
-                      <li key={point} className="flex gap-2.5">
-                        <Check size={17} aria-hidden className="mt-1.5 shrink-0 text-ink" />
-                        {point}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            ))}
-          </div>
-
+        <Section id="features" tone="tinted" title={t.landing.featuresTitle}>
           <Vignettes />
-
-          <div className="mt-20 hidden border-t border-line pt-12 sm:mt-28 sm:block">
-            <h3 className="text-xl font-bold sm:text-2xl">{t.landing.keys.title}</h3>
-            <dl className="mt-6 grid gap-x-10 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-              {shortcuts.map(([key, label]) => (
-                <div key={key} className="flex items-center gap-3">
-                  <dt className="shrink-0 rounded-md border border-line bg-surface px-2.5 py-1 font-mono text-sm whitespace-nowrap">
-                    {key}
-                  </dt>
-                  <dd className="text-sm">{label}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
         </Section>
 
         <Section id="start" title={t.landing.start.title} lead={t.landing.start.lead}>
           <div className="mt-12 grid items-start gap-14 lg:grid-cols-2">
             <ol className="space-y-8">
               {steps.map(([where, title, text], index) => (
-                <li key={title} className="grid grid-cols-[2.5rem_1fr] gap-x-3">
-                  <span aria-hidden className="text-3xl leading-none font-bold text-ink tabular-nums">
+                <li key={title} className="grid grid-cols-[2.5rem_1fr] gap-x-4">
+                  <span
+                    aria-hidden
+                    className="flex size-10 items-center justify-center rounded-full bg-ink text-lg font-bold text-surface"
+                  >
                     {index + 1}
                   </span>
                   <div>
-                    <h3 className="text-lg leading-snug font-bold">{title}</h3>
-                    <p className="mt-1 text-xs font-semibold text-muted">{t.landing.start.where(where)}</p>
-                    <p className="mt-2 text-sm leading-7 text-muted">{text}</p>
+                    <h3 className="text-xl leading-snug font-bold">{title}</h3>
+                    <p className="mt-1 text-sm font-semibold text-muted">{t.landing.start.where(where)}</p>
+                    <p className="mt-2 text-base leading-7 text-muted">{text}</p>
                   </div>
                 </li>
               ))}
             </ol>
-            <figure className="lg:sticky lg:top-8">
+            <figure className="lg:sticky lg:top-24">
               <Screenshot
                 name="settings"
                 alt={t.landing.start.alt}
@@ -353,9 +303,25 @@ export function LandingPage() {
           </div>
         </Section>
 
+        <Section tone="black" title={t.landing.safety.title}>
+          <ul className="mt-12 grid gap-x-10 gap-y-9 sm:grid-cols-2 sm:gap-y-12 lg:grid-cols-3">
+            {safety.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="grid grid-cols-[2.5rem_1fr] sm:block">
+                <Icon size={26} strokeWidth={1.7} aria-hidden className="row-span-2" />
+                <h3 className="text-lg font-bold sm:mt-4">{title}</h3>
+                <p className="mt-2 text-[0.9375rem] leading-7 text-muted">{text}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-12 text-sm">
+            <Link to="/privacy" className="underline underline-offset-4">
+              {t.landing.safety.policy}
+            </Link>
+          </p>
+        </Section>
+
         <Section
           id="compare"
-          isTinted
           title={t.landing.compare.title}
           lead={
             <>
@@ -399,47 +365,36 @@ export function LandingPage() {
           <p className="mt-4 text-xs leading-6 text-muted">{t.landing.compare.source}</p>
         </Section>
 
-        <Section title={t.landing.safety.title}>
-          <ul className="mt-12 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-            {safety.map(({ icon: Icon, title, text }) => (
-              <li key={title}>
-                <Icon size={26} strokeWidth={1.7} aria-hidden />
-                <h3 className="mt-4 font-bold">{title}</h3>
-                <p className="mt-2 text-sm leading-7 text-muted">{text}</p>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-12 text-sm">
-            <Link to="/privacy" className="underline underline-offset-4">
-              {t.landing.safety.policy}
-            </Link>
-          </p>
-        </Section>
-
-        <Section id="faq" isTinted title={t.landing.faq.title}>
-          <div className="mt-10 max-w-3xl divide-y divide-line border-y border-line">
-            {faq.map(([question, answer]) => (
-              <details key={question} className="group border-line">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-bold [&::-webkit-details-marker]:hidden">
-                  {question}
-                  <ArrowDown
-                    size={18}
-                    aria-hidden
-                    className="shrink-0 text-muted transition-transform group-open:rotate-180"
-                  />
-                </summary>
-                <p className="pb-6 text-sm leading-7 text-muted">{answer}</p>
-              </details>
-            ))}
+        <section id="faq" className="scroll-mt-16 bg-canvas">
+          <div className="mx-auto grid max-w-6xl gap-x-12 gap-y-8 px-5 py-18 sm:px-8 sm:py-28 lg:grid-cols-[1fr_2fr]">
+            <Heading title={t.landing.faq.title} />
+            <div className="divide-y divide-line border-y border-line">
+              {faq.map(([question, answer]) => (
+                <details key={question} className="group border-line">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-base font-bold sm:text-lg [&::-webkit-details-marker]:hidden">
+                    {question}
+                    <ArrowDown
+                      size={18}
+                      aria-hidden
+                      className="shrink-0 text-muted transition-transform group-open:rotate-180"
+                    />
+                  </summary>
+                  <p className="pb-6 text-base leading-8 text-muted">{answer}</p>
+                </details>
+              ))}
+            </div>
           </div>
-        </Section>
+        </section>
 
-        <div className="bg-black">
-          <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-20">
-            <p className="mb-7 text-2xl leading-snug font-bold text-white sm:text-4xl sm:leading-tight">
-              {t.landing.closing}
+        <div className="overflow-hidden bg-black text-center">
+          <div className="relative z-10 mx-auto max-w-6xl px-5 pt-20 sm:px-8 sm:pt-28">
+            <p className="mb-8 text-3xl leading-snug font-bold text-white sm:text-5xl sm:leading-tight">
+              <Phrases text={t.landing.closing} />
             </p>
-            <EntryButton />
+            <EntryButtons className="justify-center" />
+          </div>
+          <div className="relative mt-2 h-60 sm:h-96">
+            <Globe className="absolute top-0 left-1/2 w-120 -translate-x-1/2 sm:w-3xl" />
           </div>
         </div>
       </main>

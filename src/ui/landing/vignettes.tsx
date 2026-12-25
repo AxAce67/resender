@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { Bell, CircleAlert, Clock, Inbox, ShieldAlert, Undo2 } from "lucide-react";
+import { Bell, CircleAlert, Clock, Inbox, Paperclip, Search as SearchIcon, ShieldAlert, Undo2 } from "lucide-react";
 import { t } from "../../lib/i18n";
 import { Mark } from "../components/brand";
 
 const text = t.landing.small;
-const sheet = "w-full max-w-72 rounded-xl border border-line bg-surface shadow-md";
+const tiles = t.landing.tiles;
+const sheet = "w-full max-w-sm rounded-xl border border-line bg-surface shadow-md";
 
 const Boxes = () => (
   <ul className={`${sheet} p-2 text-sm`}>
@@ -86,40 +87,118 @@ const Notice = () => (
   </div>
 );
 
-const items: Array<{ picture: ReactNode; title: string; text: string }> = [
-  { picture: <Boxes />, title: text.boxesTitle, text: text.boxesText },
-  { picture: <Snooze />, title: text.snoozeTitle, text: text.snoozeText },
-  { picture: <Rule />, title: text.rulesTitle, text: text.rulesText },
-  { picture: <Bounce />, title: text.bounceTitle, text: text.bounceText },
-  { picture: <Spam />, title: text.spamTitle, text: text.spamText },
-  { picture: <Notice />, title: text.noticeTitle, text: text.noticeText }
+const Undo = () => (
+  <div className="relative w-full max-w-xl pb-6">
+    <div className="rounded-xl border border-line bg-surface p-5 text-sm shadow-md sm:p-6">
+      <p className="flex items-center gap-3 border-b border-line pb-3">
+        <span className="text-muted">{t.common.to}</span>
+        <span className="rounded-full border border-line px-3 py-1">{tiles.undoTo}</span>
+      </p>
+      <p className="border-b border-line py-3 text-base font-semibold">{tiles.undoSubject}</p>
+      <p className="pt-4 pb-5 leading-7">{tiles.undoBody}</p>
+      <p className="inline-flex items-center gap-2 rounded-lg bg-hover px-3 py-2 text-xs">
+        <Paperclip size={14} />
+        {tiles.undoFile}
+      </p>
+    </div>
+    <p className="absolute right-3 bottom-0 flex items-center gap-5 rounded-xl bg-white px-5 py-3.5 text-sm text-black sm:right-6 sm:text-base">
+      {text.sending}
+      <span className="flex items-center gap-1.5 font-bold">
+        <Undo2 size={17} />
+        {text.undo}
+      </span>
+    </p>
+  </div>
+);
+
+const Search = () => (
+  <div className="w-full max-w-xl">
+    <p className="flex h-12 items-center gap-3 rounded-xl border-2 border-ink bg-surface px-4 text-base">
+      <SearchIcon size={18} className="text-muted" />
+      {tiles.searchWord}
+      <span className="-ml-2.5 h-5 w-0.5 bg-ink" />
+    </p>
+    <ul className="mt-3 rounded-xl border border-line bg-surface p-2 text-sm shadow-md">
+      {tiles.searchFound.map(([name, before, after, count], index) => (
+        <li key={name} className={`flex items-center gap-3 rounded-lg px-3 py-3 ${index ? "" : "bg-selected"}`}>
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-hover font-semibold">
+            {name[0]}
+          </span>
+          <span className="min-w-0">
+            <span className="block font-semibold">
+              {name} <span className="font-normal text-muted">{count}</span>
+            </span>
+            <span className="block truncate">
+              {before}
+              <mark className="rounded-xs bg-ink px-0.5 text-surface">{tiles.searchWord}</mark>
+              {after}
+            </span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
+const shortcuts = [
+  ["j k", t.landing.keys.nextPrevious],
+  ["e", t.landing.keys.archive],
+  ["r", t.common.reply],
+  ["c", t.landing.keys.compose],
+  ["b", t.landing.keys.snooze],
+  ["/", t.landing.keys.search]
+];
+const Keys = () => (
+  <ul className="grid w-full max-w-md grid-cols-2 gap-x-6 gap-y-3 text-sm">
+    {shortcuts.map(([key, label]) => (
+      <li key={key} className="flex items-center gap-3">
+        <kbd className="flex h-10 min-w-10 shrink-0 items-center justify-center rounded-lg border border-b-3 border-line bg-surface px-2.5 font-mono text-base">
+          {key}
+        </kbd>
+        {label}
+      </li>
+    ))}
+  </ul>
+);
+
+const items: Array<{ picture: ReactNode; title: string; text?: string; className: string; isBlack?: boolean }> = [
+  {
+    picture: <Undo />,
+    title: tiles.undoTitle,
+    text: tiles.undoText,
+    className: "sm:col-span-2 lg:col-span-4",
+    isBlack: true
+  },
+  { picture: <Boxes />, title: text.boxesTitle, text: text.boxesText, className: "lg:col-span-2" },
+  { picture: <Snooze />, title: text.snoozeTitle, text: text.snoozeText, className: "lg:col-span-2" },
+  {
+    picture: <Search />,
+    title: tiles.searchTitle,
+    text: tiles.searchText,
+    className: "sm:col-span-2 lg:col-span-4"
+  },
+  { picture: <Rule />, title: text.rulesTitle, text: text.rulesText, className: "lg:col-span-2" },
+  { picture: <Bounce />, title: text.bounceTitle, text: text.bounceText, className: "lg:col-span-2" },
+  { picture: <Spam />, title: text.spamTitle, text: text.spamText, className: "lg:col-span-2" },
+  { picture: <Notice />, title: text.noticeTitle, text: text.noticeText, className: "lg:col-span-3" },
+  { picture: <Keys />, title: t.landing.keys.title, className: "hidden sm:flex sm:col-span-2 lg:col-span-3" }
 ];
 
 export function Vignettes() {
   return (
-    <ul className="mt-24 grid gap-x-6 gap-y-12 sm:mt-32 sm:grid-cols-2 lg:grid-cols-3">
-      {items.map(({ picture, title, text }) => (
-        <li key={title}>
-          <div aria-hidden className="flex h-44 items-center justify-center rounded-2xl bg-hover px-5 sm:h-52">
+    <ul className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-6">
+      {items.map(({ picture, title, text, className, isBlack }) => (
+        <li
+          key={title}
+          className={`flex flex-col rounded-3xl border p-5 sm:p-8 ${isBlack ? "on-dark border-white/15 bg-black text-ink" : "border-line bg-surface"} ${className}`}
+        >
+          <h3 className="text-xl leading-snug font-bold sm:text-2xl sm:leading-snug">{title}</h3>
+          {text && <p className="mt-2 max-w-xl text-base leading-7 text-muted">{text}</p>}
+          <div aria-hidden className="flex flex-1 items-center justify-center pt-7">
             {picture}
           </div>
-          <h3 className="mt-5 text-lg font-bold">{title}</h3>
-          <p className="mt-2 text-sm leading-7 text-muted">{text}</p>
         </li>
       ))}
     </ul>
   );
 }
-
-export const UndoToast = () => (
-  <p
-    aria-hidden
-    className="absolute right-4 -bottom-5 flex items-center gap-4 rounded-xl bg-ink px-4 py-3 text-sm text-surface shadow-lg sm:right-8"
-  >
-    {t.landing.small.sending}
-    <span className="flex items-center gap-1.5 font-bold">
-      <Undo2 size={15} />
-      {t.landing.small.undo}
-    </span>
-  </p>
-);

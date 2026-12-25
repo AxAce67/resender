@@ -560,6 +560,81 @@ export const en: Messages = {
     discardShort: "Discard"
   },
   landing: {
+    demo: {
+      label: "Resender sample inbox",
+      lead: "Try it here, without signing up.",
+      note: "These are sample emails. Nothing you reply is actually sent.",
+      receive: "Receive an email",
+      reset: "Start over",
+      back: "Back to the list",
+      toInbox: "Move to inbox",
+      archived: "Archived",
+      snoozed: "Back tomorrow at 8:00",
+      movedBack: "Moved to inbox",
+      sent: "Sent",
+      empty: "No email here.",
+      choose: "Choose an email to read it here.",
+      you: "You",
+      replyFrom: "Reply from you@example.com",
+      replyBody: "Reply text",
+      replyText: "Thank you for your message. I’ll check and get back to you.",
+      send: "Send",
+      mails: {
+        meeting: {
+          name: "Sam Carter",
+          address: "sam@example.net",
+          subject: "Meeting next week",
+          body: [
+            "Hi,",
+            "How about Tuesday at 14:00 for our meeting next week?",
+            "If that doesn’t work for you, please suggest another time."
+          ]
+        },
+        order: {
+          name: "Maria Lopez",
+          address: "maria@example.org",
+          subject: "Delivery address for my order",
+          body: ["Hi, I placed an order the other day.", "Can I still change the delivery address to my office?"]
+        },
+        feedback: {
+          name: "Emma Wilson",
+          address: "emma@design.example",
+          subject: "Feedback on the new landing page",
+          body: ["Looks great overall!", "I left a few small notes on the mobile layout."]
+        },
+        code: {
+          name: "Harbor Books",
+          address: "info@shop.example",
+          subject: "Your order has shipped",
+          body: ["Thank you for your order.", "It shipped today and should arrive tomorrow afternoon."]
+        },
+        arriving: {
+          name: "Noah Kim",
+          address: "noah@example.com",
+          subject: "Could you send me a quote?",
+          body: [
+            "Hello, my name is Noah.",
+            "I found your site and would like to know what a project like mine would cost."
+          ]
+        }
+      }
+    },
+    facts: ["Free, no ads", "Open source", "Works on phones"],
+    tiles: {
+      undoTitle: "Undo within 6 seconds of sending",
+      undoText: "The email goes back to your drafts. Unfinished emails are saved automatically, attachments included.",
+      undoTo: "Sam Carter",
+      undoSubject: "Slides for our meeting",
+      undoBody: "Hi Sam, here are the slides. Could you check the dates on page 3 first?",
+      undoFile: "meeting-slides.pdf",
+      searchTitle: "Search that finds the whole conversation",
+      searchText: "Search by subject, text, sender, date or attachments. Replies are grouped into one conversation.",
+      searchWord: "meeting",
+      searchFound: [
+        ["Sam Carter", "Notes from our ", " last week", "3"],
+        ["Alex", "Slides for our ", "", "2"]
+      ]
+    },
     nav: {
       how: "How it works",
       features: "Features",
@@ -570,63 +645,44 @@ export const en: Messages = {
     how: {
       receiving: "Receiving",
       other: "Sender or recipient",
-      receive1: "Someone sends an email to your domain",
-      receive2: "Accepts the email and announces it with a webhook",
-      receive3: "Fetches the text and attachments and shows them in your inbox",
+      receive1: "Sends an email to your domain",
+      receive2: "Accepts it and tells Resender",
+      receive3: "Shows it in your inbox",
       sending: "Sending",
-      send1: "Hands your email to Resend with your API key",
-      send2: "Delivers it from your verified domain",
-      send3: "They receive it in their usual mail app",
-      title: "Resend delivers. Resender is where you read and write.",
-      lead: "Resend lets developers send and receive email through an API. Resender is an interface on top of it: all delivery happens through your own Resend account.",
+      send1: "You write and press Send",
+      send2: "Delivers it from your domain",
+      send3: "Gets it in their usual mail app",
+      title: "Resend delivers.| Resender is where you read and write.",
+      lead: "Resend sends and receives email through an API. Resender is the interface on top of it.",
       storage:
         "Email that arrives is also stored in Resender, so you can still read it after Resend’s retention period ends (30 days on Free, Pro and Scale as of December 2026)."
-    },
-    write: {
-      alt: "The compose page with recipients, subject, body and an attachment filled in",
-      title: "Unfinished emails and mistaken sends can be recovered",
-      text: "Your draft is saved with its attachments whenever you pause. After you press Send, you have 6 seconds to undo it and return to the draft.",
-      point1: "Write a reply below the conversation while you read it",
-      point2: "Reply from the address the email was sent to",
-      point3: "Schedule an email, or cancel one you scheduled"
     },
     small: {
       sending: "Sending",
       undo: "Undo",
       boxesTitle: "A mailbox per address",
-      boxesText:
-        "Use a different address for each purpose, each with its own unread count, sender name and signature. Or read them all together.",
+      boxesText: "Use an address for each purpose, each with its own sender name and signature.",
       snoozeTitle: "Snooze",
-      snoozeText: "Hide email you don’t need to read yet. It returns to your inbox as unread at the time you choose.",
+      snoozeText: "Hide an email now and get it back at the time you choose.",
       evening: ["This evening", "18:00"],
       tomorrow: ["Tomorrow morning", "8:00"],
       monday: ["Next Monday morning", "8:00"],
       rulesTitle: "Labels and rules",
-      rulesText: "Choose a sender or words in the subject. Matching email gets a label and can skip your inbox.",
+      rulesText: "Matching email gets a label as it arrives.",
       ruleFrom: "From",
       ruleThen: "Label",
       ruleLabel: "Work",
       bounceTitle: "Know when email isn’t delivered",
-      bounceText:
-        "Get an alert when an email doesn’t arrive, for example because of a typo. Fix the address and send it again.",
+      bounceText: "Get an alert, fix the address and send it again.",
       bounced: "Not delivered",
       sendAgain: "Fix the address and resend",
       spamTitle: "Spam detection",
-      spamText:
-        "Email that fails sender authentication (DMARC) or shows several warning signs is kept apart, and you can see why.",
+      spamText: "Suspicious email is kept apart, and you can see why.",
       spamReason: "It uses a well-known company’s name, but the address doesn’t belong to it.",
       noticeTitle: "Notifications when it’s closed",
       noticeText: "Hear about new email even after you close the tab, on your phone too.",
       noticeFrom: "Sam Carter",
       noticeSubject: "Meeting next week"
-    },
-    search: {
-      alt: "Search results for “meeting” next to the conversation that was found",
-      title: "Find past conversations as a whole",
-      text: "Search by words in the subject, sender, recipient or body. Replies are grouped into one conversation, so you can read what came before and after.",
-      point1: "Filter by sender, recipient, date and attachments",
-      point2: "New email appears without reloading",
-      point3: "Works on phones, with light and dark modes"
     },
     keys: {
       nextPrevious: "Next / previous email",
@@ -643,13 +699,12 @@ export const en: Messages = {
       step1Text: "Set Permission to “Full access”. A sending-only key can’t receive mail.",
       step2: "Paste the key and enter the address you want",
       step2Text:
-        "Just type something like shop@example.com. Resender adds the domain to Resend and turns on receiving for you. If the domain is already used for other mail, you get a warning and a suggested subdomain before anything changes.",
+        "Type something like shop@example.com. Resender adds the domain to Resend and turns on receiving for you.",
       dnsPlace: "your domain’s DNS settings",
       step3: "Add the DNS records",
-      step3Text:
-        "The records for sending and receiving are listed together, ready to copy. Checking continues on its own, and you can close the page and come back later.",
+      step3Text: "All the records you need are listed together. Copy them over, and checking continues on its own.",
       step4: "Choose a sender name and send a test email",
-      step4Text: "After you set a name and signature, send yourself an email and watch it arrive.",
+      step4Text: "Send yourself an email and watch it arrive. That’s it.",
       title: "How to connect to Resend",
       lead: "The app guides you one step at a time. DNS changes can take a while to appear.",
       where: (place: string) => `In ${place}`,
@@ -682,8 +737,7 @@ export const en: Messages = {
     },
     safety: {
       key: "API key",
-      keyText:
-        "Stored encrypted and never shown again after you save it. It is used only inside the server to send and receive.",
+      keyText: "Stored encrypted and never shown again after you save it.",
       mail: "Your mail",
       mailText:
         "Emails and attachments are stored on Resender’s server. Other users can’t read them. Unlike the API key, the contents are not individually encrypted. Deleting your account deletes all of it, though encrypted backups keep a copy for up to about 13 months.",
@@ -739,11 +793,8 @@ export const en: Messages = {
     createAccount: "Create account",
     onThisPage: "On this page",
     heroTitle: "Use Resend like|your everyday mail app.",
-    heroText:
-      "Resender is a web mail client that works with Resend, the email delivery service. Add your own API key to read mail for your domain in the browser and reply from that domain.",
+    heroText: "Web mail for your own domain. Add your Resend API key, then read and reply to email in the browser.",
     heroNeeds: "account and your own domain required.",
-    heroAlt: "The inbox, with a list of emails on the left and the selected conversation on the right",
-    heroPhoneAlt: "The inbox on a phone",
     featuresTitle: "Made for everyday email",
     closing: "Read the mail that reaches Resend, here.",
     logoOwner: "The Resend logo belongs to Resend."

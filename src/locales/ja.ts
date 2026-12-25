@@ -552,6 +552,81 @@ export const ja = {
     discardShort: "破棄"
   },
   landing: {
+    demo: {
+      label: "Resenderの見本",
+      lead: "登録しなくても、ここで試せます。",
+      note: "見本のメールです。返信しても、実際には送信されません。",
+      receive: "メールを1通受け取る",
+      reset: "最初に戻す",
+      back: "一覧に戻る",
+      toInbox: "受信トレイに戻す",
+      archived: "アーカイブしました",
+      snoozed: "明日の朝8:00に戻します",
+      movedBack: "受信トレイに戻しました",
+      sent: "送信しました",
+      empty: "メールはありません。",
+      choose: "メールを選ぶと、ここに表示します。",
+      you: "あなた",
+      replyFrom: "you@example.com から返信",
+      replyBody: "返信の本文",
+      replyText: "ご連絡ありがとうございます。確認して、折り返しご連絡します。",
+      send: "送信",
+      mails: {
+        meeting: {
+          name: "佐藤 健",
+          address: "sato@example.net",
+          subject: "来週の打ち合わせについて",
+          body: [
+            "お世話になっております。佐藤です。",
+            "来週の打ち合わせですが、火曜の14時からでいかがでしょうか。",
+            "ご都合が悪ければ、別の時間をお知らせください。"
+          ]
+        },
+        order: {
+          name: "高橋 美咲",
+          address: "takahashi@example.org",
+          subject: "注文した商品の届け先について",
+          body: ["先日注文した高橋です。", "届け先を職場に変更したいのですが、まだ間に合いますか？"]
+        },
+        feedback: {
+          name: "Emma Wilson",
+          address: "emma@design.example",
+          subject: "Feedback on the new landing page",
+          body: ["Looks great overall!", "I left a few small notes on the mobile layout."]
+        },
+        code: {
+          name: "山本書店",
+          address: "info@shop.example",
+          subject: "ご注文の商品を発送しました",
+          body: ["ご注文ありがとうございます。", "本日、商品を発送しました。明日の午後にお届けする予定です。"]
+        },
+        arriving: {
+          name: "田中 直子",
+          address: "tanaka@example.com",
+          subject: "お見積もりのお願い",
+          body: [
+            "はじめまして、田中と申します。",
+            "サイトを拝見しました。制作をお願いした場合の費用を教えていただけますか？"
+          ]
+        }
+      }
+    },
+    facts: ["無料、広告なし", "コードを公開", "スマートフォン対応"],
+    tiles: {
+      undoTitle: "送ったあとも、6秒は取り消せる",
+      undoText: "取り消すと下書きに戻ります。書きかけのメールも、添付ファイルごと自動で保存します。",
+      undoTo: "佐藤 健",
+      undoSubject: "打ち合わせの資料をお送りします",
+      undoBody: "佐藤さん、資料をお送りします。3ページ目の日程だけ、先にご確認ください。",
+      undoFile: "打ち合わせ資料.pdf",
+      searchTitle: "会話ごと見つかる検索",
+      searchText: "件名、本文、差出人、期間、添付の有無で探せます。返信は1つの会話にまとまります。",
+      searchWord: "打ち合わせ",
+      searchFound: [
+        ["佐藤 健", "来週の", "について", "3"],
+        ["Aki", "", "の資料をお送りします", "2"]
+      ]
+    },
     nav: {
       how: "仕組み",
       features: "機能",
@@ -563,59 +638,43 @@ export const ja = {
       receiving: "届くとき",
       other: "相手",
       receive1: "あなたのドメイン宛てにメールを送る",
-      receive2: "メールを受け取り、Webhookで知らせる",
-      receive3: "本文と添付を取り込み、受信トレイに表示する",
+      receive2: "受け取って、Resenderに知らせる",
+      receive3: "受信トレイに表示する",
       sending: "送るとき",
-      send1: "書いたメールを、あなたのAPIキーでResendに渡す",
-      send2: "検証済みのドメインから配送する",
+      send1: "書いて、送信ボタンを押す",
+      send2: "あなたのドメインから配送する",
       send3: "いつものメールアプリで受け取る",
       title: "届けるのはResend、|読み書きするのはResender",
-      lead: "Resendは、メールの送受信をAPIで行える開発者向けのサービスです。Resenderはその上で動く画面で、メールの配送はすべてあなたのResendアカウントが行います。",
+      lead: "Resendは、メールの送受信をAPIで行うサービスです。Resenderは、その上で動く画面です。",
       storage:
-        "届いたメールはResenderにも保存します。Resend側の保存期間（2026年12月時点でFree、Pro、Scaleは30日）を過ぎても、Resenderで読み返せます。"
-    },
-    write: {
-      alt: "メールの作成画面。宛先、件名、本文、添付ファイルが入力されている",
-      title: "書きかけも、送り間違いも、やり直せる",
-      text: "入力が止まるたびに、添付ファイルごと下書きを保存します。送信ボタンを押したあとも6秒間は取り消せて、下書きに戻ります。",
-      point1: "会話を見たまま、その下に返信を書ける",
-      point2: "相手が送ってきたアドレスから、そのまま返信",
-      point3: "日時を決めて送る予約送信と、その取り消し"
+        "届いたメールはResenderにも保存するので、Resend側の保存期間（2026年12月時点でFree、Pro、Scaleは30日）を過ぎても読み返せます。"
     },
     small: {
       sending: "送信しています",
       undo: "取り消す",
       boxesTitle: "アドレスごとの受信箱",
-      boxesText: "用途ごとにアドレスを分け、未読数、差出人の名前、署名も別々にできます。まとめて読むこともできます。",
+      boxesText: "用途ごとにアドレスを分け、差出人名と署名も別々にできます。",
       snoozeTitle: "スヌーズ",
-      snoozeText: "今は読まないメールを受信トレイから隠し、決めた時刻に未読で戻します。",
+      snoozeText: "今は読まないメールを隠し、決めた時刻に戻します。",
       evening: ["今日の夕方", "18:00"],
       tomorrow: ["明日の朝", "8:00"],
       monday: ["来週の月曜の朝", "8:00"],
       rulesTitle: "ラベルと自動振り分け",
-      rulesText: "差出人や件名の言葉を決めておくと、届いたときにラベルを付け、受信トレイから外せます。",
+      rulesText: "条件に合うメールに、届いたときラベルを付けます。",
       ruleFrom: "差出人に",
       ruleThen: "ラベル",
       ruleLabel: "開発",
       bounceTitle: "届かなかったら知らせる",
-      bounceText: "宛先の間違いなどで届かなかったメールを通知します。アドレスを直して、そのまま送り直せます。",
+      bounceText: "届かなかったメールを通知し、宛先を直して送り直せます。",
       bounced: "届きませんでした",
       sendAgain: "宛先を直して送り直す",
       spamTitle: "迷惑メールの判定",
-      spamText: "差出人の認証（DMARC）に通らないメールや、怪しい点が重なったメールを分け、その理由も表示します。",
+      spamText: "怪しいメールを分け、その理由も表示します。",
       spamReason: "有名な会社の名前ですが、その会社のアドレスではありません。",
       noticeTitle: "閉じていても届く通知",
-      noticeText: "ブラウザのタブを閉じていても、新しいメールを知らせます。スマートフォンにも対応しています。",
+      noticeText: "タブを閉じていても、新しいメールを知らせます。スマートフォンにも届きます。",
       noticeFrom: "佐藤 美咲",
       noticeSubject: "来週の打ち合わせについて"
-    },
-    search: {
-      alt: "「打ち合わせ」の検索結果と、見つかった会話の画面",
-      title: "過去のやり取りを、会話ごと見つける",
-      text: "件名、差出人、宛先、本文の言葉で探せます。返信は1つの会話にまとまるので、見つけたメールの前後もそのまま読めます。",
-      point1: "差出人、宛先、期間、添付の有無で絞り込める検索",
-      point2: "新着は開いたままの画面に表示",
-      point3: "スマートフォンとダークモードに対応"
     },
     keys: {
       nextPrevious: "次 / 前のメール",
@@ -629,16 +688,14 @@ export const ja = {
     },
     start: {
       step1: "APIキーを作る",
-      step1Text: "Permissionは「Full access」にします。送信だけのキーでは、メールを受け取れません。",
+      step1Text: "Permissionは「Full access」にします。送信だけのキーでは受信できません。",
       step2: "キーを貼り、使いたいアドレスを入れる",
-      step2Text:
-        "shop@example.com のように入れるだけです。Resendへのドメインの追加と受信の設定は、Resenderが代わりに行います。別のメールで使用中のドメインなら、変更する前に警告し、サブドメインを提案します。",
+      step2Text: "shop@example.com のように入れると、Resendへのドメインの追加と受信の設定まで自動で行います。",
       dnsPlace: "ドメインの管理画面",
       step3: "DNSレコードを登録する",
-      step3Text:
-        "送信用と受信用をまとめて表示するので、コピーして登録します。確認は自動で続き、途中で閉じても再開できます。",
+      step3Text: "必要なレコードをまとめて表示します。コピーして登録すると、確認は自動で続きます。",
       step4: "差出人を決めて、テストメールを送る",
-      step4Text: "名前と署名を決めたら、自分宛てに1通送り、届くまでを画面で確かめられます。",
+      step4Text: "自分宛てに1通送り、届くまでを画面で確かめて完了です。",
       title: "Resendとつなぐ手順",
       lead: "画面の案内どおりに、1つずつ進めます。DNSの反映には時間がかかることがあります。",
       where: (place: string) => `${place}で行う`,
@@ -671,7 +728,7 @@ export const ja = {
     },
     safety: {
       key: "APIキー",
-      keyText: "暗号化して保存し、登録後は画面にも表示しません。送受信のときだけサーバーの中で使います。",
+      keyText: "暗号化して保存し、登録後は画面にも表示しません。",
       mail: "届いたメール",
       mailText:
         "メールと添付ファイルは、Resenderのサーバーに保存します。ほかの利用者からは読めません。本文には、APIキーのような個別の暗号化はしていません。アカウントを削除すると、すべて消えます（暗号化したバックアップには、最長で約13か月残ります）。",
@@ -727,12 +784,10 @@ export const ja = {
     onThisPage: "ページ内",
     heroTitle: "Resendを、|いつもの|メールアプリに。",
     heroText:
-      "Resenderは、メール配信サービス「Resend」につないで使う日本語のWebメールです。自分のAPIキーを登録すると、独自ドメインに届いたメールをブラウザで読み、そのドメインから返信できます。",
+      "独自ドメインに届くメールを、ブラウザで読んで返信できるWebメールです。ResendのAPIキーを登録して使います。",
     heroNeeds: "のアカウントと、自分のドメインが必要です。",
-    heroAlt: "受信トレイの画面。左にメールの一覧、右に選んだ会話が表示されている",
-    heroPhoneAlt: "スマートフォンの受信トレイの画面",
     featuresTitle: "毎日のメールに使う機能",
-    closing: "Resendに届くメールを、ここで読む。",
+    closing: "Resendに届くメールを、|ここで読む。",
     logoOwner: "ResendのロゴはResendのものです。"
   },
   login: {
