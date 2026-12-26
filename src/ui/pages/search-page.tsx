@@ -2,9 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
-import { searchEmails, searchLimit } from "../../lib/mail";
+import { searchEmails } from "../../lib/mail";
 import { useMailboxes } from "../../lib/mailboxes";
 import { describeFilters, hasSearch, readSearch, searchPath } from "../../lib/search";
+import { keepSameList, usePaging } from "../../lib/use-paging";
 import { MailWorkspace } from "../components/mail-workspace";
 import { t } from "../../lib/i18n";
 
@@ -15,20 +16,22 @@ export function SearchPage() {
   const filters = readSearch(searchParams);
   const isActive = hasSearch(filters);
   const key = searchPath(filters);
+  const { limit, showMore } = usePaging(key);
+  const queryKey = ["emails", user?.id, "search", key, limit];
   const query = useQuery({
-    queryKey: ["emails", user?.id, "search", key],
+    queryKey,
+    placeholderData: keepSameList(queryKey),
     enabled: Boolean(user && isActive),
-    queryFn: () => searchEmails(user!.id, filters, new URLSearchParams(window.location.search).get("open"))
+    queryFn: () => searchEmails(user!.id, filters, new URLSearchParams(window.location.search).get("open"), limit)
   });
   const chips = describeFilters(filters, mailboxes);
-  const isCut = query.data?.length === searchLimit;
 
   return (
     <MailWorkspace
       key={key}
       title={filters.text ? t.searchPage.titleFor(filters.text) : isActive ? t.searchPage.title : t.common.search}
       note={
-        (chips.length > 0 || isCut) && (
+        chips.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-5 py-2.5 text-xs">
             {chips.map(({ label, rest }) => (
               <Link
@@ -41,7 +44,6 @@ export function SearchPage() {
                 <X size={13} className="shrink-0" />
               </Link>
             ))}
-            {isCut && <p className="w-full text-muted">{t.searchPage.limited(searchLimit)}</p>}
           </div>
         )
       }
@@ -52,6 +54,8 @@ export function SearchPage() {
       error={query.error}
       expandMails
       onRefresh={() => void query.refetch()}
+      onMore={query.isPlaceholderData || (query.data?.length ?? 0) >= limit ? showMore : undefined}
+      isLoadingMore={query.isPlaceholderData}
     />
   );
 }

@@ -8,6 +8,7 @@ import { emptyFolder, listFolder, listLabeled, listStarred, refreshAfterDeleting
 import { notify } from "../../lib/notify";
 import { useMailboxes } from "../../lib/mailboxes";
 import { isSetupPostponed, resumePath } from "../../lib/setup";
+import { keepSameList, usePaging } from "../../lib/use-paging";
 import { useResendConfig } from "../../lib/use-resend-config";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { MailboxSelect } from "../components/mailbox-select";
@@ -65,15 +66,18 @@ export function MailboxPage({ folder: fixedFolder }: { folder?: string }) {
   const mailboxId = mailboxes.find(({ id }) => id === searchParams.get("box"))?.id ?? "";
   const folder = fixedFolder ?? "label";
   const { config, canReceive } = useResendConfig();
+  const { limit, showMore } = usePaging(folder + labelId + mailboxId);
+  const queryKey = ["emails", user?.id, folder, labelId, mailboxId, limit];
   const query = useQuery({
-    queryKey: ["emails", user?.id, folder, labelId, mailboxId],
+    queryKey,
+    placeholderData: keepSameList(queryKey),
     enabled: Boolean(user),
     queryFn: () =>
       folder === "label"
-        ? listLabeled(user!.id, labelId, mailboxId)
+        ? listLabeled(user!.id, labelId, mailboxId, limit)
         : folder === "starred"
-          ? listStarred(user!.id, mailboxId)
-          : listFolder(user!.id, folder, mailboxId),
+          ? listStarred(user!.id, mailboxId, limit)
+          : listFolder(user!.id, folder, mailboxId, limit),
     refetchInterval: 60_000
   });
   const mails = (query.data ?? []).filter((mail) => {
@@ -131,6 +135,8 @@ export function MailboxPage({ folder: fixedFolder }: { folder?: string }) {
       isFetching={query.isFetching}
       error={query.error}
       onRefresh={() => void query.refetch()}
+      onMore={query.isPlaceholderData || (query.data?.length ?? 0) >= limit ? showMore : undefined}
+      isLoadingMore={query.isPlaceholderData}
     />
   );
 }

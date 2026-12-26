@@ -14,6 +14,7 @@ import {
   fillMessageId,
   findByMessageIds,
   getRowOrNull,
+  htmlToText,
   makeSnippet,
   readOnly,
   resend,
@@ -51,7 +52,14 @@ function verifySignature(rawBody, headers, secret, now = Date.now()) {
   });
 }
 
-const messageIds = (value) => value.match(/<[^<>\s]+>/g) ?? [];
+// Values longer than their column would make every retry fail, and the email would never arrive
+const MAX_ADDRESS = 512;
+const MAX_ID = 998;
+const MAX_LINE = 16_000;
+const MAX_SEARCH = 100_000;
+const messageIds = (value) => (value.match(/<[^<>\s]+>/g) ?? []).filter((id) => id.length <= MAX_ID);
+const fit = (address) => (address.length <= MAX_ADDRESS ? address : bareAddress(address).slice(0, MAX_ADDRESS));
+const addressList = (list) => (list ?? []).map((address) => fit(String(address)));
 
 async function fetchJson(apiKey, path) {
   const result = await resend(apiKey, path);
@@ -191,6 +199,8 @@ export default async ({ req, res, log, error }) => {
         : { folder, is_read: false, labels: [] };
     const date = email.created_at ?? new Date().toISOString();
     const sizes = attachments.map((item) => Number(item.size) || 0).filter((bytes) => bytes <= MAX_FILE_BYTES);
+    const searchText =
+      email.text || !email.html ? null : htmlToText(email.html).replace(/\s+/g, " ").trim().slice(0, MAX_SEARCH);
     const save = async () => {
       for (const attachment of attachments) await saveAttachment({ db, storage }, userId, rowId, attachment);
       // The account may have been deleted in the meantime
@@ -204,25 +214,30 @@ export default async ({ req, res, log, error }) => {
           data: {
             user_id: userId,
             resend_id: emailId,
-            message_id: email.message_id || null,
+            message_id: email.message_id?.length <= MAX_ID ? email.message_id || null : null,
             thread_id: threadId ?? rowId,
             in_reply_to: inReplyTo,
             references,
-            from_address: from,
-            to_addresses: email.to ?? [],
-            cc_addresses: email.cc ?? [],
-            bcc_addresses: email.bcc ?? [],
-            delivered_to: email.received_for ?? [],
+            from_address: fit(from),
+            to_addresses: addressList(email.to),
+            cc_addresses: addressList(email.cc),
+            bcc_addresses: addressList(email.bcc),
+            delivered_to: addressList(email.received_for),
+            reply_to: addressList(email.reply_to),
             mailboxes: mailboxIds(
               readMailboxes(config),
               [email.received_for, email.to, email.cc, email.bcc].flatMap((list) => list ?? [])
             ),
-            recipients: [email.to, email.cc].flatMap((list) => list ?? []).join(", "),
-            subject: email.subject ?? "",
+            recipients: [email.to, email.cc]
+              .flatMap((list) => list ?? [])
+              .join(", ")
+              .slice(0, MAX_LINE),
+            subject: (email.subject ?? "").slice(0, MAX_LINE),
             snippet: makeSnippet(email.text, email.html),
             text_body: email.text || null,
             html_body: email.html || null,
-            size: byteSize(email.text, email.html),
+            search_text: searchText,
+            size: byteSize(email.text, email.html, searchText),
             ...sorted,
             auth_result: authResult,
             spam_reason,
@@ -236,7 +251,7 @@ export default async ({ req, res, log, error }) => {
       );
       return true;
     };
-    const total = sizes.reduce((sum, bytes) => sum + bytes, byteSize(email.text, email.html));
+    const total = sizes.reduce((sum, bytes) => sum + bytes, byteSize(email.text, email.html, searchText));
     if (!(await withSpace(db, userId, total, save))) return res.json({ ignored: true });
     log(`Saved ${rowId}`);
     if (sorted.folder === "inbox" && !sorted.is_read) {

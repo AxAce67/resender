@@ -142,6 +142,8 @@ function toEmail(id: string, text: MailText, detail: Details, mailboxes: Mailbox
     from_address: isSent ? own : text.from,
     to_addresses: [isSent ? text.from : own],
     cc_addresses: [],
+    bcc_addresses: [],
+    reply_to: [],
     delivered_to: null,
     subject: text.subject,
     snippet: snippetOf(body),

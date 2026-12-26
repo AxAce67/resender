@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { Fragment, lazy, Suspense, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
@@ -83,6 +83,13 @@ function Message({ email, startsOpen }: { email: Email; startsOpen: boolean }) {
   const [isOpen, setIsOpen] = useState(startsOpen || !email.is_read);
   const from = parseAddress(email.from_address);
   const scheduledFor = pendingSchedule(email);
+  const people: Array<[string, string[]]> = [
+    [t.common.from, [email.from_address]],
+    [t.reader.replyTo, email.reply_to ?? []],
+    [t.common.to, email.to_addresses],
+    ["Cc", email.cc_addresses],
+    ["Bcc", email.bcc_addresses ?? []]
+  ];
   const names = (list: string[]) => list.map((item) => parseAddress(item).name).join(", ");
 
   return (
@@ -107,6 +114,9 @@ function Message({ email, startsOpen }: { email: Email; startsOpen: boolean }) {
               {formatListDate(email.date)}
             </time>
           </span>
+          {isOpen && from.name !== from.address && (
+            <span className="mt-0.5 block text-xs wrap-anywhere text-muted sm:hidden">{from.address}</span>
+          )}
           <span className="mt-0.5 block truncate text-xs text-muted">
             {isOpen
               ? t.reader.recipients(
@@ -119,6 +129,21 @@ function Message({ email, startsOpen }: { email: Email; startsOpen: boolean }) {
       </button>
       {isOpen && (
         <div className="px-5 pb-6 sm:pr-8 sm:pl-20">
+          <details className="-mt-2 mb-3 text-xs text-muted">
+            <summary className="w-fit cursor-pointer py-1 hover:text-ink">{t.reader.details}</summary>
+            <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-lg bg-canvas p-3 leading-5">
+              {people
+                .filter(([, list]) => list.length > 0)
+                .map(([label, list]) => (
+                  <Fragment key={label}>
+                    <dt>{label}</dt>
+                    <dd className="wrap-anywhere text-ink">{list.join(", ")}</dd>
+                  </Fragment>
+                ))}
+              <dt>{t.reader.date}</dt>
+              <dd className="text-ink">{formatFullDate(email.date)}</dd>
+            </dl>
+          </details>
           <MailCaution email={email} />
           {scheduledFor && <ScheduledNotice email={email} until={scheduledFor} />}
           <DeliveryStatus email={email} />
@@ -158,11 +183,20 @@ export function Reader({
   const actions = useMailActions();
   const [searchParams, setSearchParams] = useSearchParams();
   const threadId = mails[0].thread_id;
-  const { data, isLoading, error } = useQuery({
+  const {
+    data: thread,
+    isLoading,
+    error
+  } = useQuery({
     queryKey: ["thread", user?.id, threadId],
     enabled: Boolean(user),
     queryFn: () => listThread(user!.id, threadId)
   });
+  // A forged reply in Spam must not look like part of the conversation, or receive the answer
+  const data = thread?.filter(
+    (email) => (email.folder !== "trash" && email.folder !== "spam") || mails.some((mail) => mail.$id === email.$id)
+  );
+  const hiddenCount = (thread?.length ?? 0) - (data?.length ?? 0);
   const last = data?.at(-1);
   const [isDeleting, setIsDeleting] = useState(false);
   const isStarred = mails.some((mail) => mail.is_starred);
@@ -347,6 +381,7 @@ export function Reader({
               {t.reader.bodyFailed} {toErrorMessage(error)}
             </p>
           )}
+          {hiddenCount > 0 && <p className="px-5 pb-3 text-xs text-muted sm:px-8">{t.reader.hidden(hiddenCount)}</p>}
           {data?.map((email) => (
             <Message
               key={email.$id}

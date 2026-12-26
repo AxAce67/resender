@@ -8,7 +8,8 @@ export const ja = {
     badLink: "リンクが無効か、有効期限が切れています。もう一度メールを送信してください。",
     tooManyAttempts: "試行回数が多すぎます。しばらく待ってからやり直してください。",
     noSmtp: "メール送信が設定されていないため、送信できませんでした。",
-    connection: "通信に失敗しました。接続を確認してやり直してください。"
+    connection: "通信に失敗しました。接続を確認してやり直してください。",
+    reconnecting: "サーバーに接続できません。接続を確認してください。つながると自動で表示します。"
   },
   bounceReasons: {
     address: "このアドレスは見つかりませんでした。打ち間違いがないか確かめてください。",
@@ -288,6 +289,7 @@ export const ja = {
     senderFailed: (reason: string) => `差出人の指定を保存できませんでした: ${reason}`,
     archived: "アーカイブしました",
     trashed: "ゴミ箱に移動しました",
+    cancelFirst: "予約送信のメールは移していません。メールを開いて、先に予約を取り消してください",
     snoozed: (time: string) => `${time}に受信トレイへ戻します`,
     ownMail: "自分が送ったメールは、迷惑メールにできません",
     markedSpam: "迷惑メールに移し、差出人をブロックしました",
@@ -432,7 +434,8 @@ export const ja = {
     rowAction: (subject: string, action: string) => `「${subject}」を${action}`,
     mail: "メール",
     unreadCount: (n: number) => `未読 ${n}件`,
-    empty: "メールを選ぶと、ここに表示されます。"
+    empty: "メールを選ぶと、ここに表示されます。",
+    showMore: "さらに表示"
   },
   mailboxForm: {
     name: "受信箱の名前",
@@ -463,6 +466,10 @@ export const ja = {
     canceling: "取り消し中...",
     cancelSchedule: "予約を取り消す",
     recipients: (to: string, cc: string) => `宛先: ${to}${cc}`,
+    details: "詳細",
+    replyTo: "返信先",
+    date: "日時",
+    hidden: (n: number) => `この会話のうち${n}通は、ゴミ箱か迷惑メールにあります。`,
     back: "一覧に戻る",
     restoreShort: "戻す",
     moreActions: "その他の操作",
@@ -831,7 +838,6 @@ export const ja = {
     titleFor: (text: string) => `「${text}」の検索結果`,
     title: "検索結果",
     removeFilter: (label: string) => `条件「${label}」を外す`,
-    limited: (n: number) => `新しい${n}通までを表示しています。`,
     noResults: "一致するメールはありません。言葉を短くするか、条件を減らしてみてください。",
     start: "上の検索欄に、件名、差出人、宛先、本文の言葉を入力してください。"
   },

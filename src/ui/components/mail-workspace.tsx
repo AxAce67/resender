@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Archive,
   Clock,
@@ -36,6 +36,9 @@ type MailWorkspaceProps = {
   isFetching: boolean;
   error: unknown;
   onRefresh: () => void;
+  /** Set while there may be older emails to load */
+  onMore?: () => void;
+  isLoadingMore?: boolean;
   empty: ReactNode;
   note?: ReactNode;
   expandMails?: boolean;
@@ -58,6 +61,8 @@ export function MailWorkspace({
   isFetching,
   error,
   onRefresh,
+  onMore,
+  isLoadingMore = false,
   empty,
   note,
   expandMails = false
@@ -115,14 +120,26 @@ export function MailWorkspace({
     setCursor(visible.indexOf(item));
   }
 
-  const markRead = useEffectEvent(() => {
-    const unread = opened?.mails.filter((mail) => !mail.is_read);
-    if (unread?.length) void actions.update(unread, { is_read: true });
-  });
   const openedId = opened?.id;
+  const openedMails = opened?.mails.map((mail) => mail.$id).join();
+  // Each email is marked only once, so that "mark as unread" on the open conversation stays
+  const seen = useRef(new Set<string>());
+  const markRead = useEffectEvent(() => {
+    if (document.visibilityState !== "visible") return;
+    const fresh = opened?.mails.filter((mail) => !seen.current.has(mail.$id)) ?? [];
+    fresh.forEach((mail) => seen.current.add(mail.$id));
+    const unread = fresh.filter((mail) => !mail.is_read);
+    if (unread.length) void actions.update(unread, { is_read: true });
+  });
+  useEffect(() => seen.current.clear(), [openedId]);
+  // Also for a reply that arrives while the conversation is open
   useEffect(() => {
-    if (openedId) markRead();
-  }, [openedId]);
+    if (!openedId) return;
+    const read = () => markRead();
+    read();
+    document.addEventListener("visibilitychange", read);
+    return () => document.removeEventListener("visibilitychange", read);
+  }, [openedId, openedMails]);
 
   function toggle(id: string) {
     const next = new Set(selected);
@@ -408,6 +425,13 @@ export function MailWorkspace({
               </ul>
             </section>
           ))}
+          {onMore && (
+            <div className="px-5 py-4 text-center">
+              <button onClick={onMore} disabled={isLoadingMore} className="btn">
+                {isLoadingMore ? t.common.loading : t.mailList.showMore}
+              </button>
+            </div>
+          )}
         </div>
       </section>
 

@@ -10,7 +10,8 @@ export const en: Messages = {
     badLink: "This link is invalid or has expired. Request a new email and try again.",
     tooManyAttempts: "Too many attempts. Wait a while and try again.",
     noSmtp: "We couldn’t send the email because email sending isn’t set up.",
-    connection: "Connection failed. Check your network and try again."
+    connection: "Connection failed. Check your network and try again.",
+    reconnecting: "Can’t reach the server. Check your network. This page continues as soon as it connects."
   },
   bounceReasons: {
     address: "This address wasn’t found. Check it for typos.",
@@ -295,6 +296,7 @@ export const en: Messages = {
     senderFailed: (reason: string) => `Couldn’t save the sender setting: ${reason}`,
     archived: "Archived",
     trashed: "Moved to Trash",
+    cancelFirst: "Scheduled emails were not moved. Open the email and cancel its schedule first",
     snoozed: (time: string) => `Returns to your inbox on ${time}`,
     ownMail: "You can’t mark your own email as spam",
     markedSpam: "Moved to Spam and blocked the sender",
@@ -439,7 +441,8 @@ export const en: Messages = {
     rowAction: (subject: string, action: string) => `${action}: “${subject}”`,
     mail: "Email",
     unreadCount: (n: number) => `${n} unread`,
-    empty: "Select an email to read it here."
+    empty: "Select an email to read it here.",
+    showMore: "Show more"
   },
   mailboxForm: {
     name: "Mailbox name",
@@ -471,6 +474,13 @@ export const en: Messages = {
     canceling: "Canceling...",
     cancelSchedule: "Cancel schedule",
     recipients: (to: string, cc: string) => `To: ${to}${cc}`,
+    details: "Details",
+    replyTo: "Reply to",
+    date: "Date",
+    hidden: (n: number) =>
+      n === 1
+        ? "1 email in this conversation is in Trash or Spam."
+        : `${n} emails in this conversation are in Trash or Spam.`,
     back: "Back to list",
     restoreShort: "Move back",
     moreActions: "More actions",
@@ -841,7 +851,6 @@ export const en: Messages = {
     titleFor: (text: string) => `Results for “${text}”`,
     title: "Search results",
     removeFilter: (label: string) => `Remove filter “${label}”`,
-    limited: (n: number) => `Showing the newest ${n} emails.`,
     noResults: "No matching email. Try a shorter word or fewer filters.",
     start: "Type words from the subject, sender, recipient or body in the search box above."
   },
@@ -882,7 +891,7 @@ export const en: Messages = {
     sendingReady: "Sending works. Receiving still needs to be set up.",
     dnsUnfinished: "DNS setup isn’t finished.",
     statusFailed: "Couldn’t load the status:",
-    title: "Resend connection",
+    title: "Connection to Resend",
     changeKey: "Change API key",
     keySet: "Your API key is saved.",
     save: "Save",
@@ -996,7 +1005,7 @@ export const en: Messages = {
     delete: (condition: string) => `Delete rule: ${condition}`
   },
   settingsSections: {
-    connection: "Resend connection",
+    connection: "Connection",
     mailboxes: "Mailboxes and senders",
     templates: "Templates",
     filters: "Rules",
@@ -1110,7 +1119,7 @@ export const en: Messages = {
     doneLead: (domain: string) => `You can send and receive email on ${domain}.`,
     statusFailed: "Couldn’t check the status",
     statusFailedLead: "Check your API key and the domain you added.",
-    openConnection: "Open Resend connection",
+    openConnection: "Open connection settings",
     enableTitle: (domain: string) => `Turn on receiving for ${domain}`,
     enableLead:
       "This adds the domain and a webhook to Resend and turns on receiving. Your current mail isn’t affected until you change your DNS.",

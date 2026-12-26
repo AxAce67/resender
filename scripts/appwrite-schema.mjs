@@ -57,10 +57,14 @@ const tables = [
       // The actual delivery address (received_for). With Bcc or forwarding, "to" does not show your address
       varchar("delivered_to", 512, array),
       varchar("mailboxes", 16, array),
+      // Where the sender wants replies to go, if not to from_address
+      varchar("reply_to", 512, array),
       text("subject"),
       varchar("snippet", 256),
       mediumtext("text_body"),
       mediumtext("html_body"),
+      // The words of an email that has only HTML, so that search finds it
+      mediumtext("search_text"),
       varchar("folder", 36, required),
       bool("is_read"),
       bool("is_starred"),

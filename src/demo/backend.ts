@@ -159,6 +159,7 @@ export async function connectDemo() {
   function send(body: {
     to: string[];
     cc?: string[];
+    bcc?: string[];
     subject: string;
     text: string;
     html?: string;
@@ -177,6 +178,8 @@ export async function connectDemo() {
       from_address: mailbox.senderName ? `${mailbox.senderName} <${address}>` : address,
       to_addresses: body.to,
       cc_addresses: body.cc ?? [],
+      bcc_addresses: body.bcc ?? [],
+      reply_to: [],
       delivered_to: null,
       subject: body.subject,
       snippet: snippetOf(body.text),

@@ -31,6 +31,8 @@ export type Email = EmailSummary & {
   message_id: string | null;
   in_reply_to: string | null;
   cc_addresses: string[];
+  bcc_addresses: string[] | null;
+  reply_to: string[] | null;
   delivered_to: string[] | null;
   text_body: string | null;
   html_body: string | null;
@@ -112,11 +114,11 @@ export async function hasReceived(userId: string, subject: string) {
   return rows.length > 0;
 }
 
-export function listFolder(userId: string, folder: string, mailboxId: string) {
-  return listSummaries(userId, [Query.equal("folder", folder), ...inMailbox(mailboxId)], 200);
+export function listFolder(userId: string, folder: string, mailboxId: string, limit: number) {
+  return listSummaries(userId, [Query.equal("folder", folder), ...inMailbox(mailboxId)], limit);
 }
 
-export function listStarred(userId: string, mailboxId: string) {
+export function listStarred(userId: string, mailboxId: string, limit: number) {
   return listSummaries(
     userId,
     [
@@ -125,11 +127,11 @@ export function listStarred(userId: string, mailboxId: string) {
       Query.notEqual("folder", "spam"),
       ...inMailbox(mailboxId)
     ],
-    200
+    limit
   );
 }
 
-export function listLabeled(userId: string, labelId: string, mailboxId: string) {
+export function listLabeled(userId: string, labelId: string, mailboxId: string, limit: number) {
   return listSummaries(
     userId,
     [
@@ -138,13 +140,11 @@ export function listLabeled(userId: string, labelId: string, mailboxId: string) 
       Query.notEqual("folder", "spam"),
       ...inMailbox(mailboxId)
     ],
-    200
+    limit
   );
 }
 
-export const searchLimit = 100;
-
-export function searchEmails(userId: string, filters: SearchFilters, keepThreadId: string | null) {
+export function searchEmails(userId: string, filters: SearchFilters, keepThreadId: string | null, limit: number) {
   const { text, from, to, after, before, hasFile, isUnread, mailboxId } = filters;
   const queries = text
     .split(/\s+/)
@@ -152,7 +152,9 @@ export function searchEmails(userId: string, filters: SearchFilters, keepThreadI
     .slice(0, 8)
     .map((word) =>
       Query.or(
-        ["subject", "from_address", "recipients", "text_body", "snippet"].map((column) => Query.contains(column, word))
+        ["subject", "from_address", "recipients", "text_body", "search_text", "snippet"].map((column) =>
+          Query.contains(column, word)
+        )
       )
     );
   if (from) queries.push(Query.contains("from_address", from));
@@ -168,7 +170,7 @@ export function searchEmails(userId: string, filters: SearchFilters, keepThreadI
     const unread = Query.equal("is_read", false);
     queries.push(keepThreadId ? Query.or([unread, Query.equal("thread_id", keepThreadId)]) : unread);
   }
-  return listSummaries(userId, [...queries, ...inMailbox(mailboxId), Query.notEqual("folder", "spam")], searchLimit);
+  return listSummaries(userId, [...queries, ...inMailbox(mailboxId), Query.notEqual("folder", "spam")], limit);
 }
 
 export async function listContacts(userId: string) {
@@ -198,12 +200,12 @@ export async function listThread(userId: string, threadId: string) {
     queries: [
       Query.equal("user_id", userId),
       Query.equal("thread_id", threadId),
-      Query.orderAsc("date"),
+      Query.orderDesc("date"),
       Query.limit(100)
     ],
     total: false
   });
-  return rows;
+  return rows.reverse();
 }
 
 export async function listAttachments(emailIds: string[]) {

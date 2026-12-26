@@ -152,7 +152,7 @@ function buildDraft(
   }
 
   const others = (list: string[]) => list.filter((address) => bareAddress(address) !== ownAddress);
-  const primary = isOwn ? email.to_addresses : [email.from_address];
+  const primary = isOwn ? email.to_addresses : email.reply_to?.length ? email.reply_to : [email.from_address];
   const to = mode === "replyAll" && !isOwn ? [...primary, ...others(email.to_addresses)] : primary;
   return {
     ...emptyDraft,
@@ -492,7 +492,19 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
           </button>
         </div>
       ) : (
-        <h1 className="shrink-0 px-5 pt-5 pb-2 text-xl font-bold sm:px-8">{titles[draft.kind]}</h1>
+        <div className="flex shrink-0 items-center justify-between pt-3 pr-3 pb-1 pl-5 sm:pr-6 sm:pl-8">
+          <h1 className="text-xl font-bold">{titles[draft.kind]}</h1>
+          <button
+            type="button"
+            onClick={onLeave}
+            disabled={isLeaving}
+            aria-label={t.common.close}
+            title={t.common.close}
+            className="icon-btn"
+          >
+            <X size={19} />
+          </button>
+        </div>
       )}
 
       <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-5 ${isInline ? "max-h-96" : "sm:px-8"}`}>
@@ -504,7 +516,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
             )}
             <span className="mr-auto flex min-w-0 items-center">
               {mailbox.local ? (
-                <span className="shrink-0">{mailbox.local}</span>
+                <span className="min-w-6 truncate">{mailbox.local}</span>
               ) : (
                 <input
                   aria-label={t.composer.localPart}
@@ -514,10 +526,10 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
                   maxLength={64}
                   autoCapitalize="none"
                   spellCheck={false}
-                  className="field-sizing-content h-12 max-w-48 min-w-6 bg-transparent outline-hidden placeholder:text-ink"
+                  className="field-sizing-content h-12 max-w-48 min-w-6 shrink bg-transparent text-ellipsis outline-hidden placeholder:text-ink"
                 />
               )}
-              <span className="truncate text-muted">@{mailbox.domain}</span>
+              <span className="max-w-[65%] shrink-0 truncate text-muted">@{mailbox.domain}</span>
             </span>
             {mailboxSelect}
           </div>

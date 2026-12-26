@@ -104,7 +104,7 @@ export const senderRowId = (userId, address) => stableId(userId, "sender", addre
 
 export const readOnly = (userId) => [Permission.read(Role.user(userId))];
 
-function htmlToText(html) {
+export function htmlToText(html) {
   const entities = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" };
   return html
     .replace(/<(style|script|head|title)\b[\s\S]*?<\/\1\s*>/gi, " ")

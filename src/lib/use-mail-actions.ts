@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toErrorMessage } from "./appwrite";
 import { isOwnAddress } from "./mailboxes";
 import { formatShortDateTime, parseAddress } from "./format";
-import { labelEmails, updateEmails, type EmailChanges, type EmailSummary } from "./mail";
+import { labelEmails, pendingSchedule, updateEmails, type EmailChanges, type EmailSummary } from "./mail";
 import { notify } from "./notify";
 import { setSenderRule, type SenderRule } from "./senders";
 import { useResendConfig } from "./use-resend-config";
@@ -103,7 +103,12 @@ export function useMailActions() {
           (ids) => labelEmails(ids, id, on)
         ),
       archive: (mails: EmailSummary[]) => move(mails, "archive", t.mailActions.archived),
-      trash: (mails: EmailSummary[]) => move(mails, "trash", t.mailActions.trashed),
+      async trash(mails: EmailSummary[]) {
+        // Resend would still send it, and nothing here would show that
+        const [waiting, others] = [mails.filter(pendingSchedule), mails.filter((mail) => !pendingSchedule(mail))];
+        if (others.length) await move(others, "trash", t.mailActions.trashed);
+        if (waiting.length) notify(t.mailActions.cancelFirst);
+      },
       snooze: (mails: EmailSummary[], until: string) =>
         move(mails, "snoozed", t.mailActions.snoozed(formatShortDateTime(until)), until),
       async markSpam(mails: EmailSummary[]) {

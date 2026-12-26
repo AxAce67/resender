@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { createPath, Link, useLocation, useNavigate, useSearchParams, type Path } from "react-router-dom";
 import { toErrorMessage } from "../../lib/appwrite";
 import { useAuth } from "../../lib/auth-context";
 import { isSignupOpen } from "../../lib/signup";
@@ -31,7 +31,7 @@ export function LoginPage() {
     resolver: zodResolver(schema)
   });
 
-  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
+  const from = (location.state as { from?: Partial<Path> } | null)?.from;
 
   async function onSubmit(values: FormValues) {
     setServerError(null);
@@ -42,7 +42,7 @@ export function LoginPage() {
       return;
     }
 
-    navigate(from ?? "/inbox", { replace: true });
+    navigate(from ? createPath(from) : "/inbox", { replace: true });
   }
 
   return (

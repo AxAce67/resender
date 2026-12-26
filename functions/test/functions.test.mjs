@@ -564,6 +564,36 @@ test("receiving", async (t) => {
     assert.equal(Buffer.from(content).toString(), "hello");
     assert.equal(attachment.filename, "メモ.txt");
   });
+  await t.test("keeps where to reply, makes HTML-only text searchable, and survives overlong values", async () => {
+    const [plain] = await list("emails", alice);
+    assert.deepEqual([plain.reply_to, plain.search_text], [[], "HTML&だけ"]);
+    const long = "x".repeat(1200);
+    resendMock.set("GET /emails/receiving/long", [
+      200,
+      {
+        from: "shop@example.org",
+        reply_to: ["Support <support@example.org>"],
+        to: [`"${long}" <me@mail.example.com>`],
+        cc: [],
+        bcc: [],
+        created_at: "2026-12-01T00:00:00.000Z",
+        subject: "s".repeat(20_000),
+        html: `<p>${"word ".repeat(100)}needle</p>`,
+        text: null,
+        headers: { references: `<${long}@x> <ok@x>` },
+        message_id: `<${long}@x>`,
+        attachments: []
+      }
+    ]);
+    const result = await webhook("long");
+    assert.equal(result.status, 200, result.errors.join());
+    const [email] = await list("emails", alice, Query.contains("search_text", "needle"));
+    assert.deepEqual(email.reply_to, ["Support <support@example.org>"]);
+    assert.deepEqual(email.to_addresses, ["me@mail.example.com"]);
+    assert.deepEqual([email.message_id, email.references], [null, ["<ok@x>"]]);
+    assert.ok(!email.snippet.includes("needle"));
+    await db.deleteRow({ databaseId, tableId: "emails", rowId: email.$id });
+  });
 });
 
 test("sending", async (t) => {

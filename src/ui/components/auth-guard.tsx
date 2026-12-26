@@ -4,11 +4,15 @@ import { useAuth } from "../../lib/auth-context";
 import { t } from "../../lib/i18n";
 
 export function AuthGuard() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, isOffline } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
-    return <div className="p-6 text-sm text-muted">{t.common.loading}</div>;
+    return (
+      <div role="status" className="p-6 text-sm text-muted">
+        {isOffline ? t.errors.reconnecting : t.common.loading}
+      </div>
+    );
   }
 
   if (!user) {
