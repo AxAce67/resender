@@ -1,4 +1,4 @@
-import { Bell } from "lucide-react";
+import { Bell, X } from "lucide-react";
 import { toErrorMessage } from "../../lib/appwrite";
 import { notify } from "../../lib/notify";
 import { useNotifySetup } from "../../lib/notify-setup";
@@ -8,14 +8,12 @@ export function NotifyInvite() {
   const { canInvite, change, closeInvite } = useNotifySetup();
   if (!canInvite && !change.isPending && !change.error) return null;
   return (
-    <section aria-label={t.notifyInvite.label} className="border-b border-line px-5 py-3.5 text-sm">
-      <p className="flex items-center gap-2 font-medium">
-        <Bell size={16} aria-hidden className="shrink-0" />
-        {t.notifyInvite.title}
-      </p>
-      <p className="mt-1 text-xs leading-5 text-muted">{t.notifyInvite.text}</p>
-      {change.error && <p className="mt-2 text-xs leading-5 text-danger">{toErrorMessage(change.error)}</p>}
-      <div className="mt-2.5 flex gap-2">
+    <section aria-label={t.notifyInvite.label} className="border-b border-line py-2 pr-2 pl-5 text-xs">
+      <div className="flex items-center gap-2">
+        <Bell size={15} aria-hidden className="shrink-0 text-muted" />
+        <p className="mr-auto min-w-0" title={t.notifyInvite.text}>
+          {t.notifyInvite.title}
+        </p>
         {!change.error && (
           <button
             disabled={change.isPending}
@@ -24,7 +22,7 @@ export function NotifyInvite() {
                 onSuccess: (setup) => notify(setup?.state === "push" ? t.notifyInvite.on : t.notifyInvite.openOnly)
               })
             }
-            className="btn btn-primary h-8 px-3 text-xs"
+            className="btn h-8 shrink-0 px-3 text-xs"
           >
             {change.isPending ? t.common.settingUp : t.common.turnOn}
           </button>
@@ -35,11 +33,14 @@ export function NotifyInvite() {
             closeInvite();
             change.reset();
           }}
-          className="btn h-8 px-3 text-xs"
+          aria-label={change.error ? t.common.close : t.notifyInvite.notNow}
+          title={change.error ? t.common.close : t.notifyInvite.notNow}
+          className="icon-btn size-8"
         >
-          {change.error ? t.common.close : t.notifyInvite.notNow}
+          <X size={16} />
         </button>
       </div>
+      {change.error && <p className="mt-1 pr-3 leading-5 text-danger">{toErrorMessage(change.error)}</p>}
     </section>
   );
 }

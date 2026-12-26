@@ -216,7 +216,12 @@ export const ja = {
   },
   files: {
     downloadFailed: "ファイルをダウンロードできませんでした。",
-    unsupportedImage: "表示できない形式の画像です。"
+    unsupportedImage: "表示できない形式の画像です。",
+    cannotShow: "このファイルは表示できません。ダウンロードして開いてください。",
+    cut: "（長いため、ここまでを表示しています。続きはダウンロードして確認してください）",
+    preview: (name: string) => `${name}のプレビュー`,
+    previous: "前のファイル",
+    next: "次のファイル"
   },
   dates: {
     upcoming: "これから",
@@ -386,6 +391,8 @@ export const ja = {
     complained: (addresses: string) => `${addresses} が、このメールを迷惑メールとして報告しました。`
   },
   emailContent: {
+    open: "開く",
+    downloadFile: (name: string) => `${name}をダウンロード`,
     showImages: "外部の画像を表示",
     body: "メール本文",
     download: "ダウンロード",
@@ -551,6 +558,7 @@ export const ja = {
     composeMail: "メールを作成"
   },
   draftsPage: {
+    pick: "下書きを選ぶと、ここで続きを書けます。",
     failed: "下書きを取得できませんでした:",
     empty: "書きかけのメールは、自動でここに保存されます。",
     open: (subject: string) => `下書き ${subject}`,

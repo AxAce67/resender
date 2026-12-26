@@ -223,7 +223,12 @@ export const en: Messages = {
   },
   files: {
     downloadFailed: "Couldn’t download the file.",
-    unsupportedImage: "This image format can’t be shown."
+    unsupportedImage: "This image format can’t be shown.",
+    cannotShow: "This file can’t be shown. Download it to open it.",
+    cut: "(This file is long, so only the beginning is shown. Download it to see the rest.)",
+    preview: (name: string) => `Preview of ${name}`,
+    previous: "Previous file",
+    next: "Next file"
   },
   dates: {
     upcoming: "Upcoming",
@@ -393,6 +398,8 @@ export const en: Messages = {
     complained: (addresses: string) => `${addresses} reported this email as spam.`
   },
   emailContent: {
+    open: "Open",
+    downloadFile: (name: string) => `Download ${name}`,
     showImages: "Show external images",
     body: "Email body",
     download: "Download",
@@ -562,6 +569,7 @@ export const en: Messages = {
     composeMail: "Compose email"
   },
   draftsPage: {
+    pick: "Select a draft to keep writing here.",
     failed: "Couldn’t load your drafts:",
     empty: "Emails you start writing are saved here automatically.",
     open: (subject: string) => `Draft: ${subject}`,

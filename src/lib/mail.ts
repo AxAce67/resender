@@ -82,17 +82,15 @@ const summaryColumns = [
 
 const inMailbox = (mailboxId: string) => (mailboxId ? [Query.contains("mailboxes", [mailboxId])] : []);
 
-async function listSummaries(userId: string, queries: string[], limit: number) {
+const newestFirst = [Query.orderDesc("sorted_at")];
+// The next one to return comes first
+const nextFirst = [Query.orderAsc("snoozed_until"), Query.orderDesc("sorted_at")];
+
+async function listSummaries(userId: string, queries: string[], limit: number, order = newestFirst) {
   const { rows } = await db.listRows<EmailSummary>({
     databaseId,
     tableId: "emails",
-    queries: [
-      Query.equal("user_id", userId),
-      ...queries,
-      Query.select(summaryColumns),
-      Query.orderDesc("sorted_at"),
-      Query.limit(limit)
-    ],
+    queries: [Query.equal("user_id", userId), ...queries, Query.select(summaryColumns), ...order, Query.limit(limit)],
     total: false
   });
   return rows;
@@ -115,7 +113,8 @@ export async function hasReceived(userId: string, subject: string) {
 }
 
 export function listFolder(userId: string, folder: string, mailboxId: string, limit: number) {
-  return listSummaries(userId, [Query.equal("folder", folder), ...inMailbox(mailboxId)], limit);
+  const order = folder === "snoozed" ? nextFirst : newestFirst;
+  return listSummaries(userId, [Query.equal("folder", folder), ...inMailbox(mailboxId)], limit, order);
 }
 
 export function listStarred(userId: string, mailboxId: string, limit: number) {

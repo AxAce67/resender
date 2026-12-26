@@ -20,6 +20,7 @@ Live site: https://resender.aki.sh (sign-up is open, up to 100 accounts)
 
 - Receive, send, reply, forward, schedule and undo sending
 - A mailbox per address, labels, rules, snooze and search
+- Preview images, PDFs and text files without downloading them
 - Delivery results, and notifications that arrive while the page is closed
 - Spam detection, sender blocking and newsletter unsubscribe
 - Delete your account together with everything stored for it

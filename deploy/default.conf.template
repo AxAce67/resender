@@ -26,7 +26,7 @@ server {
   gzip_types text/css application/javascript image/svg+xml;
 
   # The mail iframe inherits this CSP. External images are allowed for readers who choose to load them; the message's own CSP blocks them by default
-  add_header Content-Security-Policy "default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self'; connect-src $connect_src; frame-src 'self' https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors $frame_ancestors" always;
+  add_header Content-Security-Policy "default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self'; connect-src $connect_src; frame-src 'self' blob: https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors $frame_ancestors" always;
   add_header X-Content-Type-Options nosniff always;
   add_header Referrer-Policy strict-origin-when-cross-origin always;
   add_header Cache-Control $cache_control always;

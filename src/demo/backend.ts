@@ -48,11 +48,14 @@ function matches(row: Row, { method, attribute, values }: Condition): boolean {
 function select(rows: Row[], queries: string[]) {
   const conditions = queries.map((query) => JSON.parse(query) as Condition);
   const found = rows.filter((row) => conditions.every((condition) => matches(row, condition)));
-  const order = conditions.find(({ method }) => method.startsWith("order"));
-  if (order) {
-    const sign = order.method === "orderDesc" ? -1 : 1;
-    found.sort((a, b) => sign * String(a[order.attribute]).localeCompare(String(b[order.attribute])));
-  }
+  const orders = conditions.filter(({ method }) => method.startsWith("order"));
+  found.sort((a, b) => {
+    for (const { method, attribute } of orders) {
+      const difference = String(a[attribute]).localeCompare(String(b[attribute]));
+      if (difference) return method === "orderDesc" ? -difference : difference;
+    }
+    return 0;
+  });
   const limit = Number(conditions.find(({ method }) => method === "limit")?.values[0] ?? 25);
   return { total: found.length, rows: structuredClone(found.slice(0, limit)) };
 }

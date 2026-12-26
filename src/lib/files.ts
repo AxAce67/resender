@@ -61,3 +61,59 @@ export function loadImage(fileId: string) {
 }
 
 export const rememberImage = (fileId: string, file: File) => images.set(fileId, toDataUrl(file));
+
+export type PreviewKind = "image" | "pdf" | "text";
+
+const extensions: Record<string, PreviewKind> = {
+  png: "image",
+  jpg: "image",
+  jpeg: "image",
+  gif: "image",
+  webp: "image",
+  pdf: "pdf",
+  txt: "text",
+  csv: "text",
+  log: "text",
+  md: "text",
+  json: "text",
+  ics: "text"
+};
+
+/** Android has no viewer, and iPhone and iPad show only the first page. Both open a downloaded PDF properly */
+const canShowPdf = () =>
+  navigator.pdfViewerEnabled && !(navigator.maxTouchPoints > 1 && /iPhone|iPad|Mac/.test(navigator.userAgent));
+
+/** How an attachment can be shown safely, or null. HTML and SVG are left out because they can run scripts */
+export function previewKind(file: { file_id: string | null; filename: string; mime_type: string }) {
+  if (!file.file_id) return null;
+  const type = file.mime_type.toLowerCase().split(";")[0].trim();
+  const extension = file.filename.split(".").at(-1)!.toLowerCase();
+  let kind: PreviewKind | null = extensions[extension] ?? null;
+  if (imageTypes.includes(type)) kind = "image";
+  else if (type === "application/pdf") kind = "pdf";
+  else if (type === "text/plain" || type === "text/csv") kind = "text";
+  return kind === "pdf" && !canShowPdf() ? null : kind;
+}
+
+const MAX_TEXT_BYTES = 1024 * 1024;
+
+function decode(bytes: ArrayBuffer) {
+  for (const encoding of ["utf-8", "shift_jis"]) {
+    try {
+      // The limit may cut a character in half, which "stream" accepts
+      return new TextDecoder(encoding, { fatal: true }).decode(bytes, { stream: true });
+    } catch {
+      // Try the next one
+    }
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+/** Text as a string, and anything else as a file whose type we decide, not the sender */
+export async function loadPreview(fileId: string, kind: PreviewKind): Promise<string | Blob> {
+  const blob = await loadFile(fileId);
+  if (kind === "image") return blob;
+  if (kind === "pdf") return new Blob([blob], { type: "application/pdf" });
+  const text = decode(await blob.slice(0, MAX_TEXT_BYTES).arrayBuffer());
+  return blob.size > MAX_TEXT_BYTES ? `${text}\n\n${t.files.cut}` : text;
+}

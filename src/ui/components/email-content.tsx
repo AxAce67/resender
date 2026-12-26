@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Paperclip } from "lucide-react";
+import { Download, Paperclip } from "lucide-react";
 import { toErrorMessage } from "../../lib/appwrite";
-import { downloadFile } from "../../lib/files";
+import { downloadFile, previewKind } from "../../lib/files";
 import { fillImages, hasFiles, visibleAttachments } from "../../lib/mail-html";
 import { listAttachments, type Attachment, type Email } from "../../lib/mail";
 import { notify } from "../../lib/notify";
 import { formatSize } from "../../lib/format";
 import { t } from "../../lib/i18n";
+import { FilePreview } from "./file-preview";
 
 const REMOTE_IMAGE = /(?:src|srcset|background)\s*=\s*["']?\s*(?:https?:)?\/\/|url\(\s*["']?\s*(?:https?:)?\/\//i;
 
@@ -84,7 +85,7 @@ function HtmlBody({ email, attachments }: { email: Email; attachments: Attachmen
   );
 }
 
-function AttachmentButton({ attachment }: { attachment: Attachment }) {
+function AttachmentButton({ attachment, onPreview }: { attachment: Attachment; onPreview?: () => void }) {
   const [isLoading, setIsLoading] = useState(false);
   const { file_id: fileId, filename, size } = attachment;
 
@@ -101,20 +102,34 @@ function AttachmentButton({ attachment }: { attachment: Attachment }) {
   }
 
   return (
-    <button
-      onClick={() => void onDownload()}
-      disabled={!fileId || isLoading}
-      title={fileId ? t.emailContent.download : t.emailContent.tooLarge}
-      className="btn h-9 max-w-full px-3 text-xs"
-    >
-      <Paperclip size={14} className="shrink-0" />
-      <span className="truncate">{filename}</span>
-      <span className="shrink-0 font-normal text-muted">{fileId ? formatSize(size) : t.emailContent.notSaved}</span>
-    </button>
+    <span className="flex max-w-full">
+      <button
+        onClick={onPreview ?? (() => void onDownload())}
+        disabled={!fileId || isLoading}
+        title={onPreview ? t.emailContent.open : fileId ? t.emailContent.download : t.emailContent.tooLarge}
+        className={`btn h-9 min-w-0 px-3 text-xs ${onPreview ? "rounded-r-none" : ""}`}
+      >
+        <Paperclip size={14} className="shrink-0" />
+        <span className="truncate">{filename}</span>
+        <span className="shrink-0 font-normal text-muted">{fileId ? formatSize(size) : t.emailContent.notSaved}</span>
+      </button>
+      {onPreview && (
+        <button
+          onClick={() => void onDownload()}
+          disabled={isLoading}
+          aria-label={t.emailContent.downloadFile(filename)}
+          title={t.emailContent.download}
+          className="btn -ml-px h-9 shrink-0 rounded-l-none px-2.5 text-muted"
+        >
+          <Download size={15} />
+        </button>
+      )}
+    </span>
   );
 }
 
 export function EmailContent({ email }: { email: Email }) {
+  const [previewing, setPreviewing] = useState<Attachment | null>(null);
   const attachmentsQuery = useQuery({
     queryKey: ["attachments", email.$id],
     enabled: hasFiles(email),
@@ -134,10 +149,17 @@ export function EmailContent({ email }: { email: Email }) {
       {listed.length ? (
         <div className="mt-5 flex flex-wrap gap-2">
           {listed.map((attachment) => (
-            <AttachmentButton key={attachment.$id} attachment={attachment} />
+            <AttachmentButton
+              key={attachment.$id}
+              attachment={attachment}
+              onPreview={previewKind(attachment) ? () => setPreviewing(attachment) : undefined}
+            />
           ))}
         </div>
       ) : null}
+      {previewing && (
+        <FilePreview files={listed.filter(previewKind)} start={previewing} onClose={() => setPreviewing(null)} />
+      )}
       {attachmentsQuery.error && <p className="mt-2 text-xs text-danger">{t.emailContent.attachmentsFailed}</p>}
     </>
   );
