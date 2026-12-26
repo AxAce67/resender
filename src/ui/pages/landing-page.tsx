@@ -253,7 +253,7 @@ export function LandingPage() {
               </a>
             </div>
           </div>
-          <div id="demo" className="relative z-10 mx-auto max-w-6xl scroll-mt-16 px-5 pt-6 pb-20 sm:px-8 sm:pb-28">
+          <div id="demo" className="relative z-10 mx-auto max-w-7xl scroll-mt-16 px-5 pt-6 pb-20 sm:px-8 sm:pb-28">
             <Demo />
           </div>
         </div>

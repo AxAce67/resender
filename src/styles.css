@@ -179,9 +179,6 @@
       }
     }
   }
-  .mail-arrives {
-    animation: mail-arrives 0.5s ease-out;
-  }
   .alert {
     @apply rounded-lg border border-current/25 bg-current/5 px-3 py-2 text-sm;
   }
@@ -215,11 +212,5 @@
   100% {
     left: 100%;
     opacity: 0;
-  }
-}
-@keyframes mail-arrives {
-  from {
-    opacity: 0;
-    transform: translateY(-1rem);
   }
 }

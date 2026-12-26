@@ -75,6 +75,7 @@ The container serves the app on port 8080 and forwards `/webhooks/resend` to the
 |---|---|
 | `src/` | Interface (React, TypeScript, Tailwind CSS) |
 | `src/locales/`, `functions/src/locales/` | Texts in each language. To add a language, copy `en`, translate it and register it in `src/lib/i18n.ts` and `functions/src/i18n.js` |
+| `src/demo/` | Sample inbox on the landing page: the same interface with sample emails in memory instead of the server. A new language also needs its own sample emails here |
 | `functions/src/api.js` | Requests from signed-in users (settings, sending, organizing) |
 | `functions/src/inbound.js` | Resend webhooks (incoming mail and delivery results) |
 | `functions/src/wake.js` | Runs every 5 minutes (snooze, reply threading) |

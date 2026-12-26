@@ -122,9 +122,9 @@ function Message({ email, startsOpen }: { email: Email; startsOpen: boolean }) {
           <MailCaution email={email} />
           {scheduledFor && <ScheduledNotice email={email} until={scheduledFor} />}
           <DeliveryStatus email={email} />
-          <p className="mb-3 empty:hidden">
+          <div className="mb-3 empty:hidden">
             <UnsubscribeButton email={email} />
-          </p>
+          </div>
           <EmailContent email={email} />
         </div>
       )}
@@ -229,7 +229,7 @@ export function Reader({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="@container shrink-0 border-b border-line">
-        <div className="flex h-13 items-center gap-0.5 px-2 sm:px-4">
+        <div className="flex h-13 items-center gap-0.5 px-2 *:min-w-0 *:shrink sm:px-4">
           <button onClick={onClose} aria-label={t.reader.back} title={t.reader.back} className="icon-btn lg:hidden">
             <ArrowLeft size={18} />
           </button>

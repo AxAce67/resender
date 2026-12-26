@@ -555,61 +555,11 @@ export const ja = {
     demo: {
       label: "Resenderの見本",
       lead: "登録しなくても、ここで試せます。",
-      note: "見本のメールです。返信しても、実際には送信されません。",
+      note: "本物の画面に、見本のメールを入れてあります。送信しても、実際には届きません。",
+      frame: "見本の受信トレイ",
+      loading: "見本を開いています…",
       receive: "メールを1通受け取る",
-      reset: "最初に戻す",
-      back: "一覧に戻る",
-      toInbox: "受信トレイに戻す",
-      archived: "アーカイブしました",
-      snoozed: "明日の朝8:00に戻します",
-      movedBack: "受信トレイに戻しました",
-      sent: "送信しました",
-      empty: "メールはありません。",
-      choose: "メールを選ぶと、ここに表示します。",
-      you: "あなた",
-      replyFrom: "you@example.com から返信",
-      replyBody: "返信の本文",
-      replyText: "ご連絡ありがとうございます。確認して、折り返しご連絡します。",
-      send: "送信",
-      mails: {
-        meeting: {
-          name: "佐藤 健",
-          address: "sato@example.net",
-          subject: "来週の打ち合わせについて",
-          body: [
-            "お世話になっております。佐藤です。",
-            "来週の打ち合わせですが、火曜の14時からでいかがでしょうか。",
-            "ご都合が悪ければ、別の時間をお知らせください。"
-          ]
-        },
-        order: {
-          name: "高橋 美咲",
-          address: "takahashi@example.org",
-          subject: "注文した商品の届け先について",
-          body: ["先日注文した高橋です。", "届け先を職場に変更したいのですが、まだ間に合いますか？"]
-        },
-        feedback: {
-          name: "Emma Wilson",
-          address: "emma@design.example",
-          subject: "Feedback on the new landing page",
-          body: ["Looks great overall!", "I left a few small notes on the mobile layout."]
-        },
-        code: {
-          name: "山本書店",
-          address: "info@shop.example",
-          subject: "ご注文の商品を発送しました",
-          body: ["ご注文ありがとうございます。", "本日、商品を発送しました。明日の午後にお届けする予定です。"]
-        },
-        arriving: {
-          name: "田中 直子",
-          address: "tanaka@example.com",
-          subject: "お見積もりのお願い",
-          body: [
-            "はじめまして、田中と申します。",
-            "サイトを拝見しました。制作をお願いした場合の費用を教えていただけますか？"
-          ]
-        }
-      }
+      reset: "最初に戻す"
     },
     tiles: {
       undoTitle: "送ったあとも、6秒は取り消せる",

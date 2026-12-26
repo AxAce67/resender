@@ -74,6 +74,7 @@ docker build -t resender-web \
 |---|---|
 | `src/` | 画面（React、TypeScript、Tailwind CSS） |
 | `src/locales/`、`functions/src/locales/` | 言語ごとの文言。言語を足すときは `en` をコピーして訳し、`src/lib/i18n.ts` と `functions/src/i18n.js` に登録する |
+| `src/demo/` | トップページの見本。同じ画面を、サーバーの代わりにメモリー上の見本のメールで動かす。言語を足すときは、ここの見本のメールも用意する |
 | `functions/src/api.js` | ログインした人からの操作（設定、送信、整理） |
 | `functions/src/inbound.js` | ResendのWebhook（受信と配達結果） |
 | `functions/src/wake.js` | 5分ごとの処理（スヌーズ、返信のつながり） |

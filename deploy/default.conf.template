@@ -3,6 +3,16 @@ map $http_cf_connecting_ip $sender_ip {
   "" $remote_addr;
   default $http_cf_connecting_ip;
 }
+# The sample inbox (/demo) is a frame inside the landing page and has no reason to reach any server.
+# Files of the sample are read from memory (blob:)
+map $request_uri $frame_ancestors {
+  default "'none'";
+  "~^/demo(/|\?|$)" "'self'";
+}
+map $request_uri $connect_src {
+  default "'self' ${APPWRITE_ORIGIN} ${APPWRITE_WS_ORIGIN}";
+  "~^/demo(/|\?|$)" "blob:";
+}
 limit_req_zone $sender_ip zone=webhooks:5m rate=20r/s;
 
 server {
@@ -16,7 +26,7 @@ server {
   gzip_types text/css application/javascript image/svg+xml;
 
   # The mail iframe inherits this CSP. External images are allowed for readers who choose to load them; the message's own CSP blocks them by default
-  add_header Content-Security-Policy "default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self'; connect-src 'self' ${APPWRITE_ORIGIN} ${APPWRITE_WS_ORIGIN}; frame-src 'self' https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+  add_header Content-Security-Policy "default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self'; connect-src $connect_src; frame-src 'self' https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors $frame_ancestors" always;
   add_header X-Content-Type-Options nosniff always;
   add_header Referrer-Policy strict-origin-when-cross-origin always;
   add_header Cache-Control $cache_control always;

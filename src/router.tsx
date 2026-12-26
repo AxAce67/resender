@@ -13,6 +13,7 @@ import { NewMailboxPage } from "./ui/pages/new-mailbox-page";
 import { AuthGuard } from "./ui/components/auth-guard";
 import { GuestGuard } from "./ui/components/guest-guard";
 import { LandingPage } from "./ui/pages/landing-page";
+import { isDemo } from "./lib/demo-mode";
 import { t } from "./lib/i18n";
 
 const ComposePage = lazy(() => import("./ui/pages/compose-page").then(({ ComposePage }) => ({ default: ComposePage })));
@@ -27,7 +28,7 @@ const legalPage = (name: "terms" | "privacy") => (
 export function AppRouter() {
   return (
     <Routes>
-      <Route path="/" element={<LandingPage />} />
+      <Route path="/" element={isDemo ? <Navigate to="/inbox" replace /> : <LandingPage />} />
 
       <Route element={<GuestGuard />}>
         <Route path="/login" element={<LoginPage />} />

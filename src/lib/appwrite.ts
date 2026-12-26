@@ -9,11 +9,11 @@ if (!endpoint || !projectId) {
 }
 
 const client = new Client().setEndpoint(endpoint).setProject(projectId).setLocale(lang);
-export const account = new Account(client);
-export const db = new TablesDB(client);
-export const storage = new Storage(client);
+export let account = new Account(client);
+export let db = new TablesDB(client);
+export let storage = new Storage(client);
 const functions = new Functions(client);
-export const createRealtime = () => new Realtime(client);
+export let createRealtime = () => new Realtime(client);
 
 export class UserError extends Error {}
 
@@ -24,7 +24,7 @@ export const callApi = <T>(method: Method, path: string, body?: unknown) => run<
 export const createAccount = (values: { email: string; password: string; token: string | null }) =>
   run<{ ok: true }>("signup", "POST", "/", values);
 
-async function run<T>(functionId: string, method: Method, path: string, body?: unknown): Promise<T> {
+let runFunction = async (functionId: string, method: Method, path: string, body?: unknown): Promise<unknown> => {
   const execution = await functions.createExecution({
     functionId,
     method: method as ExecutionMethod,
@@ -44,7 +44,22 @@ async function run<T>(functionId: string, method: Method, path: string, body?: u
     const message = (data as { error?: string } | null)?.error;
     throw new UserError(message ?? t.errors.noResponse);
   }
-  return data as T;
+  return data;
+};
+
+const run = <T>(...request: Parameters<typeof runFunction>) => runFunction(...request) as Promise<T>;
+
+export type Backend = {
+  account: Account;
+  db: TablesDB;
+  storage: Storage;
+  createRealtime: () => Realtime;
+  runFunction: typeof runFunction;
+};
+
+/** For the sample inbox, which must never reach the server */
+export function replaceBackend(backend: Backend) {
+  ({ account, db, storage, createRealtime, runFunction } = backend);
 }
 
 const messages: Record<string, string> = {

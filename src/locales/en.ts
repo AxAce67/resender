@@ -563,61 +563,11 @@ export const en: Messages = {
     demo: {
       label: "Resender sample inbox",
       lead: "Try it here, without signing up.",
-      note: "These are sample emails. Nothing you reply is actually sent.",
+      note: "This is the real app with sample emails. Nothing you send is actually delivered.",
+      frame: "Sample inbox",
+      loading: "Opening the sample…",
       receive: "Receive an email",
-      reset: "Start over",
-      back: "Back to the list",
-      toInbox: "Move to inbox",
-      archived: "Archived",
-      snoozed: "Back tomorrow at 8:00",
-      movedBack: "Moved to inbox",
-      sent: "Sent",
-      empty: "No email here.",
-      choose: "Choose an email to read it here.",
-      you: "You",
-      replyFrom: "Reply from you@example.com",
-      replyBody: "Reply text",
-      replyText: "Thank you for your message. I’ll check and get back to you.",
-      send: "Send",
-      mails: {
-        meeting: {
-          name: "Sam Carter",
-          address: "sam@example.net",
-          subject: "Meeting next week",
-          body: [
-            "Hi,",
-            "How about Tuesday at 14:00 for our meeting next week?",
-            "If that doesn’t work for you, please suggest another time."
-          ]
-        },
-        order: {
-          name: "Maria Lopez",
-          address: "maria@example.org",
-          subject: "Delivery address for my order",
-          body: ["Hi, I placed an order the other day.", "Can I still change the delivery address to my office?"]
-        },
-        feedback: {
-          name: "Emma Wilson",
-          address: "emma@design.example",
-          subject: "Feedback on the new landing page",
-          body: ["Looks great overall!", "I left a few small notes on the mobile layout."]
-        },
-        code: {
-          name: "Harbor Books",
-          address: "info@shop.example",
-          subject: "Your order has shipped",
-          body: ["Thank you for your order.", "It shipped today and should arrive tomorrow afternoon."]
-        },
-        arriving: {
-          name: "Noah Kim",
-          address: "noah@example.com",
-          subject: "Could you send me a quote?",
-          body: [
-            "Hello, my name is Noah.",
-            "I found your site and would like to know what a project like mine would cost."
-          ]
-        }
-      }
+      reset: "Start over"
     },
     tiles: {
       undoTitle: "Undo within 6 seconds of sending",

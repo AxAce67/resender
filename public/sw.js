@@ -1,7 +1,11 @@
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
-const openPages = () => self.clients.matchAll({ type: "window", includeUncontrolled: true });
+// Leaves out the sample inbox, which is a frame inside the landing page
+const openPages = async () =>
+  (await self.clients.matchAll({ type: "window", includeUncontrolled: true })).filter(
+    ({ frameType }) => frameType !== "nested"
+  );
 
 async function show({ title, body, url, tag }) {
   const isWatching = (await openPages()).some((page) => page.focused);
