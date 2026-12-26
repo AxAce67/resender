@@ -172,11 +172,12 @@ type ComposerProps = {
   emailId: string | null;
   mode: string;
   mailboxId?: string | null;
+  to?: string | null;
   isInline?: boolean;
   onLeave: () => void;
 };
 
-export function Composer({ draftId, emailId, mode, mailboxId, isInline = false, onLeave }: ComposerProps) {
+export function Composer({ draftId, emailId, mode, mailboxId, to, isInline = false, onLeave }: ComposerProps) {
   const { user } = useAuth();
   const { config, canSend, isLoading, error } = useResendConfig();
 
@@ -192,7 +193,10 @@ export function Composer({ draftId, emailId, mode, mailboxId, isInline = false, 
       const { mailboxes } = config!;
       const pick = (id?: string | null) => mailboxes.find((mailbox) => mailbox.id === id) ?? mailboxes[0];
       if (saved) return { ...saved, mailboxId: pick(saved.mailboxId).id };
-      if (!emailId) return { ...emptyDraft, mailboxId: pick(mailboxId).id, body: signatureBlock(pick(mailboxId)) };
+      if (!emailId) {
+        const mailbox = pick(mailboxId);
+        return { ...emptyDraft, to: closeAddresses(to ?? ""), mailboxId: mailbox.id, body: signatureBlock(mailbox) };
+      }
       const email = await getEmail(emailId);
       const attachments =
         (mode === "forward" && email.has_attachments) || (mode === "resend" && hasFiles(email))

@@ -7,6 +7,8 @@ import { AccountSettings, BlockedSettings, DisplaySettings } from "../settings/g
 import { FilterSettings, LabelSettings } from "../settings/rule-settings";
 import { settingsSections } from "../settings/sections";
 import { MailboxSettings } from "../settings/mailbox-settings";
+import { ContactSettings } from "../settings/contact-settings";
+import { VacationSettings } from "../settings/vacation-settings";
 import { t } from "../../lib/i18n";
 
 const TemplateSettings = lazy(() =>
@@ -19,6 +21,8 @@ const contents: Record<(typeof settingsSections)[number]["id"], ComponentType> =
   templates: TemplateSettings,
   labels: LabelSettings,
   filters: FilterSettings,
+  contacts: ContactSettings,
+  vacation: VacationSettings,
   blocked: BlockedSettings,
   display: DisplaySettings,
   account: AccountSettings

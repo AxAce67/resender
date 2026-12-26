@@ -10,6 +10,8 @@ const OWN_TABLES = [
   "labels",
   "filters",
   "senders",
+  "contacts",
+  "auto_replies",
   "deliveries",
   "push_subscriptions",
   "emails"

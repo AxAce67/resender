@@ -4,7 +4,9 @@ import { deleteDraft, deleteTemplate, saveDraft, saveTemplate } from "./drafts.j
 import { deleteUploads, uploadPiece } from "./files.js";
 import { limitRate, requireConfirmed } from "./guard.js";
 import { byteSize, deleteFile, getUsage, withSpace } from "./usage.js";
+import { deleteContact, saveContact } from "./contacts.js";
 import { SENT_TAG, sentRowId } from "./deliveries.js";
+import { readVacation, saveVacation } from "./vacation.js";
 import { unsubscribe } from "./unsubscribe.js";
 import { deletePush, savePush, testPush } from "./push.js";
 import { Permission, Query, Role } from "node-appwrite";
@@ -463,6 +465,10 @@ const routes = {
   "POST /send": send,
   "POST /cancel": cancelScheduled,
   "PUT /senders": saveSenders,
+  "PUT /contacts": saveContact,
+  "POST /contacts/delete": deleteContact,
+  "GET /vacation": async ({ db, userId }) => readVacation(await getRowOrNull(db, "resend_configs", userId)) ?? {},
+  "PUT /vacation": saveVacation,
   "PUT /labels": saveLabel,
   "POST /labels/delete": deleteLabel,
   "PUT /filters": saveFilter,

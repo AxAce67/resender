@@ -1,9 +1,7 @@
 import { useId, useRef, useState, type ComponentProps } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { useAuth } from "../../lib/auth-context";
+import { usePeople } from "../../lib/contacts";
 import { isAddress, parseAddress, splitAddresses } from "../../lib/format";
-import { listContacts } from "../../lib/mail";
 import { t } from "../../lib/i18n";
 
 type AddressInputProps = Omit<ComponentProps<"input">, "value" | "onChange"> & {
@@ -14,16 +12,10 @@ type AddressInputProps = Omit<ComponentProps<"input">, "value" | "onChange"> & {
 
 export function AddressInput({ value, onChange, className, placeholder, ...input }: AddressInputProps) {
   const listId = useId();
-  const { user } = useAuth();
   const field = useRef<HTMLInputElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const { data: contacts = [] } = useQuery({
-    queryKey: ["contacts", user?.id],
-    enabled: Boolean(user),
-    queryFn: () => listContacts(user!.id),
-    staleTime: 5 * 60_000
-  });
+  const people = usePeople();
 
   const parts = splitAddresses(value);
   const text = parts.at(-1)!.trimStart();
@@ -35,7 +27,7 @@ export function AddressInput({ value, onChange, className, placeholder, ...input
   const already = chosen.join(",").toLowerCase();
   const options =
     isOpen && typed
-      ? contacts
+      ? people
           .filter(
             ({ name, address }) =>
               !already.includes(address) &&

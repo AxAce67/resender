@@ -15,6 +15,7 @@ const LIMITS = {
   "POST /mailboxes/setup": 30,
   "POST /mailboxes/assign": 30,
   "POST /filters/apply": 30,
+  "PUT /vacation": 30,
   "POST /files": 120
 };
 const limitOf = (route) => LIMITS[route] ?? (/ \/connect\//.test(route) ? 60 : DEFAULT_LIMIT);

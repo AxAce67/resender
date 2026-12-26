@@ -15,6 +15,7 @@ import { MailboxSelect } from "../components/mailbox-select";
 import { MailWorkspace } from "../components/mail-workspace";
 import { NotifyInvite } from "../components/notify-invite";
 import { SetupNotice } from "../components/setup-notice";
+import { VacationNotice } from "../components/vacation-notice";
 import { t } from "../../lib/i18n";
 
 const folders: Record<string, { title: string; empty: string }> = {
@@ -126,7 +127,12 @@ export function MailboxPage({ folder: fixedFolder }: { folder?: string }) {
       empty={empty}
       note={
         folder === "inbox"
-          ? canReceive && <NotifyInvite />
+          ? canReceive && (
+              <>
+                <VacationNotice />
+                <NotifyInvite />
+              </>
+            )
           : (folder === "trash" || folder === "spam") &&
             mails.length > 0 && <EmptyFolder folder={folder} title={title} />
       }

@@ -71,7 +71,7 @@ export function inspect(email, from) {
   ].filter(Boolean);
 }
 
-async function isKnown(db, userId, address) {
+export async function isKnown(db, userId, address) {
   const { rows } = await db.listRows({
     databaseId: DB,
     tableId: "emails",

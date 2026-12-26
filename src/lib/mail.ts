@@ -172,7 +172,7 @@ export function searchEmails(userId: string, filters: SearchFilters, keepThreadI
   return listSummaries(userId, [...queries, ...inMailbox(mailboxId), Query.notEqual("folder", "spam")], limit);
 }
 
-export async function listContacts(userId: string) {
+export async function listRecentPeople(userId: string) {
   const [sent, received] = await Promise.all([
     listSummaries(userId, [Query.equal("folder", "sent")], 200),
     listSummaries(userId, [Query.equal("folder", ["inbox", "archive", "snoozed"])], 300)

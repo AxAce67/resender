@@ -1277,6 +1277,148 @@ test("sorting spam", async (t) => {
   });
 });
 
+test("contacts", async () => {
+  const put = (userId, body) => call(userId, "PUT /contacts", body);
+  assert.equal((await put(alice, { address: "nope" })).status, 400);
+  assert.equal((await put(alice, { address: "a@b.example", name: "x".repeat(101) })).status, 400);
+  const { id } = (await put(alice, { address: "Yamada <Yamada@Example.com>", name: " 山田  太郎 ", note: "取引先" }))
+    .data;
+  const [row] = await list("contacts", alice);
+  assert.deepEqual([row.$id, row.address, row.name, row.note], [id, "yamada@example.com", "山田 太郎", "取引先"]);
+  assert.deepEqual(row.$permissions, [Permission.read(Role.user(alice))]);
+  assert.equal((await put(alice, { address: "yamada@example.com" })).status, 400);
+  assert.equal((await put(bob, { id, address: "yamada@example.com" })).status, 404);
+  await call(bob, "POST /contacts/delete", { id });
+  const moved = (await put(alice, { id, address: "new@example.com", name: "山田" })).data;
+  assert.notEqual(moved.id, id);
+  assert.deepEqual(
+    (await list("contacts", alice)).map(({ address }) => address),
+    ["new@example.com"]
+  );
+  await call(alice, "POST /contacts/delete", { id: moved.id });
+  assert.equal((await list("contacts", alice)).length, 0);
+});
+
+test("automatic replies", async (t) => {
+  const vacation = { isOn: true, subject: "不在のお知らせ", text: "来週戻ります。" };
+  const save = (body) => call(alice, "PUT /vacation", { ...vacation, ...body });
+  const box = await boxOf(alice);
+  const own = `${box.local || "me"}@${box.domain}`;
+  let count = 0;
+  resendMock.set("POST /emails", [200, { id: "auto-reply" }]);
+  const receive = async (email) => {
+    const id = `auto-${++count}`;
+    resendMock.set(`GET /emails/receiving/${id}`, [
+      200,
+      {
+        from: `person${count}@friend.example`,
+        to: [own],
+        subject: "秘密の件名",
+        text: "こんにちは",
+        message_id: `<${id}@friend.example>`,
+        headers: {},
+        authentication: { dmarc: "pass" },
+        ...email
+      }
+    ]);
+    const before = calls.length;
+    const result = await webhook(id);
+    assert.equal(result.status, 200, result.errors.join());
+    const sent = calls.slice(before).filter(({ key }) => key === "POST /emails");
+    return {
+      sent: sent.map(({ init }) => ({ ...JSON.parse(init.body), key: init.headers["Idempotency-Key"] })),
+      result
+    };
+  };
+
+  await t.test("checks what is saved", async () => {
+    assert.deepEqual((await call(alice, "GET /vacation")).data, {});
+    assert.equal((await save({ text: " " })).status, 400);
+    assert.equal((await save({ from: "2030-01-02", until: "2030-01-01" })).status, 400);
+    assert.equal((await save({ until: "2020-01-01" })).status, 400);
+    assert.equal((await save({ from: "x" })).status, 400);
+    assert.equal((await receive({})).sent.length, 0);
+    assert.equal((await save({})).status, 200);
+    assert.equal((await call(alice, "GET /vacation")).data.subject, vacation.subject);
+  });
+  await t.test("answers a person once, without repeating their words", async () => {
+    const from = "Friend <friend@friend.example>";
+    const { sent } = await receive({ from });
+    assert.equal(sent.length, 1);
+    assert.deepEqual(
+      [sent[0].to, sent[0].subject, sent[0].text],
+      [["friend@friend.example"], "不在のお知らせ", "来週戻ります。"]
+    );
+    assert.ok(sent[0].from.includes(box.domain) && sent[0].key);
+    assert.equal(sent[0].headers["Auto-Submitted"], "auto-replied");
+    assert.equal(sent[0].headers["In-Reply-To"], `<auto-${count}@friend.example>`);
+    assert.ok(!JSON.stringify(sent[0]).includes("秘密"));
+    assert.equal((await receive({ from })).sent.length, 0);
+    const [row] = (await list("auto_replies", alice)).filter(({ $permissions }) => !$permissions.length);
+    const fiveDaysAgo = new Date(Date.now() - 5 * 86_400_000).toISOString();
+    await db.updateRow({ databaseId, tableId: "auto_replies", rowId: row.$id, data: { sent_at: fiveDaysAgo } });
+    assert.equal((await receive({ from })).sent.length, 1);
+  });
+  await t.test("answers emails that arrive together once", async () => {
+    const from = "twice@friend.example";
+    const both = await Promise.all([receive({ from }), receive({ from })]);
+    assert.ok(both.every(({ result }) => result.status === 200));
+    const total = calls.filter(({ key, init }) => key === "POST /emails" && init.body.includes(from)).length;
+    assert.equal(total, 1);
+  });
+  await t.test("stays silent for machines, lists, forgeries, blind copies and own addresses", async () => {
+    const silent = {
+      auto: { headers: { "Auto-Submitted": "auto-replied" } },
+      generated: { headers: { "auto-submitted": "auto-generated" } },
+      suppress: { headers: { "X-Auto-Response-Suppress": "All" } },
+      bulk: { headers: { Precedence: "bulk" } },
+      list: { headers: { "List-Id": "<list.example>" } },
+      newsletter: { headers: { "List-Unsubscribe": "<https://x.example>" } },
+      bounce: { headers: { "Return-Path": "<>" } },
+      robot: { from: "no-reply@friend.example" },
+      daemon: { from: "MAILER-DAEMON@friend.example" },
+      forged: { authentication: { dmarc: "fail" } },
+      unsigned: { authentication: { dmarc: "none", spf: "fail" } },
+      unknown: { authentication: undefined },
+      hidden: { to: ["someone@else.example"], received_for: [own] },
+      own: { from: `other@${box.domain}` }
+    };
+    for (const [name, email] of Object.entries(silent)) assert.equal((await receive(email)).sent.length, 0, name);
+  });
+  await t.test("can answer only known people, and only during the period", async () => {
+    await save({ onlyKnown: true });
+    assert.equal((await receive({ from: "stranger@friend.example" })).sent.length, 0);
+    const { id } = (await call(alice, "PUT /contacts", { address: "known@friend.example" })).data;
+    assert.equal((await receive({ from: "known@friend.example" })).sent.length, 1);
+    await call(alice, "POST /contacts/delete", { id });
+    await save({ from: new Date(Date.now() + 3_600_000).toISOString() });
+    assert.equal((await receive({})).sent.length, 0);
+    await save({ from: "2020-01-01", until: new Date(Date.now() + 3_600_000).toISOString() });
+    assert.equal((await receive({})).sent.length, 1);
+  });
+  await t.test("keeps the email when the reply fails, and stops at the daily limit", async () => {
+    resendMock.set("POST /emails", [422, { message: "no" }]);
+    const { result } = await receive({});
+    assert.match(result.errors.join(), /Automatic reply/);
+    assert.equal((await list("emails", alice, Query.equal("resend_id", `auto-${count}`))).length, 1);
+    resendMock.set("POST /emails", [200, { id: "auto-reply" }]);
+    const have = (await list("auto_replies", alice)).length;
+    const rows = Array.from({ length: 100 - have }, () => ({ user_id: alice, sent_at: new Date().toISOString() }));
+    for (let i = 0; i < rows.length; i += 10) {
+      await Promise.all(
+        rows
+          .slice(i, i + 10)
+          .map((data) => db.createRow({ databaseId, tableId: "auto_replies", rowId: ID.unique(), data }))
+      );
+    }
+    assert.equal((await receive({})).sent.length, 0);
+  });
+  await call(alice, "PUT /vacation", { ...vacation, isOn: false });
+  await db.deleteRows({ databaseId, tableId: "auto_replies", queries: [Query.equal("user_id", alice)] });
+  const ids = (await list("emails", alice, Query.startsWith("resend_id", "auto-"))).map(({ $id }) => $id);
+  if (ids.length) await db.deleteRows({ databaseId, tableId: "emails", queries: [Query.equal("$id", ids)] });
+});
+
 test("labels and rules", async (t) => {
   const color = "#3b62a8";
   const newLabel = async (userId, name) => (await call(userId, "PUT /labels", { name, color })).data.id;

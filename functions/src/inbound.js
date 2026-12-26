@@ -28,6 +28,7 @@ import { sendPush } from "./push.js";
 import { mailboxIds, readMailboxes } from "./mailboxes.js";
 import { applyFilters, listOwn } from "./rules.js";
 import { judge } from "./spam.js";
+import { replyWhileAway } from "./vacation.js";
 import { readUnsubscribe } from "./unsubscribe.js";
 import { say } from "./i18n.js";
 import { byteSize, withSpace } from "./usage.js";
@@ -275,6 +276,12 @@ export default async ({ req, res, log, error }) => {
           tag: rowId
         }),
         error
+      );
+    }
+    if (folder === "inbox" && !spam_reason && sorted.folder !== "trash") {
+      // The email is saved, so a failure here must not make Resend deliver it again
+      await replyWhileAway({ db, userId, config, apiKey, email, from, emailId }).catch((e) =>
+        error(`Automatic reply: ${e.message}`)
       );
     }
     return res.json({ ok: true });

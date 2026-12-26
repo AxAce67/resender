@@ -6,6 +6,8 @@ import type { FilterInput } from "../lib/labels";
 import type { Attachment, Email, EmailChanges, ResendConfig } from "../lib/mail";
 import type { Mailbox, MailboxInput } from "../lib/mailboxes";
 import { applyTheme } from "../lib/theme";
+import type { ContactInput } from "../lib/contacts";
+import type { Vacation } from "../lib/vacation";
 import { createArriving, createMailboxes, createTables, domains, snippetOf, userId, type Samples } from "./samples";
 
 type Row = Models.Row & Record<string, unknown>;
@@ -321,6 +323,7 @@ export async function connectDemo() {
     return { draftId };
   }
 
+  let vacation: Partial<Vacation> = {};
   const done = { cursor: null, changed: 0 };
   const routes: Record<string, (body: never) => unknown> = {
     "GET /config": config,
@@ -361,6 +364,10 @@ export async function connectDemo() {
     "POST /filters/delete": ({ id }: { id: string }) => remove("filters", (row) => row.$id === id),
     "PUT /templates": ({ id, ...template }: { id?: string }) => save("templates", id, template),
     "POST /templates/delete": ({ id }: { id: string }) => remove("templates", (row) => row.$id === id),
+    "GET /vacation": () => vacation,
+    "PUT /vacation": (input: Vacation) => (vacation = input),
+    "PUT /contacts": ({ id, ...contact }: ContactInput) => save("contacts", id, contact),
+    "POST /contacts/delete": ({ id }: { id: string }) => remove("contacts", (row) => row.$id === id),
     "PUT /senders": ({ addresses, rule }: { addresses: string[]; rule: string | null }) => {
       remove("senders", (row) => addresses.includes(String(row.address)));
       if (rule) for (const address of addresses) save("senders", undefined, { address, rule });

@@ -27,6 +27,7 @@ export function ComposePage() {
       draftId={draftId}
       emailId={searchParams.get("email")}
       mailboxId={searchParams.get("box")}
+      to={searchParams.get("to")}
       mode={searchParams.get("mode") ?? "reply"}
       onLeave={leave}
     />

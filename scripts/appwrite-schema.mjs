@@ -34,7 +34,8 @@ const tables = [
       text("webhook_secret"),
       { method: "createIntegerColumn", key: "key_version", required: false, xdefault: 1 },
       varchar("domains", 253, array),
-      mediumtext("mailboxes")
+      mediumtext("mailboxes"),
+      mediumtext("vacation")
     ],
     indexes: []
   },
@@ -126,6 +127,26 @@ const tables = [
     rowSecurity: true,
     columns: [varchar("user_id", 36, required), varchar("address", 320, required), varchar("rule", 16, required)],
     indexes: [{ key: "user_rule", columns: ["user_id", "rule"], orders: ["asc", "asc"] }]
+  },
+  {
+    tableId: "contacts",
+    name: "Contacts",
+    rowSecurity: true,
+    columns: [
+      varchar("user_id", 36, required),
+      varchar("address", 320, required),
+      varchar("name", 100),
+      varchar("note", 500)
+    ],
+    indexes: [{ key: "user", columns: ["user_id"], orders: ["asc"] }]
+  },
+  {
+    // When an automatic reply last went to someone. The row ID stands for the address. Accessed only by the server
+    tableId: "auto_replies",
+    name: "Automatic replies",
+    rowSecurity: false,
+    columns: [varchar("user_id", 36, required), datetime("sent_at", required)],
+    indexes: [{ key: "user_sent", columns: ["user_id", "sent_at"], orders: ["asc", "desc"] }]
   },
   {
     tableId: "drafts",

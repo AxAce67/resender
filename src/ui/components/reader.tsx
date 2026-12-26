@@ -17,12 +17,14 @@ import {
   ShieldCheck,
   Star,
   Tag,
-  Trash2
+  Trash2,
+  UserPlus
 } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toErrorMessage } from "../../lib/appwrite";
 import { useAuth } from "../../lib/auth-context";
-import { formatFullDate, formatListDate, formatShortDateTime, parseAddress } from "../../lib/format";
+import { formatFullDate, formatListDate, formatShortDateTime, isAddress, parseAddress } from "../../lib/format";
+import { useContacts, type Person } from "../../lib/contacts";
 import { newDraftId } from "../../lib/drafts";
 import { cancelScheduled, listThread, pendingSchedule, type Email, type EmailSummary } from "../../lib/mail";
 import { notify } from "../../lib/notify";
@@ -30,6 +32,7 @@ import { printMails } from "../../lib/print";
 import { useMailActions } from "../../lib/use-mail-actions";
 import { useShortcuts } from "../../lib/use-shortcuts";
 import { Avatar } from "./avatar";
+import { ContactDialog } from "./contact-dialog";
 import { DeleteForeverDialog } from "./delete-forever";
 import { LabelChips, MailboxChips } from "./label-chips";
 import { MailCaution } from "./mail-caution";
@@ -76,6 +79,21 @@ function ScheduledNotice({ email, until }: { email: Email; until: string }) {
       </div>
       {cancel.error && <p className="mt-2 text-danger">{toErrorMessage(cancel.error)}</p>}
     </div>
+  );
+}
+
+function AddContact({ name, address }: Person) {
+  const { data } = useContacts();
+  const [isAdding, setIsAdding] = useState(false);
+  if (!data || !isAddress(address) || data.some((contact) => contact.address === address.toLowerCase())) return null;
+  return (
+    <>
+      <button onClick={() => setIsAdding(true)} className="btn mt-2 h-9 text-xs">
+        <UserPlus size={15} />
+        {t.contacts.add}
+      </button>
+      {isAdding && <ContactDialog contact={{ name: name.slice(0, 100), address }} onClose={() => setIsAdding(false)} />}
+    </>
   );
 }
 
@@ -143,6 +161,7 @@ function Message({ email, startsOpen }: { email: Email; startsOpen: boolean }) {
               <dt>{t.reader.date}</dt>
               <dd className="text-ink">{formatFullDate(email.date)}</dd>
             </dl>
+            <AddContact name={from.name === from.address ? "" : from.name} address={from.address} />
           </details>
           <MailCaution email={email} />
           {scheduledFor && <ScheduledNotice email={email} until={scheduledFor} />}

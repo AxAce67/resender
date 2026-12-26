@@ -233,6 +233,7 @@ export function createTables(samples: Samples, mailboxes: Mailbox[]) {
       body_html: null,
       ...template
     })),
+    contacts: [],
     senders: [{ ...row("sender", "senders", now), address: "win@prize.example", rule: "blocked" }],
     deliveries: [
       {
