@@ -90,3 +90,28 @@ export async function removeUser(context) {
   await users.delete({ userId }).catch(ignoreMissing);
   return true;
 }
+
+async function requireOff(users, userId) {
+  const { mfa } = await users.get({ userId });
+  if (mfa) throw new HttpError(400, "twoStepOn");
+}
+
+/** Forgets the app of a setup that was interrupted, which the browser can't do without a code from it */
+export async function resetTwoStep({ users, userId }) {
+  await requireOff(users, userId);
+  await users.deleteMFAAuthenticator({ userId, type: "totp" }).catch(ignoreMissing);
+  return { ok: true };
+}
+
+/**
+ * Codes for when the phone is lost. Appwrite keeps the old ones after two-step login is turned off,
+ * and lets the browser replace them only after a fresh code, which isn't possible during setup.
+ */
+export async function createRecoveryCodes({ users, userId }) {
+  await requireOff(users, userId);
+  const { recoveryCodes } = await users.createMFARecoveryCodes({ userId }).catch((error) => {
+    if (!(error instanceof AppwriteException) || error.code !== 409) throw error;
+    return users.updateMFARecoveryCodes({ userId });
+  });
+  return { recoveryCodes };
+}

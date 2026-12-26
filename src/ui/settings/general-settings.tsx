@@ -19,6 +19,7 @@ import { changeLang, getLangSetting, languages, t, type LangSetting } from "../.
 import { flushOutbox } from "../../lib/outbox";
 import { formatSize } from "../../lib/format";
 import { useUsage } from "../../lib/usage";
+import { TwoStepRow } from "./two-step-row";
 
 export function BlockedSettings() {
   const { user } = useAuth();
@@ -272,6 +273,7 @@ export function AccountSettings() {
             </Link>
           </dd>
         </div>
+        <TwoStepRow />
         <StorageRow />
       </dl>
       <button onClick={() => setIsLeaving(true)} className="btn mt-6">

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,7 +7,9 @@ import { createPath, Link, useLocation, useNavigate, useSearchParams, type Path 
 import { toErrorMessage } from "../../lib/appwrite";
 import { useAuth } from "../../lib/auth-context";
 import { isSignupOpen } from "../../lib/signup";
+import { enterCode, readCode } from "../../lib/two-step";
 import { AuthLayout } from "../components/auth-layout";
+import { CodeField } from "../components/code-field";
 import { FormField } from "../components/form-field";
 import { t } from "../../lib/i18n";
 
@@ -17,8 +20,49 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+function CodePage({ onDone }: { onDone: () => void }) {
+  const { refreshUser, cancelSignIn } = useAuth();
+  const send = useMutation({
+    mutationFn: async ({ code, isRecovery }: ReturnType<typeof readCode>) => {
+      await enterCode(code, isRecovery);
+      await refreshUser();
+    },
+    onSuccess: onDone
+  });
+  const cancel = useMutation({ mutationFn: cancelSignIn });
+  const error = send.error ?? cancel.error;
+  return (
+    <AuthLayout title={t.twoStep.enterCode}>
+      <form
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          send.mutate(readCode(event.currentTarget));
+        }}
+      >
+        <CodeField />
+        {error && (
+          <p role="alert" className="alert text-danger">
+            {toErrorMessage(error)}
+          </p>
+        )}
+        <button disabled={send.isPending} className="btn btn-primary w-full">
+          {send.isPending ? t.twoStep.checking : t.common.logIn}
+        </button>
+      </form>
+      <button
+        onClick={() => cancel.mutate()}
+        disabled={cancel.isPending}
+        className="mt-3 block w-full py-2 text-center text-sm text-muted hover:text-ink"
+      >
+        {t.common.backToLogIn}
+      </button>
+    </AuthLayout>
+  );
+}
+
 export function LoginPage() {
-  const { signIn } = useAuth();
+  const { signIn, needsCode } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [search] = useSearchParams();
@@ -33,17 +77,21 @@ export function LoginPage() {
 
   const from = (location.state as { from?: Partial<Path> } | null)?.from;
 
+  const goOn = () => void navigate(from ? createPath(from) : "/inbox", { replace: true });
+
   async function onSubmit(values: FormValues) {
     setServerError(null);
     try {
-      await signIn(values.email, values.password);
+      if (!(await signIn(values.email, values.password))) return;
     } catch (error) {
       setServerError(toErrorMessage(error));
       return;
     }
 
-    navigate(from ? createPath(from) : "/inbox", { replace: true });
+    goOn();
   }
+
+  if (needsCode) return <CodePage onDone={goOn} />;
 
   return (
     <AuthLayout title={t.common.logIn} footer={isSignupOpen && <Link to="/signup">{t.login.createAccount}</Link>}>

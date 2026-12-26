@@ -1877,6 +1877,29 @@ test("only people with a confirmed address can use the service", async (t) => {
   });
 });
 
+test("two-step login", async (t) => {
+  const userId = ID.unique();
+  await users.create({ userId, email: `two-step-${userId}@example.com`, password: ID.unique() + ID.unique() });
+  await users.updateEmailVerification({ userId, emailVerification: true });
+  t.after(() => users.delete({ userId }));
+
+  await t.test("creates recovery codes, and replaces those of an interrupted setup", async () => {
+    const first = await call(userId, "POST /account/recovery-codes");
+    const second = await call(userId, "POST /account/recovery-codes");
+    assert.deepEqual([first.status, second.status], [200, 200], [...first.errors, ...second.errors].join());
+    assert.ok(first.data.recoveryCodes.length >= 6);
+    assert.equal(first.data.recoveryCodes.filter((code) => second.data.recoveryCodes.includes(code)).length, 0);
+    assert.equal((await call(userId, "POST /account/two-step/reset")).status, 200);
+  });
+  await t.test("changes nothing without a code once it is on", async () => {
+    await users.updateMFA({ userId, mfa: true });
+    for (const path of ["recovery-codes", "two-step/reset"]) {
+      const { status, data } = await call(userId, `POST /account/${path}`);
+      assert.deepEqual([status, data.error, data.recoveryCodes], [400, ja.twoStepOn, undefined]);
+    }
+  });
+});
+
 test("limits how often one user can make requests", () => {
   const now = Date.now();
   const tryMany = (user, route, times, at = now) => {

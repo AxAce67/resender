@@ -1,5 +1,5 @@
 // API for signed-in users. Only "users" can execute it, so Appwrite has already verified x-appwrite-user-id.
-import { deleteAccount } from "./account.js";
+import { createRecoveryCodes, deleteAccount, resetTwoStep } from "./account.js";
 import { deleteDraft, deleteTemplate, saveDraft, saveTemplate } from "./drafts.js";
 import { deleteUploads, uploadPiece } from "./files.js";
 import { limitRate, requireConfirmed } from "./guard.js";
@@ -444,6 +444,8 @@ const routes = {
   "PUT /templates": saveTemplate,
   "POST /templates/delete": deleteTemplate,
   "POST /account/delete": deleteAccount,
+  "POST /account/recovery-codes": createRecoveryCodes,
+  "POST /account/two-step/reset": resetTwoStep,
   "GET /config": async ({ db, userId }) =>
     publicConfig(await getRowOrNull(db, "resend_configs", userId), userId),
   "PUT /config": saveConfig,

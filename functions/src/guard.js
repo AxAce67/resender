@@ -10,6 +10,8 @@ const LIMITS = {
   "POST /unsubscribe": 30,
   "POST /push/test": 10,
   "POST /account/delete": 10,
+  "POST /account/recovery-codes": 10,
+  "POST /account/two-step/reset": 10,
   "POST /mailboxes/setup": 30,
   "POST /mailboxes/assign": 30,
   "POST /filters/apply": 30,

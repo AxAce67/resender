@@ -1,9 +1,10 @@
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
 import { t } from "../../lib/i18n";
 
 export function GuestGuard() {
-  const { user, isLoading, isOffline } = useAuth();
+  const { user, isLoading, isOffline, needsCode } = useAuth();
+  const { pathname } = useLocation();
 
   if (isLoading) {
     return (
@@ -15,6 +16,10 @@ export function GuestGuard() {
 
   if (user) {
     return <Navigate to="/inbox" replace />;
+  }
+
+  if (needsCode && pathname !== "/login") {
+    return <Navigate to="/login" replace />;
   }
 
   return <Outlet />;

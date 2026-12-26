@@ -106,7 +106,7 @@ export const legal: Legal = {
       {
         title: "2. What is stored",
         items: [
-          "Account: your email address, your password in a form that can’t be turned back, and when you signed up",
+          "Account: your email address, your password in a form that can’t be turned back, and when you signed up. With two-step login on, also the key shared with your authenticator app and your recovery codes",
           "Email: the body, subject, sender, recipients, attachments and delivery results of email you send and receive, and your drafts",
           "Settings: mailboxes, signatures, labels, rules, templates and blocked senders",
           "Resend connection: your API key and webhook secret, both encrypted",

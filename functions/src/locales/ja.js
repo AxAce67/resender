@@ -14,6 +14,7 @@ export const ja = {
   tooManyTemplates: (max) => `定型文は${max}件まで作れます。`,
   tooManySenders: (max) => `ブロックや許可は${max}件までです。`,
   storageFull: "保存できる容量がいっぱいです。いらないメールをゴミ箱に移して、完全に削除してください。",
+  twoStepOn: "2段階認証はすでにオンです。",
   wrongPassword: "パスワードが正しくありません。",
   tooManyTries: "何度も試したため、しばらく受け付けられません。時間をおいてやり直してください。",
   badAddresses: (label) => `${label}の形式が正しくありません。`,

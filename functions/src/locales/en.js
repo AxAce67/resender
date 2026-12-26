@@ -14,6 +14,7 @@ export const en = {
   tooManyTemplates: (max) => `You can create up to ${max} templates.`,
   tooManySenders: (max) => `You can block or allow up to ${max} senders.`,
   storageFull: "Your storage is full. Move email you don’t need to Trash, then delete it forever.",
+  twoStepOn: "Two-step login is already on.",
   wrongPassword: "The password is incorrect.",
   tooManyTries: "Too many attempts. Wait a while and try again.",
   badAddresses: (label) => `${label}: the addresses aren’t valid.`,

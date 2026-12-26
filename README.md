@@ -23,6 +23,7 @@ Live site: https://resender.aki.sh (sign-up is open, up to 100 accounts)
 - Preview images, PDFs and text files without downloading them
 - Delivery results, and notifications that arrive while the page is closed
 - Spam detection, sender blocking and newsletter unsubscribe
+- Two-step login with an authenticator app and recovery codes
 - Delete your account together with everything stored for it
 
 ## How keys and mail are handled
