@@ -17,6 +17,7 @@ import {
   type Label
 } from "../../lib/labels";
 import { refreshMails } from "../../lib/mail";
+import { useMailboxes, type Mailbox } from "../../lib/mailboxes";
 import { notify } from "../../lib/notify";
 import { Dialog } from "../components/dialog";
 import { FormField } from "../components/form-field";
@@ -171,32 +172,45 @@ export function LabelSettings() {
   );
 }
 
-function describe(filter: Filter, labels: Label[]) {
-  const conditions = [
+function describe(filter: Filter, labels: Label[], mailboxes: Mailbox[]) {
+  const contents = [
     filter.from_text && t.rules.fromHas(filter.from_text),
     filter.to_text && t.rules.toHas(filter.to_text),
-    filter.subject_text && t.rules.subjectHas(filter.subject_text)
-  ].filter(Boolean);
+    filter.subject_text && t.rules.subjectHas(filter.subject_text),
+    filter.body_text && t.rules.bodyHas(filter.body_text),
+    filter.has_file && t.rules.file
+  ];
+  const mailbox = mailboxes.find(({ id }) => id === filter.mailbox_id)?.name ?? t.rules.deletedMailbox;
   const label = labels.find(({ $id }) => $id === filter.label_id);
   const results = [
     label && t.rules.addsLabel(label.name),
+    filter.star && t.rules.stars,
     filter.archive && t.rules.archives,
+    filter.trash && t.rules.trashes,
     filter.mark_read && t.common.markRead
   ].filter(Boolean);
-  return { condition: t.rules.when(joinList(conditions)), results };
+  const condition = t.rules.when(joinList(contents), filter.mailbox_id ? mailbox : "", filter.except_text ?? "");
+  return { condition, results };
 }
 
 function FilterForm({ filter, onClose }: { filter: Filter | null; onClose: () => void }) {
   const queryClient = useQueryClient();
   const { data: labels = [] } = useLabels();
   const [isForExisting, setIsForExisting] = useState(false);
-  const { register, handleSubmit } = useForm<FilterInput>({
+  const { mailboxes, hasMany } = useMailboxes();
+  const { register, handleSubmit, setValue } = useForm<FilterInput>({
     defaultValues: {
       from: filter?.from_text ?? "",
       to: filter?.to_text ?? "",
       subject: filter?.subject_text ?? "",
+      body: filter?.body_text ?? "",
+      except: filter?.except_text ?? "",
+      mailboxId: filter?.mailbox_id ?? "",
+      hasFile: filter?.has_file ?? false,
       labelId: filter?.label_id ?? "",
+      star: filter?.star ?? false,
       archive: filter?.archive ?? false,
+      trash: filter?.trash ?? false,
       markRead: filter?.mark_read ?? false
     }
   });
@@ -229,6 +243,25 @@ function FilterForm({ filter, onClose }: { filter: Filter | null; onClose: () =>
             maxLength={200}
             placeholder={t.rules.subjectPlaceholder}
           />
+          <FormField {...register("body")} label={t.rules.bodyText} maxLength={200} />
+          <FormField {...register("except")} label={t.rules.exceptText} hint={t.rules.exceptHint} maxLength={200} />
+          {(hasMany || filter?.mailbox_id) && (
+            <label className="block text-sm">
+              <span className="mb-1.5 block font-medium">{t.rules.mailbox}</span>
+              <select {...register("mailboxId")} className="field">
+                <option value="">{t.rules.anyMailbox}</option>
+                {mailboxes.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label className="flex min-h-8 items-center gap-2.5 text-sm">
+            <input type="checkbox" {...register("hasFile")} className="size-4" />
+            {t.rules.fileOption}
+          </label>
         </fieldset>
         <fieldset className="mt-6 space-y-3 border-t border-line pt-5 text-sm">
           <legend className="float-left mb-3 w-full font-bold">{t.rules.then}</legend>
@@ -244,8 +277,24 @@ function FilterForm({ filter, onClose }: { filter: Filter | null; onClose: () =>
             </select>
           </label>
           <label className="flex min-h-8 items-center gap-2.5">
-            <input type="checkbox" {...register("archive")} className="size-4" />
+            <input type="checkbox" {...register("star")} className="size-4" />
+            {t.rules.starOption}
+          </label>
+          <label className="flex min-h-8 items-center gap-2.5">
+            <input
+              type="checkbox"
+              {...register("archive", { onChange: () => setValue("trash", false) })}
+              className="size-4"
+            />
             {t.rules.archiveOption}
+          </label>
+          <label className="flex min-h-8 items-center gap-2.5">
+            <input
+              type="checkbox"
+              {...register("trash", { onChange: () => setValue("archive", false) })}
+              className="size-4"
+            />
+            {t.rules.trashOption}
           </label>
           <label className="flex min-h-8 items-center gap-2.5">
             <input type="checkbox" {...register("markRead")} className="size-4" />
@@ -273,6 +322,7 @@ function FilterForm({ filter, onClose }: { filter: Filter | null; onClose: () =>
 export function FilterSettings() {
   const queryClient = useQueryClient();
   const { data: labels = [] } = useLabels();
+  const { mailboxes } = useMailboxes();
   const { data, error } = useFilters();
   const [editing, setEditing] = useState<Filter | "new" | null>(null);
   const remove = useMutation({
@@ -296,7 +346,7 @@ export function FilterSettings() {
       {data && data.length > 0 && (
         <ul className="divide-y divide-line rounded-xl border border-line">
           {data.map((filter) => {
-            const { condition, results } = describe(filter, labels);
+            const { condition, results } = describe(filter, labels, mailboxes);
             return (
               <li key={filter.$id} className="flex items-center gap-1 border-line py-3 pr-2 pl-4 text-sm">
                 <div className="min-w-0 flex-1 leading-6 wrap-anywhere">

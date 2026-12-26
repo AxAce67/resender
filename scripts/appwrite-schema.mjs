@@ -107,8 +107,14 @@ const tables = [
       varchar("from_text", 200),
       varchar("to_text", 200),
       varchar("subject_text", 200),
+      varchar("body_text", 200),
+      varchar("except_text", 200),
+      varchar("mailbox_id", 16),
+      bool("has_file"),
       varchar("label_id", 36),
+      bool("star"),
       bool("archive"),
+      bool("trash"),
       bool("mark_read")
     ],
     indexes: [{ key: "user", columns: ["user_id"], orders: ["asc"] }]

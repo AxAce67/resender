@@ -9,8 +9,14 @@ export type Filter = Models.Row & {
   from_text: string | null;
   to_text: string | null;
   subject_text: string | null;
+  body_text: string | null;
+  except_text: string | null;
+  mailbox_id: string | null;
+  has_file: boolean | null;
   label_id: string | null;
+  star: boolean | null;
   archive: boolean;
+  trash: boolean | null;
   mark_read: boolean;
 };
 export type FilterInput = {
@@ -18,8 +24,14 @@ export type FilterInput = {
   from: string;
   to: string;
   subject: string;
+  body: string;
+  except: string;
+  mailboxId: string;
+  hasFile: boolean;
   labelId: string;
+  star: boolean;
   archive: boolean;
+  trash: boolean;
   markRead: boolean;
 };
 

@@ -193,14 +193,27 @@ export default async ({ req, res, log, error }) => {
     const from = senderOf(email);
     const unsubscribe = readUnsubscribe(email.headers);
     const { folder, spam_reason } = await chooseFolder(db, userId, email, from);
+    const searchText =
+      email.text || !email.html ? null : htmlToText(email.html).replace(/\s+/g, " ").trim().slice(0, MAX_SEARCH);
+    const mailboxes = mailboxIds(
+      readMailboxes(config),
+      [email.received_for, email.to, email.cc, email.bcc].flatMap((list) => list ?? [])
+    );
+    const hasFile = attachments.some((a) => a.content_disposition !== "inline");
     const sorted =
       folder === "inbox"
-        ? applyFilters(await listOwn(db, "filters", userId), { ...email, from })
+        ? applyFilters(await listOwn(db, "filters", userId), {
+            from,
+            to: email.to,
+            cc: email.cc,
+            subject: email.subject,
+            mailboxes,
+            hasFile,
+            body: email.text || searchText
+          })
         : { folder, is_read: false, labels: [] };
     const date = email.created_at ?? new Date().toISOString();
     const sizes = attachments.map((item) => Number(item.size) || 0).filter((bytes) => bytes <= MAX_FILE_BYTES);
-    const searchText =
-      email.text || !email.html ? null : htmlToText(email.html).replace(/\s+/g, " ").trim().slice(0, MAX_SEARCH);
     const save = async () => {
       for (const attachment of attachments) await saveAttachment({ db, storage }, userId, rowId, attachment);
       // The account may have been deleted in the meantime
@@ -224,10 +237,7 @@ export default async ({ req, res, log, error }) => {
             bcc_addresses: addressList(email.bcc),
             delivered_to: addressList(email.received_for),
             reply_to: addressList(email.reply_to),
-            mailboxes: mailboxIds(
-              readMailboxes(config),
-              [email.received_for, email.to, email.cc, email.bcc].flatMap((list) => list ?? [])
-            ),
+            mailboxes,
             recipients: [email.to, email.cc]
               .flatMap((list) => list ?? [])
               .join(", ")
@@ -242,7 +252,7 @@ export default async ({ req, res, log, error }) => {
             auth_result: authResult,
             spam_reason,
             unsubscribe: unsubscribe && JSON.stringify(unsubscribe),
-            has_attachments: attachments.some((a) => a.content_disposition !== "inline"),
+            has_attachments: hasFile,
             date,
             sorted_at: date
           },

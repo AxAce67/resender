@@ -257,11 +257,20 @@ export async function connectDemo() {
         row.folder === "inbox" &&
         includes(row.from_address, filter.from_text ?? "") &&
         includes((row.to_addresses as string[]).join(), filter.to_text ?? "") &&
-        includes(row.subject, filter.subject_text ?? "")
+        includes(row.subject, filter.subject_text ?? "") &&
+        includes(row.text_body, filter.body_text ?? "") &&
+        (!filter.mailbox_id || includes(row.mailboxes, filter.mailbox_id)) &&
+        (!filter.has_file || row.has_attachments) &&
+        !(
+          filter.except_text &&
+          [row.from_address, row.subject, row.text_body].some((v) => includes(v, filter.except_text))
+        )
     );
     for (const row of found) {
       if (filter.label_id) row.labels = [...new Set([...((row.labels as string[]) ?? []), filter.label_id])];
+      if (filter.star) row.is_starred = true;
       if (filter.archive) row.folder = "archive";
+      if (filter.trash) row.folder = "trash";
       if (filter.mark_read) row.is_read = true;
     }
     return found.length;
@@ -338,8 +347,14 @@ export async function connectDemo() {
         from_text: input.from || null,
         to_text: input.to || null,
         subject_text: input.subject || null,
+        body_text: input.body || null,
+        except_text: input.except || null,
+        mailbox_id: input.mailboxId || null,
+        has_file: input.hasFile,
         label_id: input.labelId || null,
-        archive: input.archive,
+        star: input.star,
+        archive: input.archive && !input.trash,
+        trash: input.trash,
         mark_read: input.markRead
       }),
     "POST /filters/apply": ({ id }: { id: string }) => ({ cursor: null, changed: applyFilter(id) }),

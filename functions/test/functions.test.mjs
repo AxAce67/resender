@@ -1330,6 +1330,49 @@ test("labels and rules", async (t) => {
     const spam = await receive("f-3", { authentication: { dmarc: "fail" } });
     assert.deepEqual([spam.folder, spam.is_read, spam.labels], ["spam", false, []]);
   });
+  await t.test("combines body, exclusion, mailbox and attachment conditions, also for existing mail", async () => {
+    const put = async (body) => (await call(alice, "PUT /filters", { from: "@rules.example", ...body })).data;
+    assert.equal((await call(alice, "PUT /filters", { except: "a", star: true })).status, 400);
+    assert.match((await put({ mailboxId: "nobody", star: true })).error, /受信箱が見つかりません/);
+    const mailboxId = (await boxOf(alice)).id;
+    const ids = await Promise.all([
+      put({ body: "配当", star: true }),
+      put({ body: "広告", except: "重要", archive: true, trash: true }),
+      put({ mailboxId, hasFile: true, markRead: true })
+    ]).then((rows) => rows.map(({ id }) => id));
+    const mails = {
+      "f-body": { html: "<p>今月の<b>配当</b>です</p>", text: null },
+      "f-ad": { text: "広告です" },
+      "f-ad-keep": { text: "広告ですが重要です" },
+      "f-other": { text: "ふつう" }
+    };
+    const base = { from: "a@rules.example", subject: "お知らせ" };
+    const state = ({ folder, is_starred, is_read }) => [folder, is_starred, is_read];
+    const expected = [
+      ["inbox", true, false],
+      ["trash", false, false],
+      ["inbox", false, false],
+      ["inbox", false, false]
+    ];
+    const rows = [];
+    for (const [id, mail] of Object.entries(mails)) rows.push(await receive(id, { ...base, ...mail }, true));
+    assert.deepEqual(rows.map(state), expected);
+    const [filter] = await list("filters", alice, Query.equal("$id", ids[1]));
+    assert.deepEqual([filter.archive, filter.trash], [false, true]);
+
+    const target = (row) => ({ databaseId, tableId: "emails", rowId: row.$id });
+    await Promise.all(
+      rows.map((row) => db.updateRow({ ...target(row), data: { folder: "inbox", is_starred: false } }))
+    );
+    await db.updateRow({ ...target(rows[3]), data: { has_attachments: true } });
+    const changed = [];
+    for (const id of ids) changed.push((await call(alice, "POST /filters/apply", { id })).data.changed);
+    assert.deepEqual(changed, [1, 1, 1]);
+    const after = await Promise.all(rows.map((row) => db.getRow(target(row))));
+    assert.deepEqual(after.map(state), [...expected.slice(0, 3), ["inbox", false, true]]);
+    await Promise.all(rows.map((row) => db.deleteRow(target(row))));
+    for (const id of ids) await call(alice, "POST /filters/delete", { id });
+  });
   await t.test("adds and removes a label per email and keeps the others", async () => {
     const email = await receive("f-4", { subject: "発送" }, true);
     const set = (userId, id, on) => call(userId, "PATCH /emails", { ids: [email.$id], changes: { label: { id, on } } });

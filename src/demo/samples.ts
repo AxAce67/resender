@@ -217,8 +217,14 @@ export function createTables(samples: Samples, mailboxes: Mailbox[]) {
         from_text: "billing@print.example",
         to_text: null,
         subject_text: null,
+        body_text: null,
+        except_text: null,
+        mailbox_id: null,
+        has_file: false,
         label_id: "money",
+        star: false,
         archive: false,
+        trash: false,
         mark_read: false
       }
     ],
