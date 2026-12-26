@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { lang, locale, t } from "../../lib/i18n";
+import { CONTACT } from "../../lib/links";
 import type { Legal } from "../../locales/legal/ja";
 import { Brand } from "../components/brand";
 import { LanguageSwitch } from "../components/language-switch";
@@ -12,7 +13,6 @@ const documents: Record<typeof lang, () => Promise<{ legal: Legal }>> = {
 const { legal } = await documents[lang]();
 
 const UPDATED = "2026-12-25";
-const CONTACT = "hello@aki.sh";
 
 export function LegalPage({ name }: { name: keyof Legal }) {
   const { title, lead, sections } = legal[name];

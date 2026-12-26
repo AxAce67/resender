@@ -4,23 +4,15 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
 import { isSignupOpen } from "../../lib/signup";
 import { Brand, Mark } from "../components/brand";
-import { LanguageSwitch } from "../components/language-switch";
 import { Flow } from "../landing/flow";
+import { Footer } from "../landing/footer";
 import { Demo } from "../landing/demo";
 import { Earth } from "../landing/earth";
 import { ResendLogo } from "../landing/resend-logo";
 import { Vignettes } from "../landing/vignettes";
 import { lang, t } from "../../lib/i18n";
-
-const SOURCE = "https://github.com/AxAce67/resender";
-
-const nav = [
-  ["#how", t.landing.nav.how],
-  ["#features", t.landing.nav.features],
-  ["#start", t.landing.nav.start],
-  ["#compare", t.landing.nav.compare],
-  ["#faq", t.landing.nav.faq]
-];
+import { SOURCE } from "../../lib/links";
+import { nav } from "../landing/nav";
 
 const steps: Array<[string, string, string]> = [
   ["Resend", t.landing.start.step1, t.landing.start.step1Text],
@@ -392,17 +384,7 @@ export function LandingPage() {
         </div>
       </main>
 
-      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 sm:px-8">
-        <Brand />
-        <p className="max-w-md text-xs leading-relaxed text-muted">
-          <strong className="text-sm font-semibold text-ink">{t.common.unofficial}</strong> {t.landing.logoOwner}
-        </p>
-        <nav aria-label={t.legal.nav} className="flex gap-4 text-xs text-muted [&_a]:py-2 [&_a]:hover:text-ink">
-          <Link to="/terms">{t.legal.terms}</Link>
-          <Link to="/privacy">{t.legal.privacy}</Link>
-        </nav>
-        <LanguageSwitch />
-      </footer>
+      <Footer />
     </div>
   );
 }
