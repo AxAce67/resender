@@ -731,7 +731,7 @@ export const en: Messages = {
       freeText: "Yes, and it has no ads. Each person can store up to 100 MB.",
       forgot: "What if I forget my password?",
       forgotText:
-        "You can reset it by email. To open the mail you already have, you need the recovery key you saved, or a browser that is still logged in. Without either, not even the operator can open that mail. New mail keeps arriving as usual.",
+        "You can reset it by email. To open your earlier mail, you need the recovery key you saved, or a browser you were using and never logged out of yourself. Without either, not even the operator can open your stored mail. New mail keeps arriving as usual.",
       missing: "What can’t it do yet?",
       missingText:
         "It can’t connect to other mail apps (IMAP), schedule emails with attachments or images, or learn what is spam as you use it.",
@@ -1346,7 +1346,7 @@ export const en: Messages = {
     lostText:
       "Your password has changed and you haven’t made a recovery key, so the mail stored so far can’t be opened. You can read mail that arrives from now on.",
     otherBrowser:
-      "If another browser is still logged in, reset your password in that browser before you continue. Then you can read the mail you already have, too.",
+      "If you have used another browser, log in there first with the new password. It can still open your earlier mail, and once you log in here again, this browser can too. This doesn’t work in a browser you logged out of yourself.",
     goOn: "Start fresh",
     signInAgainTitle: "Log in again",
     signInAgainText:
