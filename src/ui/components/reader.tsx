@@ -27,9 +27,11 @@ import { formatFullDate, formatListDate, formatShortDateTime, isAddress, parseAd
 import { useContacts, type Person } from "../../lib/contacts";
 import { newDraftId } from "../../lib/drafts";
 import { cancelScheduled, listThread, pendingSchedule, type Email, type EmailSummary } from "../../lib/mail";
+import { isOwnAddress } from "../../lib/mailboxes";
 import { notify } from "../../lib/notify";
 import { printMails } from "../../lib/print";
 import { useMailActions } from "../../lib/use-mail-actions";
+import { useResendConfig } from "../../lib/use-resend-config";
 import { useShortcuts } from "../../lib/use-shortcuts";
 import { Avatar } from "./avatar";
 import { ContactDialog } from "./contact-dialog";
@@ -200,6 +202,7 @@ export function Reader({
   const navigate = useNavigate();
   const { user } = useAuth();
   const actions = useMailActions();
+  const domains = useResendConfig().config?.domains ?? [];
   const [searchParams, setSearchParams] = useSearchParams();
   const threadId = mails[0].thread_id;
   const {
@@ -217,6 +220,9 @@ export function Reader({
   );
   const hiddenCount = (thread?.length ?? 0) - (data?.length ?? 0);
   const last = data?.at(-1);
+  const everyone = last ? [...last.to_addresses, ...last.cc_addresses] : [];
+  const hasOthers =
+    everyone.length > 1 || !everyone.concat(last?.from_address ?? []).some((address) => isOwnAddress(domains, address));
   const [isDeleting, setIsDeleting] = useState(false);
   const isStarred = mails.some((mail) => mail.is_starred);
   const folder = mails[0].folder;
@@ -423,16 +429,18 @@ export function Reader({
           )}
           {last && !reply.mode && (
             <div className="flex gap-2 px-5 pt-2 pb-8 sm:pr-8 sm:pl-20">
-              {replyActions.map(({ mode, label, icon: Icon }) => (
-                <button
-                  key={mode}
-                  onClick={() => compose(mode)}
-                  className="btn max-sm:flex-1 max-sm:gap-1.5 max-sm:px-2"
-                >
-                  <Icon size={16} />
-                  {label}
-                </button>
-              ))}
+              {replyActions
+                .filter(({ mode }) => mode !== "replyAll" || hasOthers)
+                .map(({ mode, label, icon: Icon }) => (
+                  <button
+                    key={mode}
+                    onClick={() => compose(mode)}
+                    className="btn max-sm:flex-1 max-sm:gap-1.5 max-sm:px-2"
+                  >
+                    <Icon size={16} />
+                    {label}
+                  </button>
+                ))}
             </div>
           )}
         </div>

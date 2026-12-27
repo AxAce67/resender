@@ -12,7 +12,7 @@ const documents: Record<typeof lang, () => Promise<{ legal: Legal }>> = {
 };
 const { legal } = await documents[lang]();
 
-const UPDATED = "2026-12-25";
+const UPDATED = "2026-12-28";
 
 export function LegalPage({ name }: { name: keyof Legal }) {
   const { title, lead, sections } = legal[name];

@@ -97,7 +97,10 @@ export function MailWorkspace({
   const groups = Array.from(
     Map.groupBy(visible, ({ mails: [latest] }) => (latest.folder === "snoozed" ? "" : formatPeriod(latest.sorted_at)))
   );
-  const unreadCount = conversations.filter((item) => item.isUnread).length;
+  // Sent mail is marked as unread when it couldn't be delivered
+  const unreadCount = conversations.filter(({ mails }) =>
+    mails.some((mail) => !mail.is_read && mail.folder !== "sent")
+  ).length;
   const picked = visible.filter((item) => selected.has(item.id));
   const pickedMails = picked.flatMap((item) => item.mails);
   const canRestore = pickedMails.every((mail) => ["archive", "trash", "snoozed"].includes(mail.folder));
@@ -248,6 +251,7 @@ export function MailWorkspace({
           </label>
           {picked.length ? (
             <>
+              <h1 className="sr-only">{title}</h1>
               <p className="mr-auto text-sm font-medium whitespace-nowrap">{t.mailList.selected(picked.length)}</p>
               {bulkActions.map(({ label, icon: Icon, run, ...rest }) => (
                 <button

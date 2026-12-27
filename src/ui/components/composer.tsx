@@ -525,7 +525,7 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
             )}
             <span className="mr-auto flex min-w-0 items-center">
               {mailbox.local ? (
-                <span className="min-w-6 truncate">{mailbox.local}</span>
+                <span className="min-w-6 shrink-[99] truncate">{mailbox.local}</span>
               ) : (
                 <input
                   aria-label={t.composer.localPart}
@@ -535,10 +535,10 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
                   maxLength={64}
                   autoCapitalize="none"
                   spellCheck={false}
-                  className="field-sizing-content h-12 max-w-48 min-w-6 shrink bg-transparent text-ellipsis outline-hidden placeholder:text-ink"
+                  className="field-sizing-content h-12 max-w-48 min-w-6 shrink-[99] bg-transparent text-ellipsis outline-hidden placeholder:text-ink"
                 />
               )}
-              <span className="max-w-[65%] shrink-0 truncate text-muted">@{mailbox.domain}</span>
+              <span className="min-w-0 truncate text-muted">@{mailbox.domain}</span>
             </span>
             {mailboxSelect}
           </div>
