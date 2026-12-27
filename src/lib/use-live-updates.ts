@@ -26,15 +26,19 @@ export function useLiveUpdates() {
     // Let the first page appear before fetching everything for the search
     const timer = window.setTimeout(() => void startMailStore(userId).catch(() => undefined), 1500);
     let hiddenAt = 0;
+    // Changes were missed while there was no connection
+    const onOnline = () => void catchUp().catch(() => undefined);
     const onVisibility = () => {
       if (document.hidden) hiddenAt = Date.now();
-      else if (Date.now() - hiddenAt > 60_000) void catchUp().catch(() => undefined);
+      else if (Date.now() - hiddenAt > 60_000) onOnline();
     };
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onOnline);
     const stop = onStoreChange(() => void queryClient.invalidateQueries({ queryKey: ["emails", userId, "search"] }));
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", onOnline);
       stop();
     };
   }, [queryClient, userId]);
