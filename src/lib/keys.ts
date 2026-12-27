@@ -14,7 +14,7 @@ import {
 } from "../../functions/src/seal";
 import { callApi, UserError } from "./appwrite";
 import { isDemo } from "./demo-mode";
-import { forgetMailStore } from "./mail-store";
+import { catchUp, forgetMailStore } from "./mail-store";
 import { setOwner } from "./open-rows";
 import { forgetDeviceKeys, readDeviceKeys, saveDeviceKeys, type StoredKey } from "./device-keys";
 import { t } from "./i18n";
@@ -102,6 +102,8 @@ async function activate(keys: StoredKey[]) {
   typed = null;
   checked.clear();
   setStatus("ready");
+  // Mail that was closed until now becomes searchable
+  void catchUp().catch(() => undefined);
 }
 
 async function finish(userId: string, rows: ServerKey[], held: Map<string, string>) {

@@ -43,6 +43,7 @@ const faq: Array<[string, ReactNode]> = [
   [t.landing.faq.existing, t.landing.faq.existingText],
   [t.landing.faq.phone, t.landing.faq.phoneText],
   [t.landing.faq.old, t.landing.faq.oldText],
+  [t.landing.faq.forgot, t.landing.faq.forgotText],
   [t.landing.faq.missing, t.landing.faq.missingText]
 ];
 

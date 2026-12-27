@@ -33,12 +33,22 @@ Live site: https://resender.aki.sh (sign-up is open, up to 100 accounts)
 | What | How | Code |
 |---|---|---|
 | Resend API key, webhook secret | Stored encrypted with AES-256-GCM. Bound to the user ID, so a value moved to another user's row cannot be decrypted. Never sent back to the browser after it is saved | `encrypt` / `decrypt` (`functions/src/lib.js`) |
-| Email bodies, attachments | Stored with permissions that let only their owner read them. **The app does not encrypt them** | `functions/src/inbound.js` |
+| Subjects, bodies, attachments, drafts, templates | Stored encrypted for a public key that belongs to the user (ECDH P-256, HKDF, AES-256-GCM). The private key is locked with the password and with a recovery key, and the server can't open it | `functions/src/seal.js` |
+| Password | Turned in the browser into a value for logging in and a key that opens the private key (PBKDF2). Only the value for logging in is sent | `readPassword` (`functions/src/seal.js`) |
+| Search | Runs in the browser, because the server can't read the mail. A copy is kept there encrypted, and removed on logging out | `src/lib/mail-store.ts` |
 | Access | An account can be connected to Resend only after its email address is confirmed. Requests are limited per user | `functions/src/guard.js` |
 | Incoming webhooks | Processed only after Resend's signature is verified | `verifySignature` (`functions/src/inbound.js`) |
 | HTML email | Shown in a frame where scripts cannot run. External images load only when you choose to | `src/ui/components/email-content.tsx` |
 
-The encryption key is on the server. Whoever runs the server can technically read both the API keys and the mail. To avoid that, run Resender on your own server.
+Not even whoever runs the server can read stored mail. This has limits:
+
+- The server handles the content while an email is being received or sent, and Resend keeps email for the period it sets
+- Senders, recipients, dates, folders, labels, attachment sizes, contacts, signatures, rule conditions and the automatic reply are not encrypted
+- The key that opens the API keys is on the server
+- Whoever runs the server could change the site's code and steal a password
+- Someone who has the stored keys could guess a weak password, which is why passwords need at least 12 characters
+
+To avoid these too, run Resender on your own server. If you lose both your password and your recovery key, nobody can open the stored mail.
 
 ## Getting started
 
@@ -85,12 +95,14 @@ The container serves the app on port 8080 and forwards `/webhooks/resend` to the
 | `functions/src/wake.js` | Runs every 5 minutes (snooze, reply threading) |
 | `functions/src/signup.js` | Creates accounts (bot check, limit on the number of accounts) |
 | `functions/src/clean.js` | Runs once a day (deletes files that nothing uses, and sign-ups not confirmed within 7 days) |
-| `scripts/` | Creates the Appwrite tables and deploys the functions |
+| `functions/src/seal.js`, `parts.js` | Encryption of mail, used by both the server and the browser |
+| `scripts/` | Creates the Appwrite tables, deploys the functions, and encrypts mail stored before encryption (`encrypt-old-mail.mjs`) |
 | `deploy/`, `Dockerfile` | Serves the interface |
 
 ## Development
 
 - `npm run lint`, `npm run build`
+- `npm run test:seal` (encryption; needs no connection)
 - `npm run test:functions` (creates temporary data in the Appwrite project from `.env.local` and deletes it at the end)
 
 ## License

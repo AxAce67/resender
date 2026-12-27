@@ -691,16 +691,16 @@ export const en: Messages = {
       title: "Your API key and mail",
       points: [
         [
+          "Not even the operator can read your stored mail",
+          "Subjects, bodies and attachments are stored so that only your password or recovery key opens them. Senders, recipients and dates are not encrypted, and the server handles the content while an email is being received or sent."
+        ],
+        [
           "Your API key is encrypted",
           "It is stored encrypted and never shown again after you save it. You can also turn on two-step login."
         ],
         [
           "Senders can’t tell you opened it",
           "External images don’t load until you press a button, and scripts in an email never run."
-        ],
-        [
-          "Other users can’t see your mail",
-          "Emails and attachments are stored on Resender’s server. Unlike the API key, their contents are not individually encrypted."
         ]
       ],
       deletion: "Deleting your account deletes all of it, but encrypted backups keep a copy for up to about 13 months.",
@@ -714,6 +714,9 @@ export const en: Messages = {
       accountText: "No. All email is sent and received through your own Resend account.",
       free: "Is Resender free?",
       freeText: "Yes, and it has no ads. Each person can store up to 100 MB.",
+      forgot: "What if I forget my password?",
+      forgotText:
+        "You can reset it by email. To open the mail you already have, you need the recovery key shown when you signed up, or a browser that is still logged in. Without either, not even the operator can open that mail. New mail keeps arriving as usual.",
       missing: "What can’t it do yet?",
       missingText:
         "It can’t connect to other mail apps (IMAP), schedule emails with attachments or images, or learn what is spam as you use it.",

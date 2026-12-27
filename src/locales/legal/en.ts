@@ -18,6 +18,7 @@ export const legal: Legal = {
         items: [
           "Sign up with an email address you can receive mail at. You can’t connect to Resend until you confirm it. Accounts that are not confirmed within 7 days of signing up are deleted automatically.",
           "Keep your password to yourself. If you notice someone else using your account, change the password right away and tell the operator.",
+          "Keep the recovery key shown when you sign up somewhere other than your password. Only your password or the recovery key opens your stored email, so if you lose both, not even the operator can get it back.",
           "If you are a minor, get the consent of a parent or guardian first."
         ]
       },
@@ -45,7 +46,7 @@ export const legal: Legal = {
         title: "5. Email and attachments",
         text: [
           "Email and attachments belong to you or their original owners. The operator stores, displays and sends them only as needed to run the service.",
-          "Software automatically examines the sender, subject, body and other parts of email to detect spam, apply your rules, search, and group replies. By using the service, you consent to this.",
+          "When email is received or sent, software automatically examines its sender, subject, body and other parts to detect spam, apply your rules, group replies and encrypt it. By using the service, you consent to this.",
           "Storage and the number of requests are limited. When your storage is full, sending and receiving stop until you make room.",
           "The operator keeps backups but can’t promise that everything can be restored. Keep your own copy of important email."
         ]
@@ -106,9 +107,9 @@ export const legal: Legal = {
       {
         title: "2. What is stored",
         items: [
-          "Account: your email address, your password in a form that can’t be turned back, and when you signed up. With two-step login on, also the key shared with your authenticator app and your recovery codes",
-          "Email: the body, subject, sender, recipients, attachments and delivery results of email you send and receive, and your drafts",
-          "Settings: mailboxes, signatures, labels, rules, templates, blocked senders, contacts, and your automatic reply and when it was sent",
+          "Account: your email address, a value calculated from your password in a form that can’t be turned back, the keys that open your email (locked with your password and recovery key), and when you signed up. With two-step login on, also the key shared with your authenticator app and your recovery codes",
+          "Email: the body, subject, sender, recipients, date, attachments and delivery results of email you send and receive, and your drafts. Bodies, subjects, attachments and drafts are encrypted so that only you can open them",
+          "Settings: mailboxes, signatures, labels, rules, templates, blocked senders, contacts, and your automatic reply and when it was sent. Templates are encrypted so that only you can open them",
           "Resend connection: your API key and webhook secret, both encrypted",
           "Notifications: the delivery address of each browser where you turned them on",
           "Records: the IP address, approximate country and browser type of devices that are logged in, and the time and IP address of requests"
@@ -130,9 +131,12 @@ export const legal: Legal = {
       {
         title: "4. Whether anyone reads your email",
         text: [
-          "Unlike API keys, email bodies and attachments are not individually encrypted. The operator, who manages the server, is therefore technically able to read them.",
+          "The subjects, bodies and attachments of stored email, and your drafts and templates, are encrypted so that only your password or recovery key opens them. Neither is ever sent to the server, so the operator can’t open what is stored.",
+          "The following is not encrypted this way, and the operator, who manages the server, is technically able to read it: senders, recipients, dates, how email is organized (such as folders and labels), delivery results, the size of attachments, contacts, signatures, the conditions of your rules, and the text of your automatic reply.",
+          "While email is being received or sent, the server handles its content in readable form, and keeps only the encrypted version afterwards. Resend also keeps email for the period it sets, and the operator holds your Resend API key in order to send and receive for you.",
+          "The encryption is done in your browser by software that this site delivers. You can check that software in the published source code, but this design does not protect against an attack that alters the site itself.",
           "What your email says, and who you exchange it with and when, is protected as the secrecy of communications under the Telecommunications Business Act. The operator looks at it only with your consent, on a legal basis such as a court warrant, or where the law allows it and it can’t be avoided in dealing with an attack or a failure.",
-          "Software automatically examines email for spam detection, rules, search and similar features. The results are used only to show them to you."
+          "Software automatically examines email while it is received or sent, for spam detection, rules and similar features. The results are used only to show them to you. Searching stored email happens in your own browser."
         ]
       },
       {
@@ -161,13 +165,15 @@ export const legal: Legal = {
           "Backups: up to about 13 months"
         ],
         after: [
-          "When you delete your account, the current data is deleted right away. Copies in backups disappear when their period ends. Until then they stay encrypted and are used only to recover from a failure."
+          "When you delete your account, the current data is deleted right away. Copies in backups disappear when their period ends. Until then they stay encrypted and are used only to recover from a failure.",
+          "Backups made before email was stored so that only you can open it still hold earlier email in a form the operator is technically able to read. They disappear after the same period."
         ]
       },
       {
         title: "7. Security",
         items: [
           "Connections are encrypted.",
+          "Stored email is encrypted so that only you can open it.",
           "Access is separated per user, so others can’t read your data.",
           "API keys are encrypted and never shown again after you save them.",
           "Backups are encrypted and also kept away from the server."
@@ -177,7 +183,7 @@ export const legal: Legal = {
       {
         title: "8. Browser storage and external transmission",
         text: [
-          "Cookies and similar storage keep you logged in and remember your language, appearance and notification settings. They are not used for ads or to follow you on other sites.",
+          "Cookies and similar storage keep you logged in and remember your language, appearance and notification settings. The keys that open your email, and a copy of your email for searching, are also stored in your browser. The copy is encrypted, and both are removed when you log out. They are not used for ads or to follow you on other sites.",
           "Your browser does not send information to other companies for ads or analytics."
         ]
       },
