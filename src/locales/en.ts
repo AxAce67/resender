@@ -101,7 +101,7 @@ export const en: Messages = {
     checkingResend: "Checking the status in Resend...",
     settingsFailed: "Couldn’t load your settings:",
     backToLogIn: "Back to log in",
-    passwordHint: "Use at least 8 characters, with a letter, a number and a symbol.",
+    passwordHint: "Use at least 12 characters, with a letter, a number and a symbol.",
     bothReady: "Sending and receiving both work.",
     continueSetupFor: (name: string) => `Continue setup for ${name}`,
     continue: "Continue",
@@ -781,7 +781,7 @@ export const en: Messages = {
     enterCode: "Enter your code"
   },
   login: {
-    shortPassword: "Use at least 8 characters",
+    enterPassword: "Enter your password",
     createAccount: "Create an account",
     forgot: "Forgot your password?"
   },
@@ -1247,11 +1247,14 @@ export const en: Messages = {
     send: "Send reset email",
     sent: "If this address is registered, you’ll get an email with a reset link.",
     password: "New password",
-    hint: "Use at least 8 characters, with a letter, a number and a symbol.",
+    hint: "Use at least 12 characters, with a letter, a number and a symbol.",
     confirm: "Confirm new password",
     mismatch: "The passwords don’t match",
     change: "Change password",
-    done: "Your password has been changed. Log in with your new password.",
+    done: "Your password has been changed.",
+    toInbox: "Open your mail",
+    toLogin: "Log in with your new password",
+    badAddress: "Enter the email address of the account this email was sent for",
     again: "Send the reset email again"
   },
   verifyEmail: {
@@ -1301,8 +1304,41 @@ export const en: Messages = {
     action: "Delete everything",
     done: "Your account and all its data have been deleted."
   },
+  keys: {
+    title: "Recovery key",
+    saveTitle: "Save your recovery key",
+    saveText:
+      "If you forget your password, not even the people who run this site can open your stored mail. This recovery key can. It is shown only now, so keep it somewhere apart from your password.",
+    fileTitle: "Resender recovery key (opens your stored mail if you forget your password)",
+    saving: "Getting ready...",
+    openTitle: "Enter your password",
+    openText: "Your password is needed to open your mail in this browser.",
+    open: "Open",
+    opening: "Opening...",
+    wrongPassword: "The password is wrong.",
+    recoverTitle: "Enter your recovery key",
+    recoverText: "Your password has changed, so the recovery key is needed to open the mail you already have.",
+    code: "Recovery key",
+    badCode: "A recovery key has 28 characters in seven groups of four. Check what you entered.",
+    wrongCode: "The recovery key is wrong.",
+    noCode: "I don’t have the recovery key",
+    startOverTitle: "Continue without the recovery key?",
+    startOverText:
+      "You can read mail that arrives from now on, but not the mail stored so far. If you find the recovery key later, you can open that mail from the settings.",
+    startOver: "Continue without it",
+    signInAgainTitle: "Log in again",
+    signInAgainText:
+      "Your password is needed to set up encryption for your mail. If your earlier password doesn’t work, set a new one with “Forgot your password?”.",
+    summary: "Opens your stored mail if you forget your password.",
+    replace: "Make a new one",
+    replaceText: "Once you make a new recovery key, the earlier one stops working.",
+    closed: "Some of your mail can’t be opened",
+    closedText: "This mail is from before you reset your password. Enter the recovery key you had then to open it.",
+    openOld: "Open earlier mail",
+    opened: "Your earlier mail can be opened now"
+  },
   passwordRules: {
-    length: "Use at least 8 characters",
+    length: "Use at least 12 characters",
     letter: "Include a letter",
     digit: "Include a number",
     symbol: "Include a symbol"

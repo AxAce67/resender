@@ -1,6 +1,5 @@
 export const en = {
   badEmail: "Enter a valid email address.",
-  weakPassword: "Use at least 8 characters, with a letter, a number and a symbol.",
   notVerified: "We couldn’t check that you’re not a bot. Please try again.",
   verifyUnavailable: "We couldn’t reach the verification service. Wait a while and try again.",
   signUpBusy: "Many people are signing up right now. Wait about an hour and try again.",
@@ -90,6 +89,8 @@ export const en = {
   noSubject: "(no subject)",
   serverError: "Something went wrong on the server.",
   unknownRoute: "Not found.",
+  keysChanged: "Your encryption key was changed somewhere else. Reload the page.",
+  keyNotFound: "The encryption key wasn’t found. Reload the page.",
   badRequest: "The request couldn’t be read.",
   resendUnreachable: "Couldn’t reach Resend.",
   to: "To",

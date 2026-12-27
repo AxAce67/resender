@@ -4,6 +4,7 @@ import { AppwriteException } from "appwrite";
 import { account, isAppwriteError } from "./appwrite";
 import { forgetFileAccess } from "./files";
 import { forgetUnsavedDrafts } from "./drafts";
+import { forgetKeys, takePassword } from "./keys";
 import { flushOutbox } from "./outbox";
 import { turnPushOff } from "./push";
 import { forgetTransfer } from "./transfer-state";
@@ -81,7 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(
     async (email: string, password: string) => {
-      await account.createEmailPasswordSession({ email, password });
+      await account.createEmailPasswordSession({ email, password: await takePassword(password, email) });
       try {
         await refreshUser();
       } catch (error) {
@@ -96,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const cancelSignIn = useCallback(async () => {
     await account.deleteSession({ sessionId: "current" });
+    await forgetKeys();
     setNeedsCode(false);
   }, []);
 
@@ -108,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.clear();
     forgetFileAccess();
     forgetUnsavedDrafts();
+    await forgetKeys();
     setUser(null);
   }, [queryClient]);
 

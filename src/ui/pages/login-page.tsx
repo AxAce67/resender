@@ -15,7 +15,7 @@ import { t } from "../../lib/i18n";
 
 const schema = z.object({
   email: z.string().email(t.common.badEmail),
-  password: z.string().min(8, t.login.shortPassword)
+  password: z.string().min(1, t.login.enterPassword)
 });
 
 type FormValues = z.infer<typeof schema>;

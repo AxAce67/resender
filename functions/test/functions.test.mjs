@@ -2,6 +2,7 @@
 // Temporary users and their data are deleted at the end. Run: npm run test:functions
 import { readFileSync, readdirSync } from "node:fs";
 import { en } from "../src/locales/en.js";
+import * as seal from "../src/seal.js";
 import { ja } from "../src/locales/ja.js";
 import assert from "node:assert/strict";
 import { createHmac, randomBytes } from "node:crypto";
@@ -141,8 +142,7 @@ before(async () => {
 after(async () => {
   for (const userId of [alice, bob].filter(Boolean)) {
     for (const attachment of await list("attachments", userId)) {
-      if (attachment.file_id)
-        await storage.deleteFile({ bucketId, fileId: attachment.file_id }).catch(() => {});
+      if (attachment.file_id) await storage.deleteFile({ bucketId, fileId: attachment.file_id }).catch(() => {});
       await db.deleteRow({ databaseId, tableId: "attachments", rowId: attachment.$id });
     }
     for (const email of await list("emails", userId)) {
@@ -2147,6 +2147,73 @@ test("two-step login", async (t) => {
   });
 });
 
+test("encryption keys", async (t) => {
+  const { userId, password } = await makeUser("keys", false);
+  t.after(async () => {
+    for (const row of await list("keys", userId)) await db.deleteRow({ databaseId, tableId: "keys", rowId: row.$id });
+    await users.delete({ userId }).catch(() => {});
+  });
+  const makeKey = (id, more) => ({
+    id: `${id}-${userId}`.slice(0, 36),
+    publicKey: "BPub",
+    byPassword: "cGFzcw==",
+    byRecovery: "cmVj",
+    password,
+    ...more
+  });
+  const refused = async (route, body, status, key, who = userId) => {
+    const result = await call(who, route, body);
+    assert.deepEqual([result.status, result.data.error], [status, ja[key]]);
+  };
+  const read = async () => (await call(userId, "GET /keys")).data.keys;
+  const first = makeKey("k1");
+  const second = makeKey("k2", { replaces: first.id });
+
+  await t.test("stores the first pair, even before the address is confirmed", async () => {
+    assert.deepEqual(await read(), []);
+    for (const bad of [{ id: "../x" }, { publicKey: "" }, { byPassword: null }, { byRecovery: "a b" }]) {
+      await refused("PUT /keys", { ...first, ...bad }, 400, "badRequest");
+    }
+    for (let i = 0; i < 2; i += 1) assert.equal((await call(userId, "PUT /keys", first)).status, 200);
+    const { id, publicKey, byPassword, byRecovery } = first;
+    assert.deepEqual(await read(), [{ id, publicKey, byPassword, byRecovery, byNext: null, isCurrent: true }]);
+  });
+  await t.test("replaces or locks it again only with the password", async () => {
+    await refused("PUT /keys", { ...second, replaces: undefined }, 409, "keysChanged");
+    await refused("PUT /keys", { ...second, password: "wrong" }, 400, "wrongPassword");
+    await refused("POST /keys/relock", { id: first.id, byPassword: "bmV3" }, 400, "wrongPassword");
+    await refused("POST /keys/relock", { id: first.id, password }, 400, "badRequest");
+    assert.equal((await call(userId, "POST /keys/relock", { id: first.id, byPassword: "bmV3", password })).status, 200);
+    const [key] = await read();
+    assert.deepEqual([key.byPassword, key.byRecovery], ["bmV3", first.byRecovery]);
+  });
+  await t.test("belongs to one person", async () => {
+    await refused("POST /keys/relock", { id: first.id, byPassword: "bmV3" }, 404, "keyNotFound", alice);
+    await refused("POST /keys/chain", { id: first.id, byNext: "x" }, 404, "keyNotFound", alice);
+    assert.ok(!(await call(alice, "GET /keys")).data.keys.some(({ id }) => id === first.id));
+  });
+  await t.test("keeps the old pair, which can be locked with the new one only once", async () => {
+    await refused("POST /keys/chain", { id: first.id, byNext: "x" }, 409, "keysChanged");
+    assert.equal((await call(userId, "PUT /keys", second)).status, 200);
+    for (const byNext of ["one", "two"]) {
+      assert.equal((await call(userId, "POST /keys/chain", { id: first.id, byNext })).status, 200);
+    }
+    const keys = await read();
+    assert.deepEqual(
+      keys.map(({ id, isCurrent, byNext }) => [id, isCurrent, byNext]),
+      [
+        [second.id, true, null],
+        [first.id, false, "one"]
+      ]
+    );
+    await refused("POST /keys/relock", { id: first.id, byPassword: "bmV3", password }, 409, "keysChanged");
+  });
+  await t.test("goes away with the account", async () => {
+    assert.equal((await call(userId, "POST /account/delete", { password })).data.isDone, true);
+    assert.deepEqual(await list("keys", userId), []);
+  });
+});
+
 test("limits how often one user can make requests", () => {
   const now = Date.now();
   const tryMany = (user, route, times, at = now) => {
@@ -2180,7 +2247,7 @@ test("a missing or malformed ID is a normal error", async () => {
 
 test("signing up", async (t) => {
   const email = `signup-${randomBytes(6).toString("hex")}@example.com`;
-  const password = `Aa1!${randomBytes(12).toString("hex")}`;
+  const { login: password } = await seal.readPassword("a password", email);
   const signUp = (body, headers = { "x-resender-lang": "en" }) =>
     run(signup, { method: "POST", headers, body: { email, password, token: "human", ...body } });
   const refused = async (body, status, key) => {
@@ -2199,8 +2266,8 @@ test("signing up", async (t) => {
   await t.test("refuses a bad address or password", async () => {
     for (const bad of ["", "a", "a@b", "a b@example.com", null, { x: 1 }])
       await refused({ email: bad }, 400, "badEmail");
-    for (const bad of ["", "Aa1!", "aaaaaaaa1", "12345678!", null])
-      await refused({ password: bad }, 400, "weakPassword");
+    for (const bad of ["", "Correct-horse-1", password.slice(1), null])
+      await refused({ password: bad }, 400, "badRequest");
   });
   await t.test("refuses bots, and tokens from elsewhere", async () => {
     for (const token of [undefined, "", null, 1, "bot", "other-page", "other-site", "x".repeat(3000)]) {

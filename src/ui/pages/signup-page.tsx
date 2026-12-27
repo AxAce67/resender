@@ -4,6 +4,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
 import { account, createAccount, toErrorMessage } from "../../lib/appwrite";
+import { readPassword } from "../../../functions/src/seal";
 import { useAuth } from "../../lib/auth-context";
 import { newPassword } from "../../lib/password";
 import { isSignupOpen } from "../../lib/signup";
@@ -43,7 +44,8 @@ export function SignupPage() {
     }
     setServerError(null);
     try {
-      await createAccount({ email: values.email, password: values.password, token });
+      const { login } = await readPassword(values.password, values.email);
+      await createAccount({ email: values.email, password: login, token });
       await signIn(values.email, values.password);
     } catch (error) {
       setServerError(toErrorMessage(error));

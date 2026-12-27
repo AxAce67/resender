@@ -19,6 +19,7 @@ import { changeLang, getLangSetting, languages, t, type LangSetting } from "../.
 import { flushOutbox } from "../../lib/outbox";
 import { formatSize } from "../../lib/format";
 import { useUsage } from "../../lib/usage";
+import { RecoveryKeyRow } from "./recovery-key-row";
 import { TwoStepRow } from "./two-step-row";
 
 export function BlockedSettings() {
@@ -274,6 +275,7 @@ export function AccountSettings() {
           </dd>
         </div>
         <TwoStepRow />
+        <RecoveryKeyRow />
         <StorageRow />
       </dl>
       <button onClick={() => setIsLeaving(true)} className="btn mt-6">

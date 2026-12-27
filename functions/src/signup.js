@@ -12,10 +12,8 @@ function checkInput({ email, password }) {
   if (typeof email !== "string" || email.length > 254 || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(email)) {
     throw new HttpError(400, "badEmail");
   }
-  const rules = [/^.{8,256}$/s, /[A-Za-z]/, /[0-9]/, /[^A-Za-z0-9]/];
-  if (typeof password !== "string" || !rules.every((rule) => rule.test(password))) {
-    throw new HttpError(400, "weakPassword");
-  }
+  // The browser sends a value made from the password, never the password itself. See readPassword in seal.js
+  if (typeof password !== "string" || !/^[A-Za-z0-9+/]{43}=$/.test(password)) throw new HttpError(400, "badRequest");
 }
 
 async function checkHuman(token) {

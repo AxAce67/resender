@@ -2,6 +2,7 @@
 import { createRecoveryCodes, deleteAccount, resetTwoStep } from "./account.js";
 import { deleteDraft, deleteTemplate, saveDraft, saveTemplate } from "./drafts.js";
 import { deleteUploads, uploadPiece } from "./files.js";
+import { chainKey, createKey, readKeys, relockKey } from "./keys.js";
 import { limitRate, requireConfirmed } from "./guard.js";
 import { byteSize, deleteFile, getUsage, withSpace } from "./usage.js";
 import { deleteContact, saveContact } from "./contacts.js";
@@ -449,6 +450,10 @@ const routes = {
   "POST /account/delete": deleteAccount,
   "POST /account/recovery-codes": createRecoveryCodes,
   "POST /account/two-step/reset": resetTwoStep,
+  "GET /keys": readKeys,
+  "PUT /keys": createKey,
+  "POST /keys/relock": relockKey,
+  "POST /keys/chain": chainKey,
   "GET /config": async ({ db, userId }) =>
     publicConfig(await getRowOrNull(db, "resend_configs", userId), userId),
   "PUT /config": saveConfig,

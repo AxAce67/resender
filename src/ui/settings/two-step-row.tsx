@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Copy, Download } from "lucide-react";
+import { Copy } from "lucide-react";
 import { toErrorMessage } from "../../lib/appwrite";
 import { useAuth } from "../../lib/auth-context";
 import { t } from "../../lib/i18n";
@@ -9,12 +9,7 @@ import { createQr } from "../../lib/qr";
 import { finishTwoStep, readCode, replaceRecoveryCodes, startTwoStep, turnTwoStepOff } from "../../lib/two-step";
 import { CodeField } from "../components/code-field";
 import { Dialog } from "../components/dialog";
-
-const copy = (text: string) =>
-  navigator.clipboard.writeText(text).then(
-    () => notify(t.twoStep.copied),
-    () => notify(t.twoStep.copyFailed)
-  );
+import { copyText, SaveCodes } from "../components/save-codes";
 
 function QrCode({ text }: { text: string }) {
   const { size, path } = useMemo(() => {
@@ -33,41 +28,6 @@ function QrCode({ text }: { text: string }) {
     >
       <path d={path} fill="#000" />
     </svg>
-  );
-}
-
-function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
-  const text = codes.join("\n");
-  function onSave() {
-    const url = URL.createObjectURL(new Blob([`${t.twoStep.fileTitle}\n\n${text}\n`], { type: "text/plain" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "resender-recovery-codes.txt";
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }
-  return (
-    <div className="mt-3 text-sm leading-6">
-      <p>{t.twoStep.codesText}</p>
-      <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-lg bg-canvas p-4 font-mono text-sm">
-        {codes.map((code) => (
-          <li key={code}>{code}</li>
-        ))}
-      </ul>
-      <div className="mt-3 flex gap-2">
-        <button type="button" onClick={() => void copy(text)} className="btn h-9 px-3 text-xs">
-          <Copy size={14} />
-          {t.twoStep.copy}
-        </button>
-        <button type="button" onClick={onSave} className="btn h-9 px-3 text-xs">
-          <Download size={14} />
-          {t.twoStep.saveFile}
-        </button>
-      </div>
-      <button type="button" onClick={onDone} className="btn btn-primary mt-6 w-full">
-        {t.twoStep.saved}
-      </button>
-    </div>
   );
 }
 
@@ -124,7 +84,7 @@ function Setup({ onCodes }: { onCodes: (codes: string[]) => void }) {
           <code className="min-w-0 flex-1 font-mono break-all">{data.secret}</code>
           <button
             type="button"
-            onClick={() => void copy(data.secret)}
+            onClick={() => void copyText(data.secret)}
             aria-label={t.twoStep.copy}
             title={t.twoStep.copy}
             className="icon-btn -m-1.5"
@@ -158,7 +118,15 @@ export function TwoStepRow() {
   let content: ReactNode = null;
   if (codes) {
     title = t.twoStep.codesTitle;
-    content = <RecoveryCodes codes={codes} onDone={close} />;
+    content = (
+      <SaveCodes
+        codes={codes}
+        text={t.twoStep.codesText}
+        fileTitle={t.twoStep.fileTitle}
+        fileName="resender-recovery-codes.txt"
+        onDone={close}
+      />
+    );
   } else if (open === "setup") {
     content = <Setup onCodes={setCodes} />;
   } else if (open === "codes") {

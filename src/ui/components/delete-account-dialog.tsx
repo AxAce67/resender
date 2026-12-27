@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { callApi, toErrorMessage } from "../../lib/appwrite";
 import { useAuth } from "../../lib/auth-context";
+import { readPassword } from "../../../functions/src/seal";
 import { forgetUnsavedDrafts } from "../../lib/drafts";
+import { forgetKeys } from "../../lib/keys";
 import { discardOutbox } from "../../lib/outbox";
 import { turnPushOff } from "../../lib/push";
 import { t } from "../../lib/i18n";
@@ -19,8 +21,9 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
     setIsBusy(true);
     setError(null);
     try {
+      const { login } = await readPassword(password, user!.email);
       for (;;) {
-        const { isDone } = await callApi<{ isDone: boolean }>("POST", "/account/delete", { password });
+        const { isDone } = await callApi<{ isDone: boolean }>("POST", "/account/delete", { password: login });
         if (isDone) break;
       }
     } catch (reason) {
@@ -30,6 +33,7 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
     }
     discardOutbox();
     forgetUnsavedDrafts();
+    await forgetKeys();
     await turnPushOff().catch(() => undefined);
     // Loading the page again clears everything kept in memory
     window.location.replace("/login?deleted=1");

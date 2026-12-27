@@ -15,6 +15,8 @@ const LIMITS = {
   "POST /mailboxes/setup": 30,
   "POST /mailboxes/assign": 30,
   "POST /filters/apply": 30,
+  "PUT /keys": 10,
+  "POST /keys/relock": 10,
   "PUT /vacation": 30,
   "POST /emails/import": 120,
   "POST /files": 120
@@ -42,8 +44,8 @@ export function limitRate(userId, route, now = Date.now()) {
   if (limitOf(route) < DEFAULT_LIMIT) count(`${userId} ${route}`, limitOf(route), now);
 }
 
-// Someone who mistyped the address must still be able to leave
-const OPEN = ["POST /account/delete", "POST /push/delete"];
+// Someone who mistyped the address must still be able to leave. Keys are made before anything else
+const OPEN = ["POST /account/delete", "POST /push/delete", "PUT /keys", "POST /keys/relock", "POST /keys/chain"];
 const confirmed = new Set();
 
 export async function requireConfirmed({ db, users, userId }, route) {

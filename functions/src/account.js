@@ -14,7 +14,8 @@ const OWN_TABLES = [
   "auto_replies",
   "deliveries",
   "push_subscriptions",
-  "emails"
+  "emails",
+  "keys"
 ];
 
 const ignoreMissing = (error) => {
@@ -22,7 +23,7 @@ const ignoreMissing = (error) => {
 };
 
 /** An open browser is not enough to delete everything, so ask Appwrite whether the password is right */
-async function checkPassword(users, userId, password) {
+export async function checkPassword(users, userId, password) {
   if (typeof password !== "string" || !password) throw new HttpError(400, "wrongPassword");
   const { email } = await users.get({ userId });
   const guest = new Client()

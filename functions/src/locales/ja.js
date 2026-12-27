@@ -1,6 +1,5 @@
 export const ja = {
   badEmail: "メールアドレスの形式が正しくありません。",
-  weakPassword: "パスワードは8文字以上で、英字、数字、記号をそれぞれ入れてください。",
   notVerified: "自動の登録ではないことを確かめられませんでした。もう一度お試しください。",
   verifyUnavailable: "確認のサービスに接続できませんでした。時間をおいてやり直してください。",
   signUpBusy: "登録が集中しています。1時間ほど待ってからやり直してください。",
@@ -90,6 +89,8 @@ export const ja = {
   noSubject: "(件名なし)",
   serverError: "サーバーでエラーが発生しました。",
   unknownRoute: "見つかりません。",
+  keysChanged: "暗号化の鍵が別の画面で変更されました。ページを再読み込みしてください。",
+  keyNotFound: "暗号化の鍵が見つかりません。ページを再読み込みしてください。",
   badRequest: "送信された内容を読み取れませんでした。",
   resendUnreachable: "Resendに接続できませんでした。",
   to: "宛先",

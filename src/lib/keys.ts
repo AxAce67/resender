@@ -1,0 +1,241 @@
+import { useSyncExternalStore } from "react";
+import {
+  createKeyPair,
+  createRecoveryCode,
+  importPrivateKey,
+  lockPrivateKey,
+  openRow,
+  readPassword,
+  readRecoveryCode,
+  rowContext,
+  SealError,
+  sealRow,
+  unlockPrivateKey
+} from "../../functions/src/seal";
+import { callApi, UserError } from "./appwrite";
+import { isDemo } from "./demo-mode";
+import { forgetDeviceKeys, readDeviceKeys, saveDeviceKeys, type StoredKey } from "./device-keys";
+import { t } from "./i18n";
+
+type ServerKey = {
+  id: string;
+  publicKey: string;
+  byPassword: string;
+  byRecovery: string;
+  byNext: string | null;
+  isCurrent: boolean;
+};
+type Password = Awaited<ReturnType<typeof readPassword>>;
+
+/**
+ * new: there is no key yet. password: the password is needed to open the key.
+ * recovery: the password was changed without the key, so the recovery key is needed
+ */
+export type KeyStatus = "opening" | "new" | "signInAgain" | "password" | "recovery" | "ready";
+
+let status: KeyStatus = "opening";
+let ring = new Map<string, CryptoKey>();
+let current: { id: string; publicKey: string } | null = null;
+/** From logging in until the key is open */
+let typed: Password | null = null;
+const listeners = new Set<() => void>();
+
+function setStatus(next: KeyStatus) {
+  status = next;
+  for (const listener of listeners) listener();
+}
+
+export const useKeyStatus = () =>
+  useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => status
+  );
+
+const fetchKeys = async () => (await callApi<{ keys: ServerKey[] }>("GET", "/keys")).keys;
+
+/** Turns the wrong key into null, and leaves other failures alone */
+const orNull = <T>(work: Promise<T>) =>
+  work.catch((error: unknown) => {
+    if (error instanceof SealError) return null;
+    throw error;
+  });
+
+/** Everything this browser can open, starting from what it already holds */
+async function followChain(userId: string, rows: ServerKey[], held: Map<string, string>) {
+  for (let isGrowing = true; isGrowing;) {
+    isGrowing = false;
+    for (const row of rows) {
+      if (held.has(row.id) || !row.byNext) continue;
+      const { by, ...sealed } = JSON.parse(row.byNext) as { by: string };
+      const next = held.get(by);
+      if (!next) continue;
+      const open = await openRow(await importPrivateKey(next), rowContext("keys", userId, row.id), sealed);
+      held.set(row.id, await open<string>("private"));
+      isGrowing = true;
+    }
+  }
+}
+
+/** Lets the current key open the older ones, so that other browsers get them too */
+async function extendChain(userId: string, rows: ServerKey[], held: Map<string, string>) {
+  const now = rows.find(({ isCurrent }) => isCurrent);
+  if (!now) return;
+  for (const { id, byNext } of rows) {
+    const privateKey = held.get(id);
+    if (id === now.id || byNext || !privateKey) continue;
+    const sealed = await sealRow(now.publicKey, rowContext("keys", userId, id), { private: privateKey });
+    await callApi("POST", "/keys/chain", { id, byNext: JSON.stringify({ by: now.id, ...sealed }) });
+  }
+}
+
+async function activate(keys: StoredKey[]) {
+  const opened = await Promise.all(
+    keys.map(async ({ id, privateKey }) => [id, await importPrivateKey(privateKey)] as const)
+  );
+  ring = new Map(opened);
+  current = keys.find(({ isCurrent }) => isCurrent) ?? null;
+  typed = null;
+  setStatus("ready");
+}
+
+async function finish(userId: string, rows: ServerKey[], held: Map<string, string>) {
+  await followChain(userId, rows, held);
+  await extendChain(userId, rows, held);
+  const keys = rows.flatMap(({ id, publicKey, isCurrent }) => {
+    const privateKey = held.get(id);
+    return privateKey ? [{ id, publicKey, isCurrent, privateKey }] : [];
+  });
+  await saveDeviceKeys(userId, keys);
+  await activate(keys);
+}
+
+const readHeld = async (userId: string) =>
+  new Map((await readDeviceKeys(userId)).map(({ id, privateKey }) => [id, privateKey]));
+
+export async function openKeys(userId: string) {
+  if (isDemo) return setStatus("ready");
+  const stored = await readDeviceKeys(userId);
+  if (!typed && stored.some(({ isCurrent }) => isCurrent)) return activate(stored);
+
+  const rows = await fetchKeys();
+  const now = rows.find(({ isCurrent }) => isCurrent);
+  if (!now) return setStatus(typed ? "new" : "signInAgain");
+  if (!typed) return setStatus("password");
+  const held = new Map(stored.map(({ id, privateKey }) => [id, privateKey]));
+  const byPassword = await orNull(unlockPrivateKey(typed.key, now.byPassword, now.id));
+  if (byPassword) held.set(now.id, byPassword);
+  const privateKey = held.get(now.id);
+  if (!privateKey) return setStatus("recovery");
+  if (!byPassword) await relock(now.id, privateKey, typed);
+  await finish(userId, rows, held);
+}
+
+const relock = async (id: string, privateKey: string, { key, login }: Password) =>
+  callApi("POST", "/keys/relock", { id, byPassword: await lockPrivateKey(key, privateKey, id), password: login });
+
+/** Returns the value to log in with. The password itself never leaves the browser */
+export async function takePassword(password: string, email: string) {
+  const result = await readPassword(password, email);
+  typed = result;
+  return result.login;
+}
+
+export async function enterPassword(userId: string, email: string, password: string) {
+  const now = (await fetchKeys()).find(({ isCurrent }) => isCurrent);
+  const result = await readPassword(password, email);
+  if (now && !(await orNull(unlockPrivateKey(result.key, now.byPassword, now.id)))) {
+    throw new UserError(t.keys.wrongPassword);
+  }
+  typed = result;
+  await openKeys(userId);
+}
+
+async function openByRecovery(row: ServerKey, code: string) {
+  const key = await readRecoveryCode(code);
+  if (!key) throw new UserError(t.keys.badCode);
+  const privateKey = await orNull(unlockPrivateKey(key, row.byRecovery, row.id));
+  if (!privateKey) throw new UserError(t.keys.wrongCode);
+  return privateKey;
+}
+
+export async function recover(userId: string, code: string) {
+  const rows = await fetchKeys();
+  const now = rows.find(({ isCurrent }) => isCurrent);
+  if (!now || !typed) return openKeys(userId);
+  const privateKey = await openByRecovery(now, code);
+  await relock(now.id, privateKey, typed);
+  await finish(userId, rows, new Map([[now.id, privateKey]]));
+}
+
+export type NewKey = { code: string; save: () => Promise<void> };
+
+/** Nothing is stored until save, so that the recovery key has been seen first */
+export async function prepareKey(userId: string): Promise<NewKey> {
+  const code = createRecoveryCode();
+  const id = crypto.randomUUID();
+  const { publicKey, privateKey } = await createKeyPair();
+  const recoveryKey = (await readRecoveryCode(code))!;
+  return {
+    code,
+    save: async () => {
+      if (!typed) return openKeys(userId);
+      const replaces = (await fetchKeys()).find(({ isCurrent }) => isCurrent)?.id ?? null;
+      await callApi("PUT", "/keys", {
+        id,
+        publicKey,
+        byPassword: await lockPrivateKey(typed.key, privateKey, id),
+        byRecovery: await lockPrivateKey(recoveryKey, privateKey, id),
+        replaces: replaces === id ? null : replaces,
+        password: typed.login
+      });
+      await finish(userId, await fetchKeys(), (await readHeld(userId)).set(id, privateKey));
+    }
+  };
+}
+
+export async function replaceRecoveryKey(email: string, password: string) {
+  const now = (await fetchKeys()).find(({ isCurrent }) => isCurrent);
+  const { key, login } = await readPassword(password, email);
+  const privateKey = now && (await orNull(unlockPrivateKey(key, now.byPassword, now.id)));
+  if (!privateKey) throw new UserError(t.keys.wrongPassword);
+  const code = createRecoveryCode();
+  const byRecovery = await lockPrivateKey((await readRecoveryCode(code))!, privateKey, now.id);
+  await callApi("POST", "/keys/relock", { id: now.id, byRecovery, password: login });
+  return code;
+}
+
+/** Older keys that nothing here can open, with mail that stays closed until their recovery key is entered */
+export const countClosedKeys = async () => (await fetchKeys()).filter(({ id }) => !ring.has(id)).length;
+
+export async function openOldKey(userId: string, code: string) {
+  const rows = await fetchKeys();
+  let found: { row: ServerKey; privateKey: string } | null = null;
+  let problem: unknown = null;
+  for (const row of rows.filter(({ id }) => !ring.has(id))) {
+    try {
+      found = { row, privateKey: await openByRecovery(row, code) };
+      break;
+    } catch (error) {
+      problem = error;
+    }
+  }
+  if (!found) throw problem ?? new UserError(t.keys.wrongCode);
+  await finish(userId, rows, (await readHeld(userId)).set(found.row.id, found.privateKey));
+}
+
+export async function forgetKeys() {
+  ring = new Map();
+  current = null;
+  typed = null;
+  setStatus("opening");
+  await forgetDeviceKeys();
+}
+
+export const getCurrentKey = () => {
+  if (!current) throw new Error("The key is not open");
+  return current;
+};
+export const getPrivateKey = (id: string) => ring.get(id) ?? null;
