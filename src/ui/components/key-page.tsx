@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toErrorMessage } from "../../lib/appwrite";
-import { useAuth } from "../../lib/auth-context";
 import { t } from "../../lib/i18n";
 import { enterPassword, openKeys, prepareKey, recover, type KeyStatus, type NewKey } from "../../lib/keys";
 import { AuthLayout } from "./auth-layout";
 import { FormField } from "./form-field";
+import { LogOut } from "./log-out";
 import { SaveCodes } from "./save-codes";
 import { Toaster } from "./toaster";
 
@@ -17,16 +17,6 @@ function Problem({ error }: { error: unknown }) {
     <p role="alert" className="alert mt-4 text-danger">
       {toErrorMessage(error)}
     </p>
-  );
-}
-
-function LogOut() {
-  const { signOut } = useAuth();
-  const leave = useMutation({ mutationFn: signOut });
-  return (
-    <button onClick={() => leave.mutate()} disabled={leave.isPending}>
-      <span className="underline underline-offset-4">{t.common.logOut}</span>
-    </button>
   );
 }
 

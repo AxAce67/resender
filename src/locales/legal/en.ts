@@ -16,7 +16,7 @@ export const legal: Legal = {
       {
         title: "2. Your account",
         items: [
-          "Sign up with an email address you can receive mail at. You can’t connect to Resend until you confirm it. Accounts that are not confirmed within 7 days of signing up are deleted automatically.",
+          "Sign up with an email address you can receive mail at. You can’t start using the service until you confirm it with the code we email you. Accounts that are not confirmed within 7 days of signing up are deleted automatically.",
           "Keep your password to yourself. If you notice someone else using your account, change the password right away and tell the operator.",
           "Making a recovery key and keeping it somewhere other than your password is recommended. Only your password or the recovery key opens your stored email, so if you forget your password without one, not even the operator can get that email back.",
           "If you are a minor, get the consent of a parent or guardian first."

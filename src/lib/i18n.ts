@@ -22,10 +22,10 @@ export function getLangSetting(): LangSetting {
   return isKnown(saved) ? saved : "auto";
 }
 
-/** Pages opened from an email use the language of that email */
+/** A page opened from an email uses the language of that email */
 function detect() {
   const { pathname, searchParams } = new URL(window.location.href);
-  const fromEmail = /^\/(verify-email|reset-password)$/.test(pathname) ? searchParams.get("lang") : null;
+  const fromEmail = pathname === "/reset-password" ? searchParams.get("lang") : null;
   const browser = navigator.languages.map((tag) => tag.toLowerCase().split("-")[0]).find(isKnown);
   return [fromEmail, getLangSetting(), browser].find(isKnown) ?? "en";
 }

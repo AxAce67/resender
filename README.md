@@ -36,7 +36,7 @@ Live site: https://resender.aki.sh (sign-up is open, up to 100 accounts)
 | Subjects, bodies, attachments, drafts, templates | Stored encrypted for a public key that belongs to the user (ECDH P-256, HKDF, AES-256-GCM). The private key is locked with the password and with an optional recovery key, and the server can't open it | `functions/src/seal.js` |
 | Password | Turned in the browser into a value for logging in and a key that opens the private key (PBKDF2). Only the value for logging in is sent | `readPassword` (`functions/src/seal.js`) |
 | Search | Runs in the browser, because the server can't read the mail. A copy is kept there encrypted, and removed on logging out | `src/lib/mail-store.ts` |
-| Access | An account can be connected to Resend only after its email address is confirmed. Requests are limited per user | `functions/src/guard.js` |
+| Access | An account can be used only after its email address is confirmed with an emailed code. Requests are limited per user | `functions/src/guard.js` |
 | Incoming webhooks | Processed only after Resend's signature is verified | `verifySignature` (`functions/src/inbound.js`) |
 | HTML email | Shown in a frame where scripts cannot run. External images load only when you choose to | `src/ui/components/email-content.tsx` |
 

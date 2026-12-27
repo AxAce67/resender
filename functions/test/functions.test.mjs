@@ -2149,7 +2149,7 @@ test("only people with a confirmed address can use the service", async (t) => {
   const label = (name) => call(userId, "PUT /labels", { name, color: "#3b62a8" });
 
   await t.test("refuses to connect or save before that, but shows the settings", async () => {
-    for (const route of ["PUT /connect/key", "PUT /config", "POST /files", "PUT /drafts", "POST /send"]) {
+    for (const route of ["PUT /keys", "PUT /connect/key", "PUT /config", "POST /files", "PUT /drafts", "POST /send"]) {
       const { status, data } = await call(userId, route, { apiKey: "re_erin", domain: "erin.example.com" });
       assert.deepEqual([status, data.error], [403, ja.confirmEmail], route);
     }
@@ -2194,7 +2194,7 @@ test("two-step login", async (t) => {
 });
 
 test("encryption keys", async (t) => {
-  const { userId, password } = await makeUser("keys", false);
+  const { userId, password } = await makeUser("keys");
   t.after(async () => {
     for (const row of await list("keys", userId)) await db.deleteRow({ databaseId, tableId: "keys", rowId: row.$id });
     await users.delete({ userId }).catch(() => {});
@@ -2215,7 +2215,7 @@ test("encryption keys", async (t) => {
   const first = makeKey("k1");
   const second = makeKey("k2", { replaces: first.id });
 
-  await t.test("stores the first pair, even before the address is confirmed", async () => {
+  await t.test("stores the first pair", async () => {
     assert.deepEqual(await read(), []);
     for (const bad of [{ id: "../x" }, { publicKey: "" }, { byPassword: null }, { byRecovery: "a b" }, { byRecovery: "" }]) {
       await refused("PUT /keys", { ...first, ...bad }, 400, "badRequest");

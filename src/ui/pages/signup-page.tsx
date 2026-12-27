@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate } from "react-router-dom";
-import { account, createAccount, toErrorMessage } from "../../lib/appwrite";
+import { createAccount, toErrorMessage } from "../../lib/appwrite";
 import { readPassword } from "../../../functions/src/seal";
 import { useAuth } from "../../lib/auth-context";
 import { newPassword } from "../../lib/password";
@@ -11,7 +11,7 @@ import { isSignupOpen } from "../../lib/signup";
 import { AuthLayout } from "../components/auth-layout";
 import { FormField } from "../components/form-field";
 import { HumanCheck, siteKey } from "../components/human-check";
-import { lang, t } from "../../lib/i18n";
+import { t } from "../../lib/i18n";
 
 const schema = z.object({
   email: z.string().email(t.common.badEmail),
@@ -55,9 +55,6 @@ export function SignupPage() {
       return;
     }
 
-    await account
-      .createEmailVerification({ url: `${window.location.origin}/verify-email?lang=${lang}` })
-      .catch((error) => console.warn("Could not send the verification email", error));
     navigate("/inbox", { replace: true });
   }
 

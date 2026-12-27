@@ -4,7 +4,6 @@ import { MainLayout } from "./ui/layouts/main-layout";
 import { LoginPage } from "./ui/pages/login-page";
 import { SignupPage } from "./ui/pages/signup-page";
 import { ResetPasswordPage } from "./ui/pages/reset-password-page";
-import { VerifyEmailPage } from "./ui/pages/verify-email-page";
 import { MailboxPage } from "./ui/pages/mailbox-page";
 import { DraftsPage } from "./ui/pages/drafts-page";
 import { SettingsPage } from "./ui/pages/settings-page";
@@ -36,7 +35,6 @@ export function AppRouter() {
       </Route>
 
       <Route path="/reset-password" element={<ResetPasswordPage />} />
-      <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/terms" element={legalPage("terms")} />
       <Route path="/privacy" element={legalPage("privacy")} />
 

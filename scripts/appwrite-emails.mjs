@@ -1,78 +1,80 @@
-// Registers the emails Resender sends (address verification, password reset) in Appwrite. Safe to run repeatedly.
+// Registers the emails Resender sends (sign-up code, password reset) in Appwrite. Safe to run repeatedly.
 // Usage: npm run appwrite:emails
 import { Client, Project } from "node-appwrite";
 
 if (!process.env.APP_URL) throw new Error("Set APP_URL in .env.local");
 const SITE = new URL(process.env.APP_URL).origin;
 
-const mails = [
-  {
-    templateId: "verification",
-    locale: "ja",
-    subject: "Resenderのメールアドレスを確認",
-    title: "メールアドレスを確認してください",
-    lead: "Resenderへのご登録ありがとうございます。下のボタンから、このアドレスの確認を済ませてください。",
-    button: "メールアドレスを確認する",
-    expiry: "このリンクは1時間だけ有効です。",
-    ignore: "登録した覚えがなければ、このメールは無視してください。",
-    fallback: "ボタンを押せないときは、次のURLをブラウザに貼り付けてください。"
+const words = {
+  ja: {
+    otpVerification: {
+      subject: "Resenderの確認コード：{{otp}}",
+      title: "確認コード",
+      lead: "Resenderの画面に、この6桁を入力してください。",
+      note: "15分間だけ有効です。",
+      ignore: "登録した覚えがなければ、このメールは無視してください。コードはだれにも教えないでください。"
+    },
+    recovery: {
+      subject: "Resenderのパスワードの再設定",
+      title: "パスワードの再設定",
+      lead: "下のボタンから、新しいパスワードを決めてください。",
+      button: "新しいパスワードを決める",
+      note: "1時間だけ有効です。",
+      ignore: "心当たりがなければ、このメールは無視してください。パスワードは変わりません。",
+      fallback: "ボタンを押せないときは、このURLをブラウザに貼り付けてください。"
+    },
+    sender: "Resendを使うWebメール。個人が開発しているサービスで、Resendの公式サービスではありません。"
   },
-  {
-    templateId: "verification",
-    locale: "en",
-    subject: "Confirm your email address for Resender",
-    title: "Confirm your email address",
-    lead: "Thanks for signing up for Resender. Use the button below to confirm that this address is yours.",
-    button: "Confirm email address",
-    expiry: "This link works for 1 hour.",
-    ignore: "If you didn’t sign up, you can ignore this email.",
-    fallback: "If the button doesn’t work, paste this URL into your browser."
-  },
-  {
-    templateId: "recovery",
-    locale: "ja",
-    subject: "Resenderのパスワードを再設定",
-    title: "新しいパスワードを決めてください",
-    lead: "パスワードの再設定を受け付けました。下のボタンから、新しいパスワードを決められます。",
-    button: "パスワードを再設定する",
-    expiry: "このリンクは1時間だけ有効です。",
-    ignore: "心当たりがなければ、このメールは無視してください。パスワードは変わりません。",
-    fallback: "ボタンを押せないときは、次のURLをブラウザに貼り付けてください。"
-  },
-  {
-    templateId: "recovery",
-    locale: "en",
-    subject: "Reset your Resender password",
-    title: "Choose a new password",
-    lead: "We received a request to reset your Resender password. Use the button below to choose a new one.",
-    button: "Reset password",
-    expiry: "This link works for 1 hour.",
-    ignore: "If you didn’t ask for this, you can ignore this email. Your password won’t change.",
-    fallback: "If the button doesn’t work, paste this URL into your browser."
+  en: {
+    otpVerification: {
+      subject: "{{otp}} is your Resender code",
+      title: "Your code",
+      lead: "Enter these 6 digits in Resender.",
+      note: "The code works for 15 minutes.",
+      ignore: "If you didn’t sign up, you can ignore this email. Never share the code with anyone."
+    },
+    recovery: {
+      subject: "Reset your Resender password",
+      title: "Reset your password",
+      lead: "Use the button below to choose a new password.",
+      button: "Choose a new password",
+      note: "The link works for 1 hour.",
+      ignore: "If you didn’t ask for this, you can ignore this email. Your password won’t change.",
+      fallback: "If the button doesn’t work, paste this URL into your browser."
+    },
+    sender: "Webmail for Resend. Made by an individual, and not an official Resend service."
   }
-];
+};
 
-const font = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Hiragino Sans','Noto Sans JP',Meiryo,sans-serif";
-const text = (content, style) => `<p style="margin:0;${font};${style}">${content}</p>`;
+const sans = "-apple-system,BlinkMacSystemFont,'Segoe UI','Hiragino Sans','Noto Sans JP',Meiryo,sans-serif";
+const mono = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
+const text = (content, style) => `<p style="margin:0;font-family:${sans};${style}">${content}</p>`;
+const small = "font-size:13px;line-height:1.8;color:#666666";
+const block = (content) =>
+  `<table role="presentation" style="width:100%;margin:28px 0 14px"><tr><td align="center" style="border-radius:10px;background-color:#0d0d0d;text-align:center">${content}</td></tr></table>`;
 
-const render = ({ locale, title, lead, button, expiry, ignore, fallback }) =>
-  `
-<div lang="${locale}" style="max-width:480px;margin:0 auto">
-  <p style="margin:0 0 36px;${font};font-size:18px;line-height:28px;font-weight:700;color:#111111">
-    <img src="${SITE}/mail-logo.png" width="28" height="28" alt="" style="vertical-align:middle;margin-right:8px;border:0">
-    <span style="vertical-align:middle">Resender</span>
-  </p>
-  ${text(title, "font-size:22px;line-height:1.5;font-weight:700;color:#111111")}
-  ${text(lead, "margin-top:12px;font-size:15px;line-height:1.8;color:#444444")}
-  <table role="presentation" style="width:auto;margin:28px 0"><tr><td style="border-radius:8px;background-color:#111111">
-    <a href="{{redirect}}" target="_blank" style="display:inline-block;padding:13px 26px;${font};font-size:15px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none">${button}</a>
-  </td></tr></table>
-  ${text(`${expiry}<br>${ignore}`, "font-size:14px;line-height:1.8;color:#444444")}
-  <div style="margin-top:32px;padding-top:20px;border-top:1px solid #dddddd">
-    ${text(fallback, "font-size:12px;line-height:1.7;color:#666666")}
-    ${text('<a href="{{redirect}}" target="_blank" style="color:#666666;word-break:break-all">{{redirect}}</a>', "margin-top:6px;font-size:12px;line-height:1.7;color:#666666")}
-  </div>
+const code = `<p style="margin:0;padding:24px 0 24px 10px;font-family:${mono};font-size:36px;line-height:44px;font-weight:700;letter-spacing:10px;color:#ffffff">{{otp}}</p>`;
+const link = (label) =>
+  `<a href="{{redirect}}" target="_blank" style="display:block;padding:18px 16px;font-family:${sans};font-size:16px;line-height:24px;font-weight:700;color:#ffffff;text-decoration:none;word-break:normal">${label}</a>`;
+
+function render(templateId, locale) {
+  const { title, lead, button, note, ignore, fallback } = words[locale][templateId];
+  const url = `<a href="{{redirect}}" target="_blank" style="color:#666666;word-break:break-all">{{redirect}}</a>`;
+  return `
+<div lang="${locale}" style="max-width:440px;margin:0 auto">
+  <a href="${SITE}" target="_blank" style="text-decoration:none;color:#0d0d0d">
+    <img src="${SITE}/mail-logo.png" width="32" height="32" alt="" style="vertical-align:middle;margin-right:8px;border:0">
+    <span style="vertical-align:middle;font-family:${sans};font-size:18px;line-height:32px;font-weight:700;color:#0d0d0d">Resender</span>
+  </a>
+  ${text(title, "margin-top:36px;font-size:24px;line-height:1.5;font-weight:700;color:#0d0d0d")}
+  ${text(lead, "margin-top:6px;font-size:15px;line-height:1.8;color:#333333")}
+  ${block(button ? link(button) : code)}
+  ${text(note, small)}
+  ${text(ignore, `margin-top:20px;${small}`)}
+  ${fallback ? text(`${fallback}<br>${url}`, `margin-top:20px;${small}`) : ""}
+  ${text(words[locale].sender, "margin-top:36px;padding-top:18px;border-top:1px solid #e2e2e2;font-size:12px;line-height:1.7;color:#767676")}
 </div>`.trim();
+}
 
 const { VITE_APPWRITE_ENDPOINT, VITE_APPWRITE_PROJECT_ID, APPWRITE_API_KEY } = process.env;
 if (!VITE_APPWRITE_ENDPOINT || !VITE_APPWRITE_PROJECT_ID || !APPWRITE_API_KEY) {
@@ -81,8 +83,10 @@ if (!VITE_APPWRITE_ENDPOINT || !VITE_APPWRITE_PROJECT_ID || !APPWRITE_API_KEY) {
 const project = new Project(
   new Client().setEndpoint(VITE_APPWRITE_ENDPOINT).setProject(VITE_APPWRITE_PROJECT_ID).setKey(APPWRITE_API_KEY)
 );
-for (const mail of mails) {
-  const { templateId, locale, subject } = mail;
-  await project.updateEmailTemplate({ templateId, locale, subject, message: render(mail) });
-  console.log(`Registered: ${templateId} (${locale}) ${subject}`);
+for (const locale of ["ja", "en"]) {
+  for (const templateId of ["otpVerification", "recovery"]) {
+    const { subject } = words[locale][templateId];
+    await project.updateEmailTemplate({ templateId, locale, subject, message: render(templateId, locale) });
+    console.log(`Registered: ${templateId} (${locale}) ${subject}`);
+  }
 }

@@ -1278,16 +1278,6 @@ export const en: Messages = {
     badAddress: "Enter the email address of the account this email was sent for",
     again: "Send the reset email again"
   },
-  verifyEmail: {
-    title: "Confirm your email address",
-    confirm: "Confirm email address",
-    done: "Your email address is confirmed.",
-    badLink: "This link isn’t valid.",
-    resend: "Send the email again",
-    resent: "We sent a new email. Use the button in it to confirm your address.",
-    toInbox: "Go to inbox",
-    toLogin: "Go to log in"
-  },
   legal: {
     terms: "Terms of Service",
     privacy: "Privacy Policy",
@@ -1297,14 +1287,15 @@ export const en: Messages = {
     toTop: "Resender home"
   },
   confirmEmail: {
-    title: "Confirm your email address first",
-    text: (email: string) =>
-      `We sent an email to ${email}. Use the button in it, and this page will continue by itself.`,
-    hint: "If you can’t find it, check your spam folder too. Accounts that aren’t confirmed within 7 days are deleted automatically.",
-    sent: "We sent the email again.",
-    wrongBefore: "Wrong address? ",
-    wrongLink: "Delete this account",
-    wrongAfter: " and sign up again."
+    title: "Enter the code",
+    text: (email: string) => `We sent a 6-digit code to ${email}. Enter it within 15 minutes.`,
+    code: "6-digit code",
+    confirm: "Confirm",
+    wrongCode: "That code is wrong or has expired.",
+    hint: "If you can’t find the email, check your spam folder too.",
+    again: "Send another code",
+    sent: "We sent a new code.",
+    wrongAddress: "Wrong address? Cancel this sign-up"
   },
   usage: {
     title: "Storage",

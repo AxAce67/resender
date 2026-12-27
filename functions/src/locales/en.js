@@ -7,7 +7,7 @@ export const en = {
   signUpFull: "Sign-up is paused because the maximum number of accounts has been reached.",
   cannotRegister: "This email address can’t be registered. If you already have an account, log in.",
   tooManyRequests: "Too many requests in a short time. Wait about a minute and try again.",
-  confirmEmail: "Confirm your email address first, using the button in the email we sent you.",
+  confirmEmail: "Confirm your email address first, with the code we sent you.",
   badUpload: "The file didn’t arrive correctly. Attach it again.",
   tooManyDrafts: (max) => `You can keep up to ${max} drafts. Discard ones you don’t need.`,
   tooManyTemplates: (max) => `You can create up to ${max} templates.`,

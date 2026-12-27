@@ -35,7 +35,7 @@
 | 件名、本文、添付ファイル、下書き、定型文 | 利用者ごとの公開鍵で暗号化して保存する（ECDH P-256、HKDF、AES-256-GCM）。秘密鍵はパスワードと回復キー（任意）で閉じてあり、サーバーでは開けない | `functions/src/seal.js` |
 | パスワード | ブラウザの中で、ログイン用の値と、秘密鍵を開く鍵に分ける（PBKDF2）。サーバーに送るのはログイン用の値だけ | `readPassword`（`functions/src/seal.js`） |
 | 検索 | サーバーは本文を読めないので、ブラウザの中で探す。控えは暗号化してブラウザに置き、ログアウトで消す | `src/lib/mail-store.ts` |
-| 利用の制限 | メールアドレスの確認が済むまでResendと接続できない。操作の回数にも利用者ごとの上限がある | `functions/src/guard.js` |
+| 利用の制限 | メールで届くコードでアドレスの確認が済むまで使えない。操作の回数にも利用者ごとの上限がある | `functions/src/guard.js` |
 | 届いたWebhook | Resendの署名を確かめてから処理する | `verifySignature`（`functions/src/inbound.js`） |
 | HTMLメール | スクリプトの動かない枠に表示し、外部の画像は選ぶまで読み込まない | `src/ui/components/email-content.tsx` |
 

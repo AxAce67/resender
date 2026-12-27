@@ -43,8 +43,8 @@ export function limitRate(userId, route, now = Date.now()) {
   if (limitOf(route) < DEFAULT_LIMIT) count(`${userId} ${route}`, limitOf(route), now);
 }
 
-// Someone who mistyped the address must still be able to leave. Keys are made before anything else
-const OPEN = ["POST /account/delete", "POST /push/delete", "PUT /keys", "POST /keys/relock", "POST /keys/chain"];
+// Someone who mistyped the address must still be able to leave
+const OPEN = ["POST /account/delete", "POST /push/delete"];
 const confirmed = new Set();
 
 export async function requireConfirmed({ db, users, userId }, route) {

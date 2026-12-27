@@ -5,8 +5,6 @@ import { toErrorMessage } from "../../lib/appwrite";
 import { useAuth } from "../../lib/auth-context";
 import { saveKey } from "../../lib/connection";
 import { notify } from "../../lib/notify";
-import { useResendConfig } from "../../lib/use-resend-config";
-import { ConfirmEmail } from "./confirm-email";
 import { FormField } from "./form-field";
 import { t } from "../../lib/i18n";
 
@@ -81,7 +79,6 @@ export function KeyForm({
   const [apiKey, setApiKey] = useState("");
   const [isShown, setIsShown] = useState(false);
   const { user } = useAuth();
-  const { config } = useResendConfig();
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: () => saveKey(apiKey.trim()),
@@ -91,7 +88,6 @@ export function KeyForm({
       onSaved();
     }
   });
-  if (user && !user.emailVerified && !config?.hasApiKey) return <ConfirmEmail />;
   return (
     <form
       onSubmit={(event) => {
