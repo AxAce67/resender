@@ -31,7 +31,8 @@ server {
   add_header Referrer-Policy strict-origin-when-cross-origin always;
   add_header Cache-Control $cache_control always;
 
-  set $cache_control "no-cache";
+  # no-transform: a proxy in front, such as Cloudflare, must not add its own scripts to the pages
+  set $cache_control "no-cache, no-transform";
 
   location = /healthz {
     access_log off;
