@@ -33,7 +33,7 @@ Live site: https://resender.aki.sh (sign-up is open, up to 100 accounts)
 | What | How | Code |
 |---|---|---|
 | Resend API key, webhook secret | Stored encrypted with AES-256-GCM. Bound to the user ID, so a value moved to another user's row cannot be decrypted. Never sent back to the browser after it is saved | `encrypt` / `decrypt` (`functions/src/lib.js`) |
-| Subjects, bodies, attachments, drafts, templates | Stored encrypted for a public key that belongs to the user (ECDH P-256, HKDF, AES-256-GCM). The private key is locked with the password and with a recovery key, and the server can't open it | `functions/src/seal.js` |
+| Subjects, bodies, attachments, drafts, templates | Stored encrypted for a public key that belongs to the user (ECDH P-256, HKDF, AES-256-GCM). The private key is locked with the password and with an optional recovery key, and the server can't open it | `functions/src/seal.js` |
 | Password | Turned in the browser into a value for logging in and a key that opens the private key (PBKDF2). Only the value for logging in is sent | `readPassword` (`functions/src/seal.js`) |
 | Search | Runs in the browser, because the server can't read the mail. A copy is kept there encrypted, and removed on logging out | `src/lib/mail-store.ts` |
 | Access | An account can be connected to Resend only after its email address is confirmed. Requests are limited per user | `functions/src/guard.js` |
@@ -48,7 +48,7 @@ Not even whoever runs the server can read stored mail. This has limits:
 - Whoever runs the server could change the site's code and steal a password
 - Someone who has the stored keys could guess a weak password, which is why passwords need at least 12 characters
 
-To avoid these too, run Resender on your own server. If you lose both your password and your recovery key, nobody can open the stored mail.
+To avoid these too, run Resender on your own server. If you forget your password and have no recovery key, nobody can open the mail stored until then.
 
 ## Getting started
 

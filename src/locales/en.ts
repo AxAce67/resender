@@ -716,7 +716,7 @@ export const en: Messages = {
       freeText: "Yes, and it has no ads. Each person can store up to 100 MB.",
       forgot: "What if I forget my password?",
       forgotText:
-        "You can reset it by email. To open the mail you already have, you need the recovery key shown when you signed up, or a browser that is still logged in. Without either, not even the operator can open that mail. New mail keeps arriving as usual.",
+        "You can reset it by email. To open the mail you already have, you need the recovery key you saved, or a browser that is still logged in. Without either, not even the operator can open that mail. New mail keeps arriving as usual.",
       missing: "What can’t it do yet?",
       missingText:
         "It can’t connect to other mail apps (IMAP), schedule emails with attachments or images, or learn what is spam as you use it.",
@@ -1313,7 +1313,10 @@ export const en: Messages = {
     title: "Recovery key",
     saveTitle: "Save your recovery key",
     saveText:
-      "If you forget your password, not even the people who run this site can open your stored mail. This recovery key can. It is shown only now, so keep it somewhere apart from your password.",
+      "It opens the mail you already have if you forget your password. You won’t need it otherwise. It is shown only now, so keep it somewhere apart from your password.",
+    later: "Later",
+    laterText:
+      "You can make one later under Account in the settings. If you forget your password without one, not even the people who run this site can open the mail you have.",
     fileTitle: "Resender recovery key (opens your stored mail if you forget your password)",
     saving: "Getting ready...",
     openTitle: "Enter your password",
@@ -1331,15 +1334,24 @@ export const en: Messages = {
     startOverText:
       "You can read mail that arrives from now on, but not the mail stored so far. If you find the recovery key later, you can open that mail from the settings.",
     startOver: "Continue without it",
+    lostTitle: "The mail you have can’t be opened",
+    lostText:
+      "Your password has changed and you haven’t made a recovery key, so the mail stored so far can’t be opened. You can read mail that arrives from now on.",
+    otherBrowser:
+      "If another browser is still logged in, reset your password in that browser before you continue. Then you can read the mail you already have, too.",
+    goOn: "Start fresh",
     signInAgainTitle: "Log in again",
     signInAgainText:
       "Your password is needed to set up encryption for your mail. If your earlier password doesn’t work, set a new one with “Forgot your password?”.",
     summary: "Opens your stored mail if you forget your password.",
+    missing: "Not made yet. If you forget your password, your stored mail can’t be opened.",
+    make: "Make one",
+    makeText: "This makes a key that opens your stored mail if you forget your password. Enter your current password.",
     replace: "Make a new one",
     replaceText: "Once you make a new recovery key, the earlier one stops working.",
     lockedSubject: "Can’t be opened",
     lockedText:
-      "This is encrypted with an earlier key. To open it, enter the recovery key you had then under Account in the settings.",
+      "This is encrypted with an earlier key. If you have the recovery key from then, enter it under Account in the settings to open it.",
     lockedFile: "File that can’t be opened",
     closed: "Some of your mail can’t be opened",
     closedText: "This mail is from before you reset your password. Enter the recovery key you had then to open it.",

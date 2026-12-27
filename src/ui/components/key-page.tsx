@@ -33,7 +33,9 @@ function LogOut() {
 function NewKeyPage({ user }: { user: User }) {
   const [key, setKey] = useState<NewKey | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const save = useMutation({ mutationFn: (made: NewKey) => made.save() });
+  const save = useMutation({
+    mutationFn: ({ made, hasCode }: { made: NewKey; hasCode: boolean }) => made.save(hasCode)
+  });
   useEffect(() => {
     let isCurrent = true;
     prepareKey(user.id).then((made) => isCurrent && setKey(made), setError);
@@ -50,7 +52,8 @@ function NewKeyPage({ user }: { user: User }) {
           fileTitle={t.keys.fileTitle}
           fileName="resender-recovery-key.txt"
           isBusy={save.isPending}
-          onDone={() => save.mutate(key)}
+          onDone={() => save.mutate({ made: key, hasCode: true })}
+          later={{ text: t.keys.laterText, run: () => save.mutate({ made: key, hasCode: false }) }}
         />
       )}
       <Problem error={error ?? save.error} />
@@ -83,19 +86,22 @@ function PasswordPage({ user }: { user: User }) {
   );
 }
 
-function RecoveryPage({ user }: { user: User }) {
-  const [step, setStep] = useState<"code" | "ask" | "new">("code");
+function RecoveryPage({ user, hasCode }: { user: User; hasCode: boolean }) {
+  const [step, setStep] = useState<"code" | "ask" | "new">(hasCode ? "code" : "ask");
   const open = useMutation({ mutationFn: (code: string) => recover(user.id, code) });
   if (step === "new") return <NewKeyPage user={user} />;
   if (step === "ask") {
     return (
-      <AuthLayout title={t.keys.startOverTitle} footer={<LogOut />}>
-        <p className="text-sm leading-6">{t.keys.startOverText}</p>
-        <button onClick={() => setStep("code")} className="btn btn-primary mt-6 w-full">
-          {t.keys.recoverTitle}
-        </button>
-        <button onClick={() => setStep("new")} className="btn mt-2 w-full">
-          {t.keys.startOver}
+      <AuthLayout title={hasCode ? t.keys.startOverTitle : t.keys.lostTitle} footer={<LogOut />}>
+        <p className="text-sm leading-6">{hasCode ? t.keys.startOverText : t.keys.lostText}</p>
+        <p className="mt-3 text-sm leading-6">{t.keys.otherBrowser}</p>
+        {hasCode && (
+          <button onClick={() => setStep("code")} className="btn btn-primary mt-6 w-full">
+            {t.keys.recoverTitle}
+          </button>
+        )}
+        <button onClick={() => setStep("new")} className={hasCode ? "btn mt-2 w-full" : "btn btn-primary mt-6 w-full"}>
+          {hasCode ? t.keys.startOver : t.keys.goOn}
         </button>
       </AuthLayout>
     );
@@ -136,7 +142,7 @@ export function KeyPage({ status, user }: { status: Exclude<KeyStatus, "ready">;
 
   if (status === "new") return <NewKeyPage user={user} />;
   if (status === "password") return <PasswordPage user={user} />;
-  if (status === "recovery") return <RecoveryPage user={user} />;
+  if (status === "recovery" || status === "lost") return <RecoveryPage user={user} hasCode={status === "recovery"} />;
   if (status === "signInAgain") {
     return (
       <AuthLayout title={t.keys.signInAgainTitle} footer={<LogOut />}>

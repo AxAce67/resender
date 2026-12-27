@@ -4,7 +4,7 @@ import { toErrorMessage } from "../../lib/appwrite";
 import { useAuth } from "../../lib/auth-context";
 import { isDemo } from "../../lib/demo-mode";
 import { t } from "../../lib/i18n";
-import { countClosedKeys, openOldKey, replaceRecoveryKey } from "../../lib/keys";
+import { openOldKey, readRecoveryState, replaceRecoveryKey } from "../../lib/keys";
 import { notify } from "../../lib/notify";
 import { Dialog } from "../components/dialog";
 import { FormField } from "../components/form-field";
@@ -15,12 +15,15 @@ export function RecoveryKeyRow() {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState<"replace" | "old" | null>(null);
   const [value, setValue] = useState("");
-  const closed = useQuery({
-    queryKey: ["closed-keys", user?.id],
-    queryFn: countClosedKeys,
+  const { data: state } = useQuery({
+    queryKey: ["recovery-key", user?.id],
+    queryFn: readRecoveryState,
     enabled: Boolean(user) && !isDemo
   });
-  const replace = useMutation({ mutationFn: (password: string) => replaceRecoveryKey(user!.email, password) });
+  const isMissing = state?.hasCode === false;
+  const replace = useMutation({
+    mutationFn: (password: string) => replaceRecoveryKey(user!.email, password)
+  });
   const openOld = useMutation({
     mutationFn: (code: string) => openOldKey(user!.id, code),
     onSuccess: async () => {
@@ -32,6 +35,7 @@ export function RecoveryKeyRow() {
   const action = open === "old" ? openOld : replace;
 
   function close() {
+    if (replace.data) void queryClient.invalidateQueries({ queryKey: ["recovery-key"] });
     setOpen(null);
     setValue("");
     replace.reset();
@@ -43,15 +47,15 @@ export function RecoveryKeyRow() {
       <dt className="w-32 text-muted">{t.keys.title}</dt>
       <dd className="flex min-w-0 flex-1 basis-48 flex-wrap items-center justify-end gap-2">
         <span className="mr-auto min-w-0 flex-1 basis-40 leading-6">
-          {closed.data ? t.keys.closed : t.keys.summary}
+          {state?.hasOld ? t.keys.closed : isMissing ? t.keys.missing : t.keys.summary}
         </span>
-        {Boolean(closed.data) && (
+        {state?.hasOld && (
           <button onClick={() => setOpen("old")} className="btn h-9">
             {t.keys.openOld}
           </button>
         )}
         <button onClick={() => setOpen("replace")} className="btn h-9">
-          {t.keys.replace}
+          {isMissing ? t.keys.make : t.keys.replace}
         </button>
       </dd>
       {open && (
@@ -75,7 +79,9 @@ export function RecoveryKeyRow() {
                 action.mutate(value);
               }}
             >
-              <p className="text-sm leading-6">{open === "old" ? t.keys.closedText : t.keys.replaceText}</p>
+              <p className="text-sm leading-6">
+                {open === "old" ? t.keys.closedText : isMissing ? t.keys.makeText : t.keys.replaceText}
+              </p>
               <FormField
                 key={open}
                 label={open === "old" ? t.keys.code : t.common.password}
@@ -90,7 +96,13 @@ export function RecoveryKeyRow() {
                 </p>
               )}
               <button disabled={action.isPending || !value} className="btn btn-primary w-full">
-                {action.isPending ? t.keys.opening : open === "old" ? t.keys.open : t.keys.replace}
+                {action.isPending
+                  ? t.keys.opening
+                  : open === "old"
+                    ? t.keys.open
+                    : isMissing
+                      ? t.keys.make
+                      : t.keys.replace}
               </button>
             </form>
           )}

@@ -15,10 +15,11 @@ type SaveCodesProps = {
   fileName: string;
   isBusy?: boolean;
   onDone: () => void;
+  later?: { text: string; run: () => void };
 };
 
 /** Codes that are shown only once */
-export function SaveCodes({ codes, text, fileTitle, fileName, isBusy, onDone }: SaveCodesProps) {
+export function SaveCodes({ codes, text, fileTitle, fileName, isBusy, onDone, later }: SaveCodesProps) {
   const all = codes.join("\n");
   function onSave() {
     const url = URL.createObjectURL(new Blob([`${fileTitle}\n\n${all}\n`], { type: "text/plain" }));
@@ -51,6 +52,14 @@ export function SaveCodes({ codes, text, fileTitle, fileName, isBusy, onDone }: 
       <button type="button" disabled={isBusy} onClick={onDone} className="btn btn-primary mt-6 w-full">
         {isBusy ? t.keys.saving : t.twoStep.saved}
       </button>
+      {later && (
+        <>
+          <button type="button" disabled={isBusy} onClick={later.run} className="btn mt-2 w-full">
+            {t.keys.later}
+          </button>
+          <p className="mt-2 text-xs leading-5 text-muted">{later.text}</p>
+        </>
+      )}
     </div>
   );
 }

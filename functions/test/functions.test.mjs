@@ -2217,7 +2217,7 @@ test("encryption keys", async (t) => {
 
   await t.test("stores the first pair, even before the address is confirmed", async () => {
     assert.deepEqual(await read(), []);
-    for (const bad of [{ id: "../x" }, { publicKey: "" }, { byPassword: null }, { byRecovery: "a b" }]) {
+    for (const bad of [{ id: "../x" }, { publicKey: "" }, { byPassword: null }, { byRecovery: "a b" }, { byRecovery: "" }]) {
       await refused("PUT /keys", { ...first, ...bad }, 400, "badRequest");
     }
     for (let i = 0; i < 2; i += 1) assert.equal((await call(userId, "PUT /keys", first)).status, 200);

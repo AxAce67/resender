@@ -61,13 +61,14 @@ export async function readKeys({ db, userId }) {
 
 /** The first pair, or a new one for someone who can't open the old one any more */
 export async function createKey({ db, users, userId, body }) {
-  const { id, publicKey, byPassword, byRecovery, replaces = null } = body;
+  const { id, publicKey, byPassword, byRecovery = null, replaces = null } = body;
   if (
     typeof id !== "string" ||
     !ROW_ID.test(id) ||
     !isBase64(publicKey, 128) ||
     !isBase64(byPassword, 512) ||
-    !isBase64(byRecovery, 512)
+    // Making a recovery key can wait
+    !(byRecovery === null || isBase64(byRecovery, 512))
   ) {
     throw new HttpError(400, "badRequest");
   }

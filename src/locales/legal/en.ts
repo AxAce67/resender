@@ -18,7 +18,7 @@ export const legal: Legal = {
         items: [
           "Sign up with an email address you can receive mail at. You can’t connect to Resend until you confirm it. Accounts that are not confirmed within 7 days of signing up are deleted automatically.",
           "Keep your password to yourself. If you notice someone else using your account, change the password right away and tell the operator.",
-          "Keep the recovery key shown when you sign up somewhere other than your password. Only your password or the recovery key opens your stored email, so if you lose both, not even the operator can get it back.",
+          "Making a recovery key and keeping it somewhere other than your password is recommended. Only your password or the recovery key opens your stored email, so if you forget your password without one, not even the operator can get that email back.",
           "If you are a minor, get the consent of a parent or guardian first."
         ]
       },
@@ -107,7 +107,7 @@ export const legal: Legal = {
       {
         title: "2. What is stored",
         items: [
-          "Account: your email address, a value calculated from your password in a form that can’t be turned back, the keys that open your email (locked with your password and recovery key), and when you signed up. With two-step login on, also the key shared with your authenticator app and your recovery codes",
+          "Account: your email address, a value calculated from your password in a form that can’t be turned back, the keys that open your email (locked with your password and, if you made one, your recovery key), and when you signed up. With two-step login on, also the key shared with your authenticator app and your recovery codes",
           "Email: the body, subject, sender, recipients, date, attachments and delivery results of email you send and receive, and your drafts. Bodies, subjects, attachments and drafts are encrypted so that only you can open them",
           "Settings: mailboxes, signatures, labels, rules, templates, blocked senders, contacts, and your automatic reply and when it was sent. Templates are encrypted so that only you can open them",
           "Resend connection: your API key and webhook secret, both encrypted",

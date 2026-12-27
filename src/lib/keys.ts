@@ -23,7 +23,8 @@ type ServerKey = {
   id: string;
   publicKey: string;
   byPassword: string;
-  byRecovery: string;
+  /** null: no recovery key has been made */
+  byRecovery: string | null;
   byNext: string | null;
   isCurrent: boolean;
 };
@@ -31,9 +32,9 @@ type Password = Awaited<ReturnType<typeof readPassword>>;
 
 /**
  * new: there is no key yet. password: the password is needed to open the key.
- * recovery: the password was changed without the key, so the recovery key is needed
+ * recovery: the password was changed without the key, so the recovery key is needed. lost: the same, but there is none
  */
-export type KeyStatus = "opening" | "new" | "signInAgain" | "password" | "recovery" | "ready";
+export type KeyStatus = "opening" | "new" | "signInAgain" | "password" | "recovery" | "lost" | "ready";
 
 let status: KeyStatus = "opening";
 let ring = new Map<string, CryptoKey>();
@@ -137,7 +138,7 @@ export async function openKeys(userId: string) {
   const byPassword = await orNull(unlockPrivateKey(typed.key, now.byPassword, now.id));
   if (byPassword) held.set(now.id, byPassword);
   const privateKey = held.get(now.id);
-  if (!privateKey) return setStatus("recovery");
+  if (!privateKey) return setStatus(now.byRecovery ? "recovery" : "lost");
   if (!byPassword) await relock(now.id, privateKey, typed);
   await finish(userId, rows, held);
 }
@@ -165,7 +166,7 @@ export async function enterPassword(userId: string, email: string, password: str
 async function openByRecovery(row: ServerKey, code: string) {
   const key = await readRecoveryCode(code);
   if (!key) throw new UserError(t.keys.badCode);
-  const privateKey = await orNull(unlockPrivateKey(key, row.byRecovery, row.id));
+  const privateKey = row.byRecovery && (await orNull(unlockPrivateKey(key, row.byRecovery, row.id)));
   if (!privateKey) throw new UserError(t.keys.wrongCode);
   return privateKey;
 }
@@ -179,9 +180,9 @@ export async function recover(userId: string, code: string) {
   await finish(userId, rows, new Map([[now.id, privateKey]]));
 }
 
-export type NewKey = { code: string; save: () => Promise<void> };
+export type NewKey = { code: string; save: (hasCode: boolean) => Promise<void> };
 
-/** Nothing is stored until save, so that the recovery key has been seen first */
+/** Nothing is stored until save, which leaves the recovery key out if the person didn't keep it */
 export async function prepareKey(userId: string): Promise<NewKey> {
   const code = createRecoveryCode();
   const id = crypto.randomUUID();
@@ -189,14 +190,14 @@ export async function prepareKey(userId: string): Promise<NewKey> {
   const recoveryKey = (await readRecoveryCode(code))!;
   return {
     code,
-    save: async () => {
+    save: async (hasCode) => {
       if (!typed) return openKeys(userId);
       const replaces = (await fetchKeys()).find(({ isCurrent }) => isCurrent)?.id ?? null;
       await callApi("PUT", "/keys", {
         id,
         publicKey,
         byPassword: await lockPrivateKey(typed.key, privateKey, id),
-        byRecovery: await lockPrivateKey(recoveryKey, privateKey, id),
+        byRecovery: hasCode ? await lockPrivateKey(recoveryKey, privateKey, id) : null,
         replaces: replaces === id ? null : replaces,
         password: typed.login
       });
@@ -216,14 +217,20 @@ export async function replaceRecoveryKey(email: string, password: string) {
   return code;
 }
 
-/** Older keys that nothing here can open, with mail that stays closed until their recovery key is entered */
-export const countClosedKeys = async () => (await fetchKeys()).filter(({ id }) => !ring.has(id)).length;
+/** hasOld: there is mail that stays closed until an earlier recovery key is entered */
+export async function readRecoveryState() {
+  const rows = await fetchKeys();
+  return {
+    hasCode: rows.some(({ isCurrent, byRecovery }) => isCurrent && byRecovery),
+    hasOld: rows.some(({ id, byRecovery }) => !ring.has(id) && byRecovery)
+  };
+}
 
 export async function openOldKey(userId: string, code: string) {
   const rows = await fetchKeys();
   let found: { row: ServerKey; privateKey: string } | null = null;
   let problem: unknown = null;
-  for (const row of rows.filter(({ id }) => !ring.has(id))) {
+  for (const row of rows.filter(({ id, byRecovery }) => !ring.has(id) && byRecovery)) {
     try {
       found = { row, privateKey: await openByRecovery(row, code) };
       break;
