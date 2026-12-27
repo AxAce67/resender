@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { ArrowDown, ArrowUpRight, BadgeCheck, CodeXml, Database, Eye, ImageOff, KeyRound } from "lucide-react";
+import { ArrowDown, ArrowUpRight, CodeXml, Database, Eye, ImageOff, KeyRound, Smartphone } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
 import { isSignupOpen } from "../../lib/signup";
@@ -9,8 +9,9 @@ import { Footer } from "../landing/footer";
 import { Demo } from "../landing/demo";
 import { Earth } from "../landing/earth";
 import { ResendLogo } from "../landing/resend-logo";
-import { Vignettes } from "../landing/vignettes";
-import { lang, t } from "../../lib/i18n";
+import { Features } from "../landing/features";
+import { Screenshot } from "../landing/screenshot";
+import { t } from "../../lib/i18n";
 import { SOURCE } from "../../lib/links";
 import { nav } from "../landing/nav";
 
@@ -33,7 +34,7 @@ const comparison = [
 const safety = [
   { icon: KeyRound, title: t.landing.safety.key, text: t.landing.safety.keyText },
   { icon: Database, title: t.landing.safety.mail, text: t.landing.safety.mailText },
-  { icon: BadgeCheck, title: "Webhook", text: t.landing.safety.webhookText },
+  { icon: Smartphone, title: t.landing.safety.login, text: t.landing.safety.loginText },
   { icon: ImageOff, title: t.landing.safety.images, text: t.landing.safety.imagesText },
   { icon: CodeXml, title: t.landing.safety.html, text: t.landing.safety.htmlText },
   {
@@ -82,33 +83,6 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
     <a href={href} target="_blank" rel="noreferrer" className="text-ink underline underline-offset-4">
       {children}
     </a>
-  );
-}
-
-type ScreenshotProps = {
-  name: string;
-  alt: string;
-  width: number;
-  height: number;
-  className: string;
-  isFirst?: boolean;
-};
-
-function Screenshot({ name, alt, width, height, className, isFirst = false }: ScreenshotProps) {
-  return (
-    <>
-      {(["light", "dark"] as const).map((theme) => (
-        <img
-          key={theme}
-          src={`/lp/${lang}/${name}-${theme}.webp`}
-          alt={alt}
-          width={width}
-          height={height}
-          loading={isFirst && theme === "light" ? undefined : "lazy"}
-          className={`${theme === "dark" ? "hidden dark:block" : "dark:hidden"} h-auto w-full ${className}`}
-        />
-      ))}
-    </>
   );
 }
 
@@ -256,7 +230,7 @@ export function LandingPage() {
         </Section>
 
         <Section id="features" tone="tinted" title={t.landing.featuresTitle}>
-          <Vignettes />
+          <Features />
         </Section>
 
         <Section id="start" title={t.landing.start.title} lead={t.landing.start.lead}>

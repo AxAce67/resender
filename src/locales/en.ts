@@ -587,21 +587,6 @@ export const en: Messages = {
       receive: "Receive an email",
       reset: "Start over"
     },
-    tiles: {
-      undoTitle: "Undo within 6 seconds of sending",
-      undoText: "The email goes back to your drafts. Unfinished emails are saved automatically, attachments included.",
-      undoTo: "Sam Carter",
-      undoSubject: "Slides for our meeting",
-      undoBody: "Hi Sam, here are the slides. Could you check the dates on page 3 first?",
-      undoFile: "meeting-slides.pdf",
-      searchTitle: "Search that finds the whole conversation",
-      searchText: "Search by subject, text, sender, date or attachments. Replies are grouped into one conversation.",
-      searchWord: "meeting",
-      searchFound: [
-        ["Sam Carter", "Notes from our ", " last week", "3"],
-        ["Alex", "Slides for our ", "", "2"]
-      ]
-    },
     nav: {
       how: "How it works",
       features: "Features",
@@ -624,42 +609,56 @@ export const en: Messages = {
       storage:
         "Email that arrives is also stored in Resender, so you can still read it after Resend’s retention period ends (30 days on Free, Pro and Scale as of December 2026)."
     },
-    small: {
-      sending: "Sending",
-      undo: "Undo",
-      boxesTitle: "A mailbox per address",
-      boxesText: "Use an address for each purpose, each with its own sender name and signature.",
-      snoozeTitle: "Snooze",
-      snoozeText: "Hide an email now and get it back at the time you choose.",
-      evening: ["This evening", "18:00"],
-      tomorrow: ["Tomorrow morning", "8:00"],
-      monday: ["Next Monday morning", "8:00"],
-      rulesTitle: "Labels and rules",
-      rulesText: "Matching email gets a label as it arrives.",
-      ruleFrom: "From",
-      ruleThen: "Label",
-      ruleLabel: "Work",
-      bounceTitle: "Know when email isn’t delivered",
-      bounceText: "Get an alert, fix the address and send it again.",
-      bounced: "Not delivered",
-      sendAgain: "Fix the address and resend",
-      spamTitle: "Spam detection",
-      spamText: "Suspicious email is kept apart, and you can see why.",
-      spamReason: "It uses a well-known company’s name, but the address doesn’t belong to it.",
-      noticeTitle: "Notifications when it’s closed",
-      noticeText: "Hear about new email even after you close the tab, on your phone too.",
-      noticeFrom: "Sam Carter",
-      noticeSubject: "Meeting next week"
-    },
-    keys: {
-      nextPrevious: "Next / previous email",
-      archive: "Archive",
-      snooze: "Snooze",
-      star: "Star",
-      reply: "Reply / reply all / forward",
-      compose: "Compose",
-      search: "Search",
-      title: "Get through mail without a mouse"
+    chapters: {
+      find: {
+        title: "Find it and file it",
+        alt: "Search results for “meeting”, listing matching emails with their sender, subject and labels",
+        items: [
+          ["A mailbox per address", "Use an address for each purpose, each with its own sender name and signature."],
+          [
+            "Search",
+            "Search by subject, text, sender, date or attachments. Replies are grouped into one conversation."
+          ],
+          ["Labels and rules", "Label or archive email that matches your conditions, such as its sender or text."],
+          ["Snooze", "Hide an email now and get it back at the time you choose."],
+          ["Keyboard shortcuts", "Press e to archive and r to reply. You can get through mail without a mouse."]
+        ]
+      },
+      write: {
+        title: "Write and send",
+        alt: "The compose screen with a recipient, subject and text, and a note that the draft was saved",
+        items: [
+          ["Undo and schedule", "Undo within 6 seconds of sending, or choose when the email goes out."],
+          [
+            "Drafts and templates",
+            "Unfinished emails are saved automatically, attachments included. Keep text you reuse as a template."
+          ],
+          ["Contacts", "People you save come first when you enter a recipient."],
+          ["Automatic replies", "Choose the dates and the message. Each person gets at most one reply every 4 days."]
+        ]
+      },
+      know: {
+        title: "Know whether it arrived",
+        alt: "A notice that an email wasn’t delivered, with the reason and a button to fix the address and send it again",
+        items: [
+          ["Delivery problems", "See the reason, fix the address and send it again."],
+          ["Notifications when it’s closed", "Hear about new email even after you close the tab, on your phone too."],
+          ["Spam detection", "Suspicious email is kept apart, and you can see why."],
+          ["Unsubscribing", "Leave newsletters that support it from the email itself."]
+        ]
+      },
+      carry: {
+        title: "Bring mail in, take it with you",
+        alt: "The settings for importing and exporting email",
+        items: [
+          [
+            "Import from Gmail and others",
+            "Choose an exported file to add it with its folders and labels. Each account can store up to 100 MB."
+          ],
+          ["Export everything", "Save your email and attachments in one file that other email apps can open."],
+          ["Attachment previews", "Look at images, PDFs and text files without downloading them."]
+        ]
+      }
     },
     start: {
       step1: "Create an API key",
@@ -683,7 +682,7 @@ export const en: Messages = {
       useOurs: "One person reading and writing email on their own domain",
       useTheirs: "A team sharing support and other inquiries",
       place: "Where you use it",
-      placeOurs: "A dedicated web app",
+      placeOurs: "A dedicated web app (English and Japanese)",
       placeTheirs: "The Resend dashboard, API, CLI and more",
       receive: "Receiving",
       receiveOurs: "Everything in one inbox, plus a mailbox per address if you want",
@@ -708,7 +707,9 @@ export const en: Messages = {
       mail: "Your mail",
       mailText:
         "Emails and attachments are stored on Resender’s server. Other users can’t read them. Unlike the API key, the contents are not individually encrypted. Deleting your account deletes all of it, though encrypted backups keep a copy for up to about 13 months.",
-      webhookText: "Only notices whose Resend signature is verified are accepted.",
+      login: "Logging in",
+      loginText:
+        "You can turn on two-step login, which asks for a code from an authenticator app as well as your password.",
       images: "Images in email",
       imagesText:
         "External images don’t load until you press a button, so senders can’t tell that you opened the email.",
@@ -732,7 +733,7 @@ export const en: Messages = {
       freeText: "Yes, and it has no ads. Each person can store up to 100 MB.",
       missing: "What can’t it do yet?",
       missingText:
-        "It can’t import mail from Gmail or IMAP, schedule emails with attachments or images, or learn what is spam as you use it.",
+        "It can’t connect to other mail apps (IMAP), schedule emails with attachments or images, or learn what is spam as you use it.",
       price: "Does Resend cost money?",
       priceBefore:
         "It depends on your Resend plan. As of December 2026, the free plan covers 100 emails a day and 3,000 a month, sending and receiving combined. For current terms, see ",
@@ -750,7 +751,8 @@ export const en: Messages = {
       phone: "Does it work on a phone?",
       phoneText: "Yes. Open it in a browser and add it to your home screen to use it like an app.",
       old: "Can I read email from before I connected?",
-      oldText: "No. You’ll see email that arrives after you finish connecting.",
+      oldText:
+        "Yes, if you import a file exported from Gmail or another service (.mbox or .eml). Email that comes through Resend appears from the moment you finish connecting.",
       official: "Is this run by Resend?",
       officialText: "No. It is made by an individual and is not an official Resend service.",
       title: "Frequently asked questions"
