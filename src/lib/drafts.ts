@@ -1,5 +1,6 @@
 import { ID, Query, type Models } from "appwrite";
 import { callApi, db } from "./appwrite";
+import { databaseId } from "./place";
 
 export type DraftKind = "new" | "reply" | "replyAll" | "forward";
 
@@ -46,7 +47,7 @@ type DraftRow = Models.Row & {
 
 export type SavedDraft = Draft & { id: string; updatedAt: string };
 
-const table = { databaseId: "mail", tableId: "drafts" };
+const table = { databaseId, tableId: "drafts" };
 
 export const newDraftId = () => ID.unique();
 

@@ -2,11 +2,12 @@ import { Query, type Models } from "appwrite";
 import { useQuery } from "@tanstack/react-query";
 import { callApi, db } from "./appwrite";
 import { useAuth } from "./auth-context";
+import { databaseId } from "./place";
 
 export type TemplateInput = { name: string; subject: string; body: string; body_html: string | null };
 export type Template = Models.Row & TemplateInput;
 
-const table = { databaseId: "mail", tableId: "templates" };
+const table = { databaseId, tableId: "templates" };
 
 export function useTemplates() {
   const { user } = useAuth();

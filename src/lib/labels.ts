@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { callApi, db } from "./appwrite";
 import { useAuth } from "./auth-context";
 import { locale, t } from "./i18n";
+import { databaseId } from "./place";
 
 export type Label = Models.Row & { name: string; color: string };
 export type Filter = Models.Row & {
@@ -48,7 +49,7 @@ export const labelColors = [
 
 async function listOwn<T extends Models.Row>(tableId: string, userId: string) {
   const { rows } = await db.listRows<T>({
-    databaseId: "mail",
+    databaseId,
     tableId,
     queries: [Query.equal("user_id", userId), Query.limit(100)],
     total: false

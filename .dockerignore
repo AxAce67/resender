@@ -2,7 +2,8 @@
 .env*
 node_modules
 dist
-functions
+functions/*
+!functions/src
 *.md
 *.tsbuildinfo
 .DS_Store

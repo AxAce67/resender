@@ -1,5 +1,6 @@
 import { account, storage, UserError } from "./appwrite";
 import { t } from "./i18n";
+import { bucketId } from "./place";
 
 let ticket: { jwt: Promise<string>; expiresAt: number } | null = null;
 
@@ -18,7 +19,7 @@ export const forgetFileAccess = () => {
 };
 
 export async function loadFile(fileId: string) {
-  const response = await fetch(storage.getFileDownload({ bucketId: "attachments", fileId }), {
+  const response = await fetch(storage.getFileDownload({ bucketId, fileId }), {
     headers: { "X-Appwrite-Project": import.meta.env.VITE_APPWRITE_PROJECT_ID, "X-Appwrite-JWT": await getJwt() }
   });
   if (!response.ok) throw new UserError(t.files.downloadFailed, { cause: response.status });

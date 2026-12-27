@@ -9,6 +9,7 @@ import { readMbox, toMbox, unescapeFrom } from "./mbox";
 import { parseMail, toBinary, writeMail, type ParsedMail } from "./mime";
 import { parseAddress } from "./format";
 import { getTransfer, startTransfer, updateTransfer } from "./transfer-state";
+import { databaseId } from "./place";
 
 /** Waits and repeats when the server is busy or the connection drops. Everything passed here is safe to repeat */
 async function patiently<T>(signal: AbortSignal, request: () => Promise<T>): Promise<T> {
@@ -94,7 +95,7 @@ async function findKnown(userId: string, mails: ParsedMail[]) {
   const ids = [...new Set(mails.map(({ messageId }) => messageId).filter(Boolean))];
   if (!ids.length) return new Set<string>();
   const { rows } = await db.listRows<Email>({
-    databaseId: "mail",
+    databaseId,
     tableId: "emails",
     queries: [
       Query.equal("user_id", userId),
@@ -210,7 +211,7 @@ export const exportMail = (userId: string) =>
       const after: string[] = cursor ? [Query.cursorAfter(cursor)] : [];
       const { rows, total } = await patiently(signal, () =>
         db.listRows<Email>({
-          databaseId: "mail",
+          databaseId,
           tableId: "emails",
           queries: [Query.equal("user_id", userId), Query.orderAsc("$id"), Query.limit(25), ...after]
         })

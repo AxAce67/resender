@@ -1,5 +1,6 @@
 import { Query, type Models } from "appwrite";
 import { callApi, db } from "./appwrite";
+import { databaseId } from "./place";
 
 export type SenderRule = "blocked" | "allowed" | null;
 
@@ -9,7 +10,7 @@ export const setSenderRule = (addresses: string[], rule: SenderRule) => callApi(
 
 export async function listBlockedSenders(userId: string) {
   const { rows } = await db.listRows<SenderRow>({
-    databaseId: "mail",
+    databaseId,
     tableId: "senders",
     queries: [
       Query.equal("user_id", userId),

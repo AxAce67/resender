@@ -1,6 +1,7 @@
 import { Query, type Models } from "appwrite";
 import { db } from "./appwrite";
 import { t } from "./i18n";
+import { databaseId } from "./place";
 
 export type Delivery = Models.Row & {
   email_id: string;
@@ -12,7 +13,7 @@ export type Delivery = Models.Row & {
 
 export async function listDeliveries(emailId: string) {
   const { rows } = await db.listRows<Delivery>({
-    databaseId: "mail",
+    databaseId,
     tableId: "deliveries",
     queries: [Query.equal("email_id", emailId), Query.orderAsc("address"), Query.limit(200)],
     total: false

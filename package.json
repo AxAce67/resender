@@ -13,6 +13,7 @@
     "appwrite:deploy": "node --env-file=.env.local scripts/appwrite-deploy.mjs",
     "appwrite:emails": "node --env-file=.env.local scripts/appwrite-emails.mjs",
     "appwrite:add-user": "node --env-file=.env.local scripts/appwrite-add-user.mjs",
+    "test:seal": "node --test functions/test/seal.test.mjs",
     "test:functions": "node --env-file=.env.local --test functions/test/functions.test.mjs"
   },
   "dependencies": {

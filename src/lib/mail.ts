@@ -4,8 +4,7 @@ import type { SearchFilters } from "./search";
 import { Query, type Models } from "appwrite";
 import { callApi, db } from "./appwrite";
 import { parseAddress } from "./format";
-
-const databaseId = "mail";
+import { databaseId } from "./place";
 
 export type EmailSummary = Models.Row & {
   thread_id: string;

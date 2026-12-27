@@ -13,7 +13,8 @@ const client = new Client()
   .setKey(APPWRITE_API_KEY);
 const db = new TablesDB(client);
 const storage = new Storage(client);
-const databaseId = "mail";
+const databaseId = process.env.MAIL_DATABASE || "mail";
+const bucketId = databaseId === "mail" ? "attachments" : `${databaseId}_files`;
 
 const varchar = (key, size, opts = {}) => ({ method: "createVarcharColumn", key, size, required: false, ...opts });
 const text = (key) => ({ method: "createTextColumn", key, required: false });
@@ -21,9 +22,31 @@ const mediumtext = (key) => ({ method: "createMediumtextColumn", key, required: 
 const datetime = (key, opts = {}) => ({ method: "createDatetimeColumn", key, required: false, ...opts });
 const bool = (key) => ({ method: "createBooleanColumn", key, required: false, xdefault: false });
 const required = { required: true };
+// What only the owner can open. See functions/src/seal.js
+const sealed = (...parts) => [
+  text("sealed_key"),
+  varchar("key_id", 36),
+  ...parts.map((part) => mediumtext(`sealed_${part}`))
+];
 const array = { array: true };
 
 const tables = [
+  {
+    // One row per key pair. The private key is locked with the password and the recovery code, which the server never sees
+    tableId: "keys",
+    name: "Keys",
+    rowSecurity: false,
+    columns: [
+      varchar("user_id", 36, required),
+      varchar("public_key", 128, required),
+      varchar("by_password", 512),
+      varchar("by_recovery", 512),
+      // An older private key, locked with the pair that came after it
+      text("by_next"),
+      bool("is_current")
+    ],
+    indexes: [{ key: "user", columns: ["user_id"], orders: ["asc"] }]
+  },
   {
     // Row ID = user ID. No permissions are set, so only the server, with its API key, can read or write it.
     tableId: "resend_configs",
@@ -81,7 +104,8 @@ const tables = [
       text("recipients"),
       text("unsubscribe"),
       varchar("spam_reason", 40),
-      // Bytes of text_body and html_body, for the storage limit
+      ...sealed("head", "words", "body"),
+      // Bytes of the sealed parts, for the storage limit
       { method: "createIntegerColumn", key: "size", required: false, min: 0 }
     ],
     indexes: [
@@ -166,6 +190,7 @@ const tables = [
       varchar("scheduled_at", 32),
       varchar("mailbox_id", 16),
       varchar("from_local", 64),
+      ...sealed("body"),
       { method: "createIntegerColumn", key: "size", required: false, min: 0 }
     ],
     indexes: [{ key: "user", columns: ["user_id"], orders: ["asc"] }]
@@ -180,6 +205,7 @@ const tables = [
       text("subject"),
       mediumtext("body"),
       mediumtext("body_html"),
+      ...sealed("body"),
       { method: "createIntegerColumn", key: "size", required: false, min: 0 }
     ],
     indexes: [{ key: "user_name", columns: ["user_id", "name"], orders: ["asc", "asc"] }]
@@ -234,7 +260,8 @@ const tables = [
       varchar("filename", 512, required),
       varchar("mime_type", 255, required),
       { method: "createIntegerColumn", key: "size", required: true, min: 0 },
-      varchar("content_id", 255)
+      varchar("content_id", 255),
+      ...sealed("head")
     ],
     indexes: [
       { key: "user", columns: ["user_id"], orders: ["asc"] },
@@ -271,7 +298,7 @@ async function waitUntilReady(tableId, list, kind) {
 await ensure(
   `database ${databaseId}`,
   () => db.get({ databaseId }),
-  () => db.create({ databaseId, name: "Mail" })
+  () => db.create({ databaseId, name: databaseId === "mail" ? "Mail" : databaseId })
 );
 
 for (const { tableId, name, rowSecurity, columns, indexes } of tables) {
@@ -306,10 +333,15 @@ for (const { tableId, name, rowSecurity, columns, indexes } of tables) {
   await waitUntilReady(tableId, () => db.listIndexes(target), "indexes");
 }
 
-const bucket = { bucketId: "attachments", name: "Attachments", permissions: [], fileSecurity: true };
+const bucket = {
+  bucketId,
+  name: databaseId === "mail" ? "Attachments" : bucketId,
+  permissions: [],
+  fileSecurity: true
+};
 const { $permissions, ...current } = await ensure(
   "bucket attachments",
-  () => storage.getBucket({ bucketId: "attachments" }),
+  () => storage.getBucket({ bucketId }),
   () => storage.createBucket({ ...bucket, maximumFileSize: 25 * 1024 * 1024 })
 );
 if ($permissions.length) {

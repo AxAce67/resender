@@ -71,7 +71,8 @@ const client = new Client()
 const db = new TablesDB(client);
 const storage = new Storage(client);
 const users = new Users(client);
-const databaseId = "mail";
+const databaseId = process.env.MAIL_DATABASE || "mail";
+const bucketId = databaseId === "mail" ? "attachments" : `${databaseId}_files`;
 const secret = `whsec_${randomBytes(24).toString("base64")}`;
 let alice;
 let bob;
@@ -141,7 +142,7 @@ after(async () => {
   for (const userId of [alice, bob].filter(Boolean)) {
     for (const attachment of await list("attachments", userId)) {
       if (attachment.file_id)
-        await storage.deleteFile({ bucketId: "attachments", fileId: attachment.file_id }).catch(() => {});
+        await storage.deleteFile({ bucketId, fileId: attachment.file_id }).catch(() => {});
       await db.deleteRow({ databaseId, tableId: "attachments", rowId: attachment.$id });
     }
     for (const email of await list("emails", userId)) {
@@ -560,7 +561,7 @@ test("receiving", async (t) => {
     assert.equal(email.has_attachments, true);
     assert.deepEqual(email.$permissions, [Permission.read(Role.user(alice))]);
     const [attachment] = await list("attachments", alice);
-    const content = await storage.getFileDownload({ bucketId: "attachments", fileId: attachment.file_id });
+    const content = await storage.getFileDownload({ bucketId, fileId: attachment.file_id });
     assert.equal(Buffer.from(content).toString(), "hello");
     assert.equal(attachment.filename, "メモ.txt");
   });
@@ -617,7 +618,7 @@ test("sending", async (t) => {
 
   const fileId = ID.unique();
   await storage.createFile({
-    bucketId: "attachments",
+    bucketId,
     fileId,
     file: InputFile.fromBuffer(Buffer.from("file!"), "a.txt"),
     permissions: [Permission.read(Role.user(alice))]
@@ -1072,7 +1073,7 @@ test("applying rules to existing mail, and permanent deletion", async (t) => {
     const [gone, shared] = await Promise.all(
       [1, 2].map((n) =>
         storage.createFile({
-          bucketId: "attachments",
+          bucketId,
           fileId: ID.unique(),
           file: InputFile.fromBuffer(Buffer.from("x"), `${n}.txt`),
           permissions: [Permission.read(Role.user(alice))]
@@ -1112,15 +1113,15 @@ test("applying rules to existing mail, and permanent deletion", async (t) => {
       ),
       [kept.$id, other.$id]
     );
-    await assert.rejects(storage.getFile({ bucketId: "attachments", fileId: gone.$id }));
-    await storage.getFile({ bucketId: "attachments", fileId: shared.$id });
+    await assert.rejects(storage.getFile({ bucketId, fileId: gone.$id }));
+    await storage.getFile({ bucketId, fileId: shared.$id });
     assert.deepEqual((await remove(alice, { folder: "trash" })).data, { isDone: true });
     assert.equal((await list("emails", alice, Query.equal("folder", "trash"))).length, 0);
     await removeAll("rm-");
   });
   await t.test("sends pasted images so that the body can refer to them", async () => {
     const file = await storage.createFile({
-      bucketId: "attachments",
+      bucketId,
       fileId: ID.unique(),
       file: InputFile.fromBuffer(Buffer.from("png"), "図.png"),
       permissions: [Permission.read(Role.user(alice))]
@@ -1801,7 +1802,7 @@ async function makeUser(name, isConfirmed = true) {
     db.createRow({ databaseId, tableId, rowId: ID.unique(), data: { user_id: userId, ...data }, permissions: own });
   const upload = (bytes = 10) =>
     storage.createFile({
-      bucketId: "attachments",
+      bucketId,
       fileId: ID.unique(),
       file: InputFile.fromBuffer(Buffer.alloc(bytes, "x"), "a.txt"),
       permissions: own
@@ -1821,7 +1822,7 @@ async function makeUser(name, isConfirmed = true) {
   return { userId, password, add, upload, attach, mail };
 }
 const fileExists = (file) =>
-  storage.getFile({ bucketId: "attachments", fileId: file.$id }).then(
+  storage.getFile({ bucketId, fileId: file.$id }).then(
     () => true,
     () => false
   );
@@ -1899,7 +1900,7 @@ test("storage, cleanup and account deletion", async (t) => {
   await t.test("deletes everything of the user, and nothing of others", async () => {
     // A draft that names someone else's file must not delete it
     const others = await storage.createFile({
-      bucketId: "attachments",
+      bucketId,
       fileId: ID.unique(),
       file: InputFile.fromBuffer(Buffer.from("bob"), "b.txt"),
       permissions: [Permission.read(Role.user(bob))]
@@ -1953,7 +1954,7 @@ test("storage, cleanup and account deletion", async (t) => {
     assert.equal((await webhook("in-later", { uid: userId })).status, 401);
     // These were not uploaded through the app, so the daily cleanup removes them
     assert.equal(await clean({ db, storage }, [drafted, inBody, inTemplate], 0), 3);
-    await storage.deleteFile({ bucketId: "attachments", fileId: others.$id });
+    await storage.deleteFile({ bucketId, fileId: others.$id });
   });
 });
 
@@ -1975,7 +1976,7 @@ test("everything the browser saves goes through the limit", async (t) => {
   t.after(async () => {
     delete process.env.STORAGE_LIMIT_MB;
     for (const { $id } of await list("uploads", userId)) {
-      await storage.deleteFile({ bucketId: "attachments", fileId: $id }).catch(() => {});
+      await storage.deleteFile({ bucketId, fileId: $id }).catch(() => {});
       await db.deleteRow({ databaseId, tableId: "uploads", rowId: $id });
     }
     for (const tableId of ["drafts", "templates", "attachments", "emails"]) {
@@ -1998,12 +1999,12 @@ test("everything the browser saves goes through the limit", async (t) => {
     assert.equal((await piece(size, 1, id)).data.isDone, false);
     const last = await piece(size, 2, id);
     assert.equal(last.data.isDone, true, last.errors.join());
-    const file = await storage.getFile({ bucketId: "attachments", fileId: id });
+    const file = await storage.getFile({ bucketId, fileId: id });
     assert.deepEqual(
       [file.name, file.sizeOriginal, file.$permissions],
       ["大きい.bin", size, [Permission.read(Role.user(userId))]]
     );
-    const content = Buffer.from(await storage.getFileDownload({ bucketId: "attachments", fileId: id }));
+    const content = Buffer.from(await storage.getFileDownload({ bucketId, fileId: id }));
     assert.deepEqual([content[0], content[5 * MB], content[10 * MB], content.length], [65, 66, 67, size]);
 
     assert.equal((await call(bob, "POST /files/delete", { ids: [id] })).status, 200);

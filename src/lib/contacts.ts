@@ -4,6 +4,7 @@ import { callApi, db } from "./appwrite";
 import { useAuth } from "./auth-context";
 import { locale } from "./i18n";
 import { listRecentPeople } from "./mail";
+import { databaseId } from "./place";
 
 export type ContactInput = { id?: string; name: string; address: string; note: string };
 export type Contact = Models.Row & { address: string; name: string | null; note: string | null };
@@ -11,7 +12,7 @@ export type Person = { name: string; address: string };
 
 export async function listContacts(userId: string) {
   const { rows } = await db.listRows<Contact>({
-    databaseId: "mail",
+    databaseId,
     tableId: "contacts",
     queries: [Query.equal("user_id", userId), Query.limit(2000)],
     total: false

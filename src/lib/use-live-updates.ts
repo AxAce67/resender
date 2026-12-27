@@ -11,6 +11,7 @@ import { notifySetupQuery } from "./notify-setup";
 import { isPushOn } from "./push";
 import { isUpdatingMail } from "./use-mail-actions";
 import { t } from "./i18n";
+import { databaseId } from "./place";
 
 export function useLiveUpdates() {
   const queryClient = useQueryClient();
@@ -21,7 +22,7 @@ export function useLiveUpdates() {
     const realtime = createRealtime();
     let timer = 0;
     realtime
-      .subscribe<Email>("databases.mail.tables.emails.rows", ({ events, payload }) => {
+      .subscribe<Email>(`databases.${databaseId}.tables.emails.rows`, ({ events, payload }) => {
         if (payload.folder === "inbox" && payload.resend_id && events.some((name) => name.endsWith(".create"))) {
           const { name } = parseAddress(payload.from_address);
           notify(t.liveUpdates.newMail(name));
@@ -43,7 +44,7 @@ export function useLiveUpdates() {
       .catch((error: unknown) => console.warn("Could not connect to live updates", error));
 
     realtime
-      .subscribe<Delivery>("databases.mail.tables.deliveries.rows", ({ events, payload }) => {
+      .subscribe<Delivery>(`databases.${databaseId}.tables.deliveries.rows`, ({ events, payload }) => {
         void queryClient.invalidateQueries({ queryKey: ["deliveries", payload.email_id] });
         if (payload.status !== "bounced" || events.some((name) => name.endsWith(".delete"))) return;
         notify(t.liveUpdates.bounced(payload.address), { label: t.liveUpdates.view, run: () => open("/sent") });

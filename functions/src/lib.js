@@ -1,8 +1,9 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { AppwriteException, Client, Permission, Query, Role, Storage, TablesDB, Users } from "node-appwrite";
 
-export const DB = "mail";
-export const BUCKET = "attachments";
+// Another name gives a separate place for tests, without touching real mail
+export const DB = process.env.MAIL_DATABASE || "mail";
+export const BUCKET = DB === "mail" ? "attachments" : `${DB}_files`;
 /** Marks accounts made on the sign-up page. Only these are deleted when the address is never confirmed */
 export const SIGNUP_LABEL = "signup";
 export const MAX_BODY_CHARS = 2_000_000;
