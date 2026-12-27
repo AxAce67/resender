@@ -1,69 +1,43 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { MainLayout } from "./ui/layouts/main-layout";
 import { LoginPage } from "./ui/pages/login-page";
 import { SignupPage } from "./ui/pages/signup-page";
 import { ResetPasswordPage } from "./ui/pages/reset-password-page";
-import { MailboxPage } from "./ui/pages/mailbox-page";
-import { DraftsPage } from "./ui/pages/drafts-page";
-import { SettingsPage } from "./ui/pages/settings-page";
-import { SearchPage } from "./ui/pages/search-page";
-import { NewMailboxPage } from "./ui/pages/new-mailbox-page";
-import { AuthGuard } from "./ui/components/auth-guard";
 import { GuestGuard } from "./ui/components/guest-guard";
-import { LandingPage } from "./ui/pages/landing-page";
 import { isDemo } from "./lib/demo-mode";
 import { t } from "./lib/i18n";
 
-const ComposePage = lazy(() => import("./ui/pages/compose-page").then(({ ComposePage }) => ({ default: ComposePage })));
-
+const loadApp = () => import("./ui/app-routes").then(({ AppRoutes }) => ({ default: AppRoutes }));
+const AppRoutes = lazy(loadApp);
+const LandingPage = lazy(() => import("./ui/pages/landing-page").then(({ LandingPage }) => ({ default: LandingPage })));
 const LegalPage = lazy(() => import("./ui/pages/legal-page").then(({ LegalPage }) => ({ default: LegalPage })));
-const legalPage = (name: "terms" | "privacy") => (
-  <Suspense fallback={<p className="p-6 text-sm text-muted">{t.common.loading}</p>}>
-    <LegalPage name={name} />
-  </Suspense>
-);
+
+// The public pages don't need the mail app. On the login page, fetch it while the person is typing
+const isPublic = !isDemo && /^\/(login|signup|reset-password|terms|privacy)?$/.test(window.location.pathname);
+if (!isPublic) void loadApp().catch(() => undefined);
+else if (/^\/(login|signup)$/.test(window.location.pathname)) {
+  const loadLater = () => setTimeout(() => void loadApp().catch(() => undefined), 1500);
+  // The language file is loaded before this runs, often until after the load event
+  if (document.readyState === "complete") loadLater();
+  else window.addEventListener("load", loadLater);
+}
 
 export function AppRouter() {
   return (
-    <Routes>
-      <Route path="/" element={isDemo ? <Navigate to="/inbox" replace /> : <LandingPage />} />
+    <Suspense fallback={<p className="p-6 text-sm text-muted">{t.common.loading}</p>}>
+      <Routes>
+        <Route path="/" element={isDemo ? <Navigate to="/inbox" replace /> : <LandingPage />} />
 
-      <Route element={<GuestGuard />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/signup" element={<SignupPage />} />
-      </Route>
-
-      <Route path="/reset-password" element={<ResetPasswordPage />} />
-      <Route path="/terms" element={legalPage("terms")} />
-      <Route path="/privacy" element={legalPage("privacy")} />
-
-      <Route element={<AuthGuard />}>
-        <Route path="/mailboxes/new" element={<NewMailboxPage />} />
-        <Route element={<MainLayout />}>
-          <Route path="/inbox" element={<MailboxPage folder="inbox" />} />
-          <Route path="/starred" element={<MailboxPage folder="starred" />} />
-          <Route path="/spam" element={<MailboxPage folder="spam" />} />
-          <Route path="/snoozed" element={<MailboxPage folder="snoozed" />} />
-          <Route path="/drafts" element={<DraftsPage />} />
-          <Route path="/sent" element={<MailboxPage folder="sent" />} />
-          <Route path="/archive" element={<MailboxPage folder="archive" />} />
-          <Route path="/trash" element={<MailboxPage folder="trash" />} />
-          <Route path="/label/:id" element={<MailboxPage />} />
-          <Route
-            path="/compose"
-            element={
-              <Suspense fallback={<p className="p-6 text-sm text-muted">{t.common.loading}</p>}>
-                <ComposePage />
-              </Suspense>
-            }
-          />
-          <Route path="/settings/:section?" element={<SettingsPage />} />
-          <Route path="/search" element={<SearchPage />} />
+        <Route element={<GuestGuard />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
         </Route>
-      </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/terms" element={<LegalPage name="terms" />} />
+        <Route path="/privacy" element={<LegalPage name="privacy" />} />
+        <Route path="*" element={<AppRoutes />} />
+      </Routes>
+    </Suspense>
   );
 }

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut, Monitor, Moon, Sun } from "lucide-react";
-import { Link } from "react-router-dom";
 import { toErrorMessage } from "../../lib/appwrite";
 import { useAuth } from "../../lib/auth-context";
 import { isNotifySupported } from "../../lib/desktop-notify";
@@ -19,7 +18,9 @@ import { changeLang, getLangSetting, languages, t, type LangSetting } from "../.
 import { flushOutbox } from "../../lib/outbox";
 import { formatSize } from "../../lib/format";
 import { useUsage } from "../../lib/usage";
+import { PasswordRow } from "./password-row";
 import { RecoveryKeyRow } from "./recovery-key-row";
+import { SessionsRow } from "./sessions-row";
 import { TwoStepRow } from "./two-step-row";
 
 export function BlockedSettings() {
@@ -266,16 +267,10 @@ export function AccountSettings() {
           <dt className="w-32 text-muted">{t.common.email}</dt>
           <dd className="min-w-0 flex-1 basis-48 truncate">{user?.email}</dd>
         </div>
-        <div className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-1 border-line px-4 py-3">
-          <dt className="w-32 text-muted">{t.common.password}</dt>
-          <dd className="flex min-w-0 flex-1 items-center justify-end">
-            <Link to="/reset-password" className="btn h-9">
-              {t.generalSettings.changePassword}
-            </Link>
-          </dd>
-        </div>
+        <PasswordRow />
         <TwoStepRow />
         <RecoveryKeyRow />
+        <SessionsRow />
         <StorageRow />
       </dl>
       <button onClick={() => setIsLeaving(true)} className="btn mt-6">

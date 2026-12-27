@@ -12,7 +12,7 @@ import {
   sealRow,
   unlockPrivateKey
 } from "../../functions/src/seal";
-import { callApi, UserError } from "./appwrite";
+import { account, callApi, isAppwriteError, UserError } from "./appwrite";
 import { isDemo } from "./demo-mode";
 import { catchUp, forgetMailStore } from "./mail-store";
 import { setOwner } from "./open-rows";
@@ -145,6 +145,29 @@ export async function openKeys(userId: string) {
 
 const relock = async (id: string, privateKey: string, { key, login }: Password) =>
   callApi("POST", "/keys/relock", { id, byPassword: await lockPrivateKey(key, privateKey, id), password: login });
+
+/** Changes the password without email. Logs out every other browser, and keeps this one */
+export async function changePassword(user: { id: string; email: string }, old: string, password: string) {
+  const now = (await fetchKeys()).find(({ isCurrent }) => isCurrent);
+  const privateKey = now && (await readHeld(user.id)).get(now.id);
+  if (!privateKey) throw new UserError(t.keys.signInAgainText);
+  const [before, after] = [await readPassword(old, user.email), await readPassword(password, user.email)];
+  try {
+    await account.updatePassword({ password: after.login, oldPassword: before.login });
+  } catch (error) {
+    if (isAppwriteError(error, "user_invalid_credentials")) throw new UserError(t.keys.wrongPassword);
+    throw error;
+  }
+  for (let left = 3; ; left -= 1) {
+    try {
+      return await relock(now.id, privateKey, after);
+    } catch {
+      // This browser still holds the key, so logging in here with the new password repairs it
+      if (left === 1) throw new UserError(t.changePassword.unfinished);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+  }
+}
 
 /** Returns the value to log in with. The password itself never leaves the browser */
 export async function takePassword(password: string, email: string) {

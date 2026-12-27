@@ -2,6 +2,9 @@ import type { Messages } from "./ja";
 
 export const en: Messages = {
   errors: {
+    crashed: "This page couldn’t be shown",
+    crashedHint: "The connection may be unstable, or a new version was just released. Try loading it again.",
+    reload: "Reload",
     noResponse: "The server didn’t respond.",
     badCredentials: "The email address or password is wrong.",
     blocked: "This account can’t be used.",
@@ -1297,6 +1300,26 @@ export const en: Messages = {
     again: "Send another code",
     sent: "We sent a new code.",
     wrongAddress: "Wrong address? Cancel this sign-up"
+  },
+  changePassword: {
+    old: "Current password",
+    forgot: "Forgot your current password?",
+    note: "Your other devices will be logged out. You can still read your stored mail.",
+    done: "Password changed",
+    unfinished:
+      "Your password was changed, but the key to your mail could not be updated. Don’t log out of this browser yet, or you may lose access to your mail. Change the password once more."
+  },
+  sessions: {
+    title: "Devices",
+    count: (n: number) => (n === 1 ? "1 device logged in" : `${n} devices logged in`),
+    view: "View",
+    current: "This device",
+    unknown: "Unknown device",
+    since: (time: string) => `Logged in ${time}`,
+    end: "Log out",
+    endOthers: "Log out all other devices",
+    ended: "Logged out",
+    note: "If you don’t recognize a device, log it out, then change your password. What a lost device has already saved in its browser can’t be deleted from here."
   },
   usage: {
     title: "Storage",
