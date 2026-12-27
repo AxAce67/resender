@@ -1,22 +1,44 @@
+import { useState } from "react";
 import { t } from "../../lib/i18n";
 import { Screenshot } from "./screenshot";
 
-export const Setup = () => (
-  <ol className="mt-6 grid gap-x-8 gap-y-8 sm:grid-cols-2">
-    {t.landing.start.steps.map(([name, text], index) => (
-      <li key={name}>
-        <Screenshot
-          name={`setup-${name}`}
-          alt=""
-          width={1120}
-          height={880}
-          className="aspect-16/9 rounded-xl object-cover object-top ring-1 ring-white/15"
-        />
-        <p className="mt-3 flex gap-2 text-sm leading-7 text-pretty">
-          <span className="font-bold">{index + 1}.</span>
-          {text}
-        </p>
-      </li>
-    ))}
-  </ol>
-);
+const { steps } = t.landing.start;
+
+/** Choosing a step shows its screen: beside the list on wide screens, under the step on a phone */
+export function Setup() {
+  const [open, setOpen] = useState(0);
+  return (
+    <ol className="relative grid content-start gap-2 lg:min-h-[29.5rem] lg:w-[calc(40%-1.5rem)]">
+      {steps.map(([name, title, text], index) => {
+        const isOpen = index === open;
+        return (
+          <li key={name}>
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              onClick={() => setOpen(index)}
+              className={`flex w-full gap-4 rounded-xl px-5 py-4 text-left ${isOpen ? "bg-[#1f1f1f]" : "text-white/75 hover:bg-[#141414] hover:text-white"}`}
+            >
+              <span className="w-3 font-bold tabular-nums">{index + 1}</span>
+              <span className="flex-1">
+                <span className="block font-bold">{title}</span>
+                {isOpen && <span className="mt-1 block text-sm leading-6 text-pretty text-white/75">{text}</span>}
+              </span>
+            </button>
+            <div
+              className={`${isOpen ? "" : "hidden"} mt-2 lg:absolute lg:top-0 lg:left-[calc(100%+3rem)] lg:mt-0 lg:w-[calc(150%+0.75rem)]`}
+            >
+              <Screenshot
+                name={`setup-${name}`}
+                alt=""
+                width={1120}
+                height={880}
+                className="rounded-xl ring-1 ring-white/15 lg:aspect-4/3 lg:object-cover lg:object-top"
+              />
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

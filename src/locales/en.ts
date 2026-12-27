@@ -595,13 +595,20 @@ export const en: Messages = {
     },
     why: {
       title: "Why I made this",
-      text: "Resend is free for up to 3,000 emails a month, but it had no inbox where I could read the mail that arrived. So I made one.",
+      text: "Resend is free for up to 3,000 emails a month.| But it had nowhere to read the mail that arrived, so I made this.",
       nowBefore: "Resend now has its own Inboxes. ",
       nowLink: "See how they differ",
-      nowAfter: "."
+      nowAfter: ""
     },
     how: {
-      lead: "When someone emails your domain, Resend accepts the message and it shows up in your Resender inbox. When you write back and press Send, Resend delivers it from your domain.",
+      title: "Resend delivers.| Resender is where you read and write.",
+      sender: "Someone",
+      message: "Meeting next week",
+      senderName: "Sam Carter",
+      resend: "Accepts mail for your domain and delivers your replies",
+      resender: "Where you read what arrives and write back",
+      arrives: "Arrives",
+      reply: "Reply",
       whatBefore: "Resend is a service for developers that sends and receives email through an API (",
       whatLink: "official website",
       whatAfter: "). Resender is the interface on top of it. ",
@@ -632,15 +639,29 @@ export const en: Messages = {
       ]
     },
     start: {
+      title: "Set up in four steps",
       lead: "The app guides you through the rest. DNS changes can take a while to appear.",
       steps: [
         [
           "key",
+          "Paste an API key",
           "Create an API key in Resend and paste it. Choose “Full access”, because a sending-only key can’t receive mail."
         ],
-        ["address", "Enter the address you want. Resender adds the domain to Resend and turns on receiving for you."],
-        ["dns", "Add the DNS records shown to your domain. With Cloudflare, you only need to import a file."],
-        ["done", "Choose a sender name, then send yourself a test email and check that it arrives."]
+        [
+          "address",
+          "Choose an address",
+          "Enter the address you want. Resender adds the domain to Resend and turns on receiving for you."
+        ],
+        [
+          "dns",
+          "Add the DNS records",
+          "Add the DNS records shown to your domain. With Cloudflare, you only need to import a file."
+        ],
+        [
+          "done",
+          "Send a test email",
+          "Choose a sender name, then send yourself a test email and check that it arrives."
+        ]
       ]
     },
     compare: {
@@ -668,11 +689,22 @@ export const en: Messages = {
     },
     safety: {
       title: "Your API key and mail",
-      key: "Your API key is stored encrypted and never shown again after you save it.",
-      mail: "Emails and attachments are stored on Resender’s server. Other users can’t read them. Unlike the API key, though, their contents are not individually encrypted. Deleting your account deletes all of it, but encrypted backups keep a copy for up to about 13 months.",
-      content:
-        "Scripts in an email never run. External images don’t load until you press a button, so senders can’t tell that you opened it. You can also turn on two-step login, which asks for a code from an authenticator app.",
-      codeBefore: "You can check all of this in ",
+      points: [
+        [
+          "Your API key is encrypted",
+          "It is stored encrypted and never shown again after you save it. You can also turn on two-step login."
+        ],
+        [
+          "Senders can’t tell you opened it",
+          "External images don’t load until you press a button, and scripts in an email never run."
+        ],
+        [
+          "Other users can’t see your mail",
+          "Emails and attachments are stored on Resender’s server. Unlike the API key, their contents are not individually encrypted."
+        ]
+      ],
+      deletion: "Deleting your account deletes all of it, but encrypted backups keep a copy for up to about 13 months.",
+      codeBefore: "You can check how this works in ",
       codeLink: "the source code on GitHub",
       codeAfter: ", or run Resender on your own server.",
       policy: "Read the privacy policy"
@@ -709,7 +741,7 @@ export const en: Messages = {
     onThisPage: "On this page",
     heroTitle: "Use Resend like a regular mail app.",
     heroText: "Read and reply to email on your own domain, in the browser.",
-    heroNeeds: "account and your own domain required.",
+    heroNeeds: "account and your own domain required. ",
     closing: "Read the mail that reaches Resend, here.",
     logoOwner: "The Resend logo belongs to Resend."
   },
