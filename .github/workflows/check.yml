@@ -1,0 +1,30 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Only the build needs them, and it doesn't connect to anything
+      VITE_APPWRITE_ENDPOINT: https://appwrite.example.com/v1
+      VITE_APPWRITE_PROJECT_ID: example
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm install --ignore-scripts --omit=dev
+        working-directory: functions
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run test:seal
