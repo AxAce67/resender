@@ -13,13 +13,16 @@ import { FormField } from "../components/form-field";
 import { HumanCheck, siteKey } from "../components/human-check";
 import { t } from "../../lib/i18n";
 
-const schema = z.object({
-  email: z.string().email(t.common.badEmail),
-  password: newPassword,
-  agreed: z.literal(true, {
-    error: t.signUp.mustAgree
+const schema = z
+  .object({
+    email: z.string().email(t.common.badEmail),
+    password: newPassword,
+    confirm: z.string(),
+    agreed: z.literal(true, {
+      error: t.signUp.mustAgree
+    })
   })
-});
+  .refine((values) => values.password === values.confirm, { path: ["confirm"], error: t.resetPassword.mismatch });
 
 type FormValues = z.infer<typeof schema>;
 
@@ -83,6 +86,13 @@ export function SignupPage() {
           autoComplete="new-password"
           error={errors.password?.message}
           hint={t.common.passwordHint}
+        />
+        <FormField
+          {...register("confirm")}
+          label={t.signUp.confirm}
+          type="password"
+          autoComplete="new-password"
+          error={errors.confirm?.message}
         />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" className="size-4" {...register("agreed")} />

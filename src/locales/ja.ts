@@ -888,6 +888,7 @@ export const ja = {
   },
   signUp: {
     mustAgree: "利用規約とプライバシーポリシーへの同意が必要です",
+    confirm: "パスワード（確認）",
     title: "アカウントを作成",
     agreeBefore: "",
     agreeBetween: "と",

@@ -902,6 +902,7 @@ export const en: Messages = {
   },
   signUp: {
     mustAgree: "You need to agree to the terms and the privacy policy",
+    confirm: "Confirm password",
     title: "Create an account",
     agreeBefore: "I agree to the ",
     agreeBetween: " and the ",
