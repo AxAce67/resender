@@ -594,6 +594,18 @@ export const en: Messages = {
       compare: "vs. Resend Inboxes",
       faq: "FAQ"
     },
+    why: {
+      title: "Why I made this",
+      text: [
+        "Resend is free for up to 3,000 emails a month.",
+        "But it had no inbox where I could read the mail that arrived.",
+        "So I made one."
+      ],
+      nowBefore: "Resend now has its own Inboxes. ",
+      nowLink: "See how they differ",
+      nowAfter: ".",
+      by: "Aki, who makes Resender"
+    },
     how: {
       title: "Resend delivers.| Resender is where you read and write.",
       lead: "When someone emails your domain, Resend accepts the message and it shows up in your Resender inbox. When you write back and press Send, Resend delivers it from your domain.",
@@ -608,15 +620,11 @@ export const en: Messages = {
       bounceText: "Resender shows the reason, such as a mistyped address. Fix it and send the email again right there.",
       bounceAlt:
         "A notice that an email wasn’t delivered, with the reason and a button to fix the address and send it again",
-      undoTitle: "Undo within 6 seconds of sending",
+      undoTitle: "Undo within 6 seconds",
       undoText: "The email goes back to your drafts just as you wrote it.",
       undoAlt: "A phone screen right after sending an email, with an Undo button at the bottom",
-      more: [
-        "Each address can have its own mailbox, with a separate unread count, sender name and signature. Email that matches your conditions, such as its sender or text, can be labeled or archived as it arrives. Hide an email you don’t want to read now until the time you choose. Suspicious email goes to spam, and you can see why.",
-        "Unfinished emails are saved automatically, attachments included. Keep text you reuse as a template, and people you write to often as contacts. You can choose when an email goes out, or have replies sent while you’re away. Each person gets at most one automatic reply every 4 days.",
-        "You’re notified of new email even after you close the tab, on your phone too. Search by subject, text, sender, date or attachments. Open images and PDFs without downloading them. The keyboard is enough for most things: press e to archive, r to reply.",
-        "Email exported from Gmail and other services comes in with its folders and labels. You can also export everything in Resender, attachments included, as one file. If you ever want to move to another email app, take it with you."
-      ]
+      // Feature names are between asterisks
+      more: "Give *each address* its own mailbox and let *rules* add the labels. *Snooze* what can wait. *Spam* is set apart, with the reason shown. Unfinished emails are *saved for you*, and there are *templates* and *contacts* for what you write often. *Schedule* an email, or have *automatic replies* sent while you’re away. *Preview* attachments, and use the *keyboard* for nearly everything. *Notifications* arrive even after you close the tab. Bring in mail exported from *Gmail*, and *export* all of it whenever you like."
     },
     start: {
       title: "How to connect to Resend",
@@ -698,7 +706,7 @@ export const en: Messages = {
     openInbox: "Open inbox",
     createAccount: "Create account",
     onThisPage: "On this page",
-    heroTitle: "Use Resend like a| regular mail app.",
+    heroTitle: "Use Resend like a regular mail app.",
     heroText: "Web mail for your own domain. Add your Resend API key, then read and reply to email in the browser.",
     heroNeeds: "account and your own domain required.",
     featuresTitle: "Made for everyday email",

@@ -1,11 +1,12 @@
-import { Fragment, type ReactNode } from "react";
-import { ArrowDown, ArrowUpRight } from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowDown, ArrowUpRight, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
 import { isSignupOpen } from "../../lib/signup";
 import { Brand } from "../components/brand";
 import { Footer } from "../landing/footer";
 import { Demo } from "../landing/demo";
+import { Phrases } from "../landing/phrases";
 import { Earth } from "../landing/earth";
 import { ResendLogo } from "../landing/resend-logo";
 import { Features } from "../landing/features";
@@ -14,8 +15,8 @@ import { t } from "../../lib/i18n";
 import { SOURCE } from "../../lib/links";
 import { nav } from "../landing/nav";
 
-const page = "mx-auto max-w-6xl px-5 sm:px-8";
-const { safety } = t.landing;
+const page = "mx-auto max-w-7xl px-5 sm:px-8";
+const { safety, why } = t.landing;
 
 const comparison = [
   [t.landing.compare.use, t.landing.compare.useOurs, t.landing.compare.useTheirs],
@@ -51,21 +52,6 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
     </a>
   );
 }
-
-const Heading = ({ title, className = "" }: { title: string; className?: string }) => (
-  <h2 className={`text-3xl leading-snug font-bold text-pretty sm:text-[2.75rem] sm:leading-tight ${className}`}>
-    <Phrases text={title} />
-  </h2>
-);
-
-/** Line breaks are preferred at each "|" */
-const Phrases = ({ text }: { text: string }) =>
-  text.split("|").map((phrase) => (
-    <Fragment key={phrase}>
-      {phrase.startsWith(" ") && " "}
-      <span className="inline-block">{phrase.trim()}</span>
-    </Fragment>
-  ));
 
 function useEntry() {
   const { user } = useAuth();
@@ -103,9 +89,9 @@ export function LandingPage() {
   const entry = useEntry();
 
   return (
-    <div className="relative min-h-dvh bg-surface">
+    <div className="on-dark relative min-h-dvh bg-black text-ink">
       <header className="on-dark sticky top-0 z-30 border-b border-white/10 bg-black text-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-5 sm:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-5 sm:px-8">
           <a href="#top" className="flex">
             <Brand />
           </a>
@@ -137,9 +123,9 @@ export function LandingPage() {
 
       <main>
         <div id="top" className="relative scroll-mt-16 overflow-clip bg-black text-white">
-          <div className="mx-auto flex min-h-[min(calc(100svh-4rem),75rem)] max-w-6xl flex-col px-5 pt-10 sm:px-8 sm:pt-14">
+          <div className="mx-auto flex min-h-[min(calc(100svh-4rem),75rem)] max-w-7xl flex-col px-5 pt-10 sm:px-8 sm:pt-14">
             <div className="on-dark relative z-10">
-              <h1 className="text-[2.6rem] leading-[1.15] font-bold sm:text-6xl sm:leading-[1.12] lg:text-[4.25rem]">
+              <h1 className="display text-[2.75rem] sm:text-7xl lg:text-[5.5rem]">
                 <Phrases text={t.landing.heroTitle} />
               </h1>
               <p className="mt-5 max-w-xl text-base leading-8 text-pretty text-white/90 sm:text-lg">
@@ -168,11 +154,32 @@ export function LandingPage() {
           </div>
         </div>
 
-        <section id="how" className={`${page} scroll-mt-16 pt-20 sm:pt-32`}>
-          <Heading title={t.landing.how.title} />
-          <div className="mt-8 lg:ml-[33.333%]">
-            <p className="text-xl leading-9 text-pretty sm:text-2xl sm:leading-11">{t.landing.how.lead}</p>
-            <p className="mt-6 max-w-2xl text-base leading-8 text-pretty text-muted">
+        <section className={`${page} pt-16 sm:pt-32`}>
+          <h2 className="text-base text-muted">{why.title}</h2>
+          <p className="display mt-5 text-[2rem] sm:text-6xl lg:text-7xl">
+            {why.text.map((sentence) => (
+              <span key={sentence} className="block">
+                <Phrases text={sentence} />
+              </span>
+            ))}
+          </p>
+          <p className="mt-10 text-base leading-8 sm:text-lg">{why.by}</p>
+          <p className="text-base leading-8 text-muted">
+            {why.nowBefore}
+            <a href="#compare" className="text-ink underline underline-offset-4">
+              {why.nowLink}
+            </a>
+            {why.nowAfter}
+          </p>
+        </section>
+
+        <section id="how" className={`${page} grid scroll-mt-16 gap-x-16 gap-y-8 pt-32 sm:pt-44 lg:grid-cols-2`}>
+          <h2 className="display text-4xl sm:text-5xl">
+            <Phrases text={t.landing.how.title} />
+          </h2>
+          <div>
+            <p className="text-lg leading-9 text-pretty sm:text-xl sm:leading-10">{t.landing.how.lead}</p>
+            <p className="mt-6 text-base leading-8 text-pretty text-muted">
               {t.landing.how.whatBefore}
               <ExternalLink href="https://resend.com">{t.landing.how.whatLink}</ExternalLink>
               {t.landing.how.whatAfter}
@@ -181,69 +188,75 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section id="features" className={`${page} scroll-mt-16 pt-24 sm:pt-40`}>
+        <section id="features" className={`${page} scroll-mt-16 pt-32 sm:pt-44`}>
           <h2 className="sr-only">{t.landing.featuresTitle}</h2>
           <Features />
         </section>
 
-        <section id="start" className="scroll-mt-16 pt-24 sm:pt-36">
-          <div className={page}>
-            <Heading title={t.landing.start.title} />
-            <p className="mt-4 max-w-2xl text-base leading-8 text-pretty text-muted">{t.landing.start.lead}</p>
+        <section id="start" className="scroll-mt-16 pt-32 sm:pt-44">
+          <div className={`${page} grid items-end gap-x-16 gap-y-6 lg:grid-cols-2`}>
+            <h2 className="display text-[2.75rem] sm:text-7xl lg:text-[5.5rem]">
+              <Phrases text={t.landing.start.title} />
+            </h2>
+            <p className="max-w-xl text-base leading-8 text-pretty text-muted">{t.landing.start.lead}</p>
           </div>
           <Setup />
         </section>
 
-        <section className={`${page} grid gap-x-16 gap-y-8 pt-20 sm:pt-32 lg:grid-cols-[2fr_3fr]`}>
-          <Heading title={safety.title} />
-          <div className="space-y-6 text-base leading-8 text-pretty">
-            <p className="text-xl leading-9 font-bold">{safety.key}</p>
+        <section className={`${page} pt-32 sm:pt-44`}>
+          <h2 className="text-base text-muted">{safety.title}</h2>
+          <p className="display mt-5 text-[2rem] sm:text-6xl lg:text-7xl">
+            <Phrases text={safety.key} />
+          </p>
+          <div className="mt-10 grid gap-x-16 gap-y-6 text-base leading-8 text-pretty sm:mt-14 lg:grid-cols-2">
             <p>{safety.mail}</p>
-            <p>{safety.content}</p>
-            <p>
-              {safety.codeBefore}
-              <ExternalLink href={SOURCE}>{safety.codeLink}</ExternalLink>
-              {safety.codeAfter}
-            </p>
-            <p>
-              <Link to="/privacy" className="underline underline-offset-4">
-                {safety.policy}
-              </Link>
-            </p>
+            <div className="space-y-6">
+              <p>{safety.content}</p>
+              <p>
+                {safety.codeBefore}
+                <ExternalLink href={SOURCE}>{safety.codeLink}</ExternalLink>
+                {safety.codeAfter}
+              </p>
+              <p>
+                <Link to="/privacy" className="underline underline-offset-4">
+                  {safety.policy}
+                </Link>
+              </p>
+            </div>
           </div>
         </section>
 
-        <section id="compare" className={`${page} scroll-mt-16 pt-24 sm:pt-40`}>
-          <h2 className="text-2xl leading-snug font-bold sm:text-3xl">
+        <section id="compare" className={`${page} scroll-mt-16 pt-32 sm:pt-44`}>
+          <h2 className="display text-4xl sm:text-5xl">
             <Phrases text={t.landing.compare.title} />
           </h2>
-          <p className="mt-3 max-w-2xl text-base leading-8 text-pretty text-muted">
+          <p className="mt-5 max-w-2xl text-base leading-8 text-pretty text-muted">
             {t.landing.compare.leadBefore}
             <ExternalLink href="https://resend.com/docs/dashboard/inboxes/introduction">Inboxes</ExternalLink>
             {t.landing.compare.leadAfter}
           </p>
-          <table className="mt-8 w-full table-fixed border-collapse text-left text-[0.8125rem] leading-6 sm:text-sm sm:leading-7">
+          <table className="mt-10 w-full table-fixed border-collapse text-left text-sm leading-6 sm:text-lg sm:leading-8">
             <thead>
-              <tr className="border-b border-ink">
-                <th scope="col" className="w-[24%] py-2 pr-3 sm:w-1/5">
+              <tr>
+                <th scope="col" className="w-[24%] pb-4 sm:w-1/4">
                   <span className="sr-only">{t.landing.compare.item}</span>
                 </th>
-                <th scope="col" className="py-2 pr-3 sm:pr-6">
+                <th scope="col" className="pr-4 pb-4 sm:pr-10">
                   Resender
                 </th>
-                <th scope="col" className="py-2">
+                <th scope="col" className="pb-4 text-muted">
                   Resend Inboxes
                 </th>
               </tr>
             </thead>
             <tbody>
               {comparison.map(([item, ours, theirs]) => (
-                <tr key={item} className="border-b border-line align-top">
-                  <th scope="row" className="py-3 pr-3 font-normal text-muted">
+                <tr key={item} className="border-t border-line align-top">
+                  <th scope="row" className="py-4 pr-3 font-normal text-muted">
                     {item}
                   </th>
-                  <td className="py-3 pr-3 sm:pr-6">{ours}</td>
-                  <td className="py-3">{theirs}</td>
+                  <td className="py-4 pr-4 sm:pr-10">{ours}</td>
+                  <td className="py-4 text-muted">{theirs}</td>
                 </tr>
               ))}
             </tbody>
@@ -251,27 +264,33 @@ export function LandingPage() {
           <p className="mt-4 text-xs leading-6 text-muted">{t.landing.compare.source}</p>
         </section>
 
-        <section id="faq" className={`${page} scroll-mt-16 pt-20 pb-24 sm:pt-28 sm:pb-40`}>
-          <h2 className="text-2xl leading-snug font-bold sm:text-3xl">{t.landing.faq.title}</h2>
-          <div className="mt-6 max-w-3xl">
+        <section
+          id="faq"
+          className={`${page} grid scroll-mt-16 gap-x-16 gap-y-8 pt-32 sm:pt-44 lg:grid-cols-[1fr_2fr]`}
+        >
+          <h2 className="display text-4xl sm:text-5xl">{t.landing.faq.title}</h2>
+          <div>
             {faq.map(([question, answer]) => (
-              <details key={question}>
-                <summary className="cursor-pointer py-2.5 text-base leading-7 font-semibold hover:underline">
-                  {question}
+              <details key={question} className="group">
+                <summary className="flex cursor-pointer list-none gap-4 py-3 text-lg leading-8 font-semibold text-white/75 group-open:text-white hover:text-white sm:text-2xl sm:leading-10 [&::-webkit-details-marker]:hidden">
+                  <span className="flex-1">{question}</span>
+                  <Plus
+                    size={24}
+                    aria-hidden
+                    className="mt-1 shrink-0 transition-transform group-open:rotate-45 sm:mt-2"
+                  />
                 </summary>
-                <p className="pb-5 pl-4.5 text-base leading-8 text-pretty text-muted">{answer}</p>
+                <p className="max-w-2xl pb-8 text-base leading-8 text-pretty text-muted">{answer}</p>
               </details>
             ))}
           </div>
         </section>
 
-        <div className="bg-black">
-          <div className={`${page} pt-20 pb-10 sm:pt-32 sm:pb-16`}>
-            <p className="mb-8 text-3xl leading-snug font-bold text-white sm:text-5xl sm:leading-tight">
-              <Phrases text={t.landing.closing} />
-            </p>
-            <EntryButtons />
-          </div>
+        <div className={`${page} pt-32 pb-12 sm:pt-52 sm:pb-20`}>
+          <p className="display mb-10 text-[2.75rem] sm:text-7xl lg:text-[5.5rem]">
+            <Phrases text={t.landing.closing} />
+          </p>
+          <EntryButtons />
         </div>
       </main>
 
