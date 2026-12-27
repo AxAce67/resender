@@ -33,8 +33,21 @@ export function Demo() {
 
   return (
     <section aria-label={text.label}>
-      <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 text-white">
-        <h2 className="mr-auto text-2xl leading-snug font-bold sm:text-3xl lg:text-4xl">{text.lead}</h2>
+      <div className="on-dark relative h-[clamp(24rem,calc(100svh-12.5rem),43rem)] sm:h-[clamp(27rem,calc(100svh-9rem),43rem)] overflow-hidden rounded-xl bg-surface text-ink ring-1 ring-white/20">
+        {left === null && (
+          <p className="absolute inset-0 flex items-center justify-center text-sm text-muted">{text.loading}</p>
+        )}
+        <iframe
+          key={run}
+          ref={frame}
+          src={src}
+          title={text.frame}
+          loading="lazy"
+          className={`relative block size-full ${left === null ? "opacity-0" : ""}`}
+        />
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-3">
+        <p className="text-sm leading-6 text-white/75 max-sm:w-full sm:mr-auto">{text.note}</p>
         <button
           type="button"
           onClick={() => frame.current?.contentWindow?.postMessage("demo-receive", window.location.origin)}
@@ -56,20 +69,6 @@ export function Demo() {
           {text.reset}
         </button>
       </div>
-      <div className="on-light relative max-sm:-mx-2.5 h-[clamp(28rem,calc(100svh-15.5rem),50rem)] overflow-hidden rounded-2xl bg-canvas text-ink shadow-2xl lg:h-[clamp(28rem,calc(100svh-13rem),50rem)]">
-        {left === null && (
-          <p className="absolute inset-0 flex items-center justify-center text-sm text-muted">{text.loading}</p>
-        )}
-        <iframe
-          key={run}
-          ref={frame}
-          src={src}
-          title={text.frame}
-          loading="lazy"
-          className={`relative block size-full ${left === null ? "opacity-0" : ""}`}
-        />
-      </div>
-      <p className="mt-3 text-sm text-white/75">{text.note}</p>
     </section>
   );
 }

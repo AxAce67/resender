@@ -18,8 +18,8 @@ const Column = ({ title, children }: { title: string; children: ReactNode }) => 
 export function Footer() {
   const { user } = useAuth();
   return (
-    <footer className="on-dark overflow-hidden bg-black text-ink">
-      <div className="mx-auto grid max-w-7xl gap-x-12 gap-y-12 px-5 pt-14 pb-16 sm:px-8 sm:pt-18 sm:pb-24 lg:grid-cols-[1fr_auto]">
+    <footer className="on-dark overflow-hidden bg-[#0f0f0f] text-ink">
+      <div className="mx-auto grid max-w-6xl gap-x-12 gap-y-10 px-5 pt-12 pb-14 sm:px-8 sm:pb-16 lg:grid-cols-[1fr_auto]">
         <div className="max-w-sm">
           <p className="text-sm leading-7 font-semibold">{t.common.unofficial}</p>
           <p className="mt-2 text-xs leading-6 text-muted">{t.landing.logoOwner}</p>
@@ -56,7 +56,7 @@ export function Footer() {
           </Column>
         </div>
       </div>
-      <CroppedLogo className="block w-full px-4 sm:px-6" />
+      <CroppedLogo className="mx-auto block w-full max-w-6xl px-5 sm:px-8" />
     </footer>
   );
 }

@@ -580,8 +580,7 @@ export const en: Messages = {
   landing: {
     demo: {
       label: "Resender sample inbox",
-      lead: "Try it here, without signing up.",
-      note: "This is the real app with sample emails. Nothing you send is actually delivered.",
+      note: "This is the real app with sample emails, no sign-up needed. Nothing you send is actually delivered.",
       frame: "Sample inbox",
       loading: "Opening the sample…",
       receive: "Receive an email",
@@ -596,18 +595,12 @@ export const en: Messages = {
     },
     why: {
       title: "Why I made this",
-      text: [
-        "Resend is free for up to 3,000 emails a month.",
-        "But it had no inbox where I could read the mail that arrived.",
-        "So I made one."
-      ],
+      text: "Resend is free for up to 3,000 emails a month, but it had no inbox where I could read the mail that arrived. So I made one.",
       nowBefore: "Resend now has its own Inboxes. ",
       nowLink: "See how they differ",
-      nowAfter: ".",
-      by: "Aki, who makes Resender"
+      nowAfter: "."
     },
     how: {
-      title: "Resend delivers.| Resender is where you read and write.",
       lead: "When someone emails your domain, Resend accepts the message and it shows up in your Resender inbox. When you write back and press Send, Resend delivers it from your domain.",
       whatBefore: "Resend is a service for developers that sends and receives email through an API (",
       whatLink: "official website",
@@ -617,19 +610,29 @@ export const en: Messages = {
     },
     features: {
       bounceTitle: "See why an email wasn’t delivered",
-      bounceText: "Resender shows the reason, such as a mistyped address. Fix it and send the email again right there.",
+      bounceText: "The reason, such as a mistyped address, is shown. Fix it and send again right there.",
       bounceAlt:
         "A notice that an email wasn’t delivered, with the reason and a button to fix the address and send it again",
       undoTitle: "Undo within 6 seconds",
       undoText: "The email goes back to your drafts just as you wrote it.",
       undoAlt: "A phone screen right after sending an email, with an Undo button at the bottom",
-      // Feature names are between asterisks
-      more: "Give *each address* its own mailbox and let *rules* add the labels. *Snooze* what can wait. *Spam* is set apart, with the reason shown. Unfinished emails are *saved for you*, and there are *templates* and *contacts* for what you write often. *Schedule* an email, or have *automatic replies* sent while you’re away. *Preview* attachments, and use the *keyboard* for nearly everything. *Notifications* arrive even after you close the tab. Bring in mail exported from *Gmail*, and *export* all of it whenever you like."
+      more: [
+        ["Mailboxes", "Give each address its own mailbox."],
+        ["Rules", "Add labels by sender or subject."],
+        ["Snooze", "Bring an email back when you have time for it."],
+        ["Scheduled sending", "Pick the date and time an email goes out."],
+        ["Spam", "Suspicious email is set apart, with the reason."],
+        ["Automatic replies", "Answer people while you’re away."],
+        ["Search", "Find email by sender, date, attachments and more."],
+        ["Attachments", "View images and PDFs without downloading them."],
+        ["Templates and contacts", "Save the text and people you write to often."],
+        ["Keyboard", "Do nearly everything without the mouse."],
+        ["Notifications", "They arrive even after you close the tab."],
+        ["Import and export", "Bring in mail exported from Gmail, too."]
+      ]
     },
     start: {
-      title: "How to connect to Resend",
-      lead: "You need a Resend account and your own domain. The app guides you through the rest. DNS changes can take a while to appear.",
-      strip: "Setup screens",
+      lead: "The app guides you through the rest. DNS changes can take a while to appear.",
       steps: [
         [
           "key",
@@ -658,14 +661,13 @@ export const en: Messages = {
       aiTheirs: "Yes, such as sorting incoming mail",
       operator: "Run by",
       operatorOurs: "An individual",
-      title: "How it differs from Resend’s own Inboxes",
       leadBefore: "Resend has its own feature for this, called ",
       leadAfter: ". If a team answers your email together, the official Inboxes is a better fit.",
       item: "Item",
       source: "Based on Resend’s official documentation as of December 2026."
     },
     safety: {
-      title: "How your API key and mail are handled",
+      title: "Your API key and mail",
       key: "Your API key is stored encrypted and never shown again after you save it.",
       mail: "Emails and attachments are stored on Resender’s server. Other users can’t read them. Unlike the API key, though, their contents are not individually encrypted. Deleting your account deletes all of it, but encrypted backups keep a copy for up to about 13 months.",
       content:
@@ -698,8 +700,7 @@ export const en: Messages = {
       phoneText: "Yes. Open it in a browser and add it to your home screen to use it like an app.",
       old: "Can I read email from before I connected?",
       oldText:
-        "Yes, if you import a file exported from Gmail or another service (.mbox or .eml). Email that comes through Resend appears from the moment you finish connecting.",
-      title: "Frequently asked questions"
+        "Yes, if you import a file exported from Gmail or another service (.mbox or .eml). Email that comes through Resend appears from the moment you finish connecting."
     },
     source: "View the code",
     tryIt: "Try it here",
@@ -707,9 +708,8 @@ export const en: Messages = {
     createAccount: "Create account",
     onThisPage: "On this page",
     heroTitle: "Use Resend like a regular mail app.",
-    heroText: "Web mail for your own domain. Add your Resend API key, then read and reply to email in the browser.",
+    heroText: "Read and reply to email on your own domain, in the browser.",
     heroNeeds: "account and your own domain required.",
-    featuresTitle: "Made for everyday email",
     closing: "Read the mail that reaches Resend, here.",
     logoOwner: "The Resend logo belongs to Resend."
   },

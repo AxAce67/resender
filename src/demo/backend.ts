@@ -111,7 +111,7 @@ function isolate() {
 export async function connectDemo() {
   const samples = await loadSamples();
   isolate();
-  applyTheme("light");
+  applyTheme("dark");
 
   let mailboxes = createMailboxes(samples);
   const tables = createTables(samples, mailboxes) as unknown as Record<string, Row[]>;

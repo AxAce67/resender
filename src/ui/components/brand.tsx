@@ -17,7 +17,7 @@ export function Mark({ className }: { className: string }) {
 export const CroppedLogo = ({ className }: { className: string }) => (
   <svg viewBox="0 0 475.1 46" aria-hidden className={className}>
     <path d="M0 0h69.7v69.7H0z" className="fill-ink" />
-    <path d={plane} transform="scale(.697)" className="fill-black" />
+    <path d={plane} transform="scale(.697)" className="fill-[#0f0f0f]" />
     <path d={wordmark} transform="translate(87.7)" className="fill-ink" />
   </svg>
 );
