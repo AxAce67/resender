@@ -1,26 +1,21 @@
 import { Fragment, type ReactNode } from "react";
-import { ArrowDown, ArrowUpRight, CodeXml, Database, Eye, ImageOff, KeyRound, Smartphone } from "lucide-react";
+import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
 import { isSignupOpen } from "../../lib/signup";
-import { Brand, Mark } from "../components/brand";
-import { Flow } from "../landing/flow";
+import { Brand } from "../components/brand";
 import { Footer } from "../landing/footer";
 import { Demo } from "../landing/demo";
 import { Earth } from "../landing/earth";
 import { ResendLogo } from "../landing/resend-logo";
 import { Features } from "../landing/features";
-import { Screenshot } from "../landing/screenshot";
+import { Setup } from "../landing/setup";
 import { t } from "../../lib/i18n";
 import { SOURCE } from "../../lib/links";
 import { nav } from "../landing/nav";
 
-const steps: Array<[string, string, string]> = [
-  ["Resend", t.landing.start.step1, t.landing.start.step1Text],
-  ["Resender", t.landing.start.step2, t.landing.start.step2Text],
-  [t.landing.start.dnsPlace, t.landing.start.step3, t.landing.start.step3Text],
-  ["Resender", t.landing.start.step4, t.landing.start.step4Text]
-];
+const page = "mx-auto max-w-6xl px-5 sm:px-8";
+const { safety } = t.landing;
 
 const comparison = [
   [t.landing.compare.use, t.landing.compare.useOurs, t.landing.compare.useTheirs],
@@ -31,34 +26,7 @@ const comparison = [
   [t.landing.compare.operator, t.landing.compare.operatorOurs, "Resend"]
 ];
 
-const safety = [
-  { icon: KeyRound, title: t.landing.safety.key, text: t.landing.safety.keyText },
-  { icon: Database, title: t.landing.safety.mail, text: t.landing.safety.mailText },
-  { icon: Smartphone, title: t.landing.safety.login, text: t.landing.safety.loginText },
-  { icon: ImageOff, title: t.landing.safety.images, text: t.landing.safety.imagesText },
-  { icon: CodeXml, title: t.landing.safety.html, text: t.landing.safety.htmlText },
-  {
-    icon: Eye,
-    title: t.landing.safety.code,
-    text: (
-      <>
-        {t.landing.safety.codeBefore}
-        <ExternalLink href={SOURCE}>{t.landing.safety.codeLink}</ExternalLink>
-        {t.landing.safety.codeAfter}
-      </>
-    )
-  }
-];
-
 const faq: Array<[string, ReactNode]> = [
-  [
-    t.landing.faq.what,
-    <>
-      {t.landing.faq.whatBefore}
-      <ExternalLink href="https://resend.com">{t.landing.faq.whatLink}</ExternalLink>
-      {t.landing.faq.whatAfter}
-    </>
-  ],
   [t.landing.faq.account, t.landing.faq.accountText],
   [t.landing.faq.free, t.landing.faq.freeText],
   [
@@ -70,12 +38,10 @@ const faq: Array<[string, ReactNode]> = [
     </>
   ],
   [t.landing.faq.address, t.landing.faq.addressText],
-  [t.landing.faq.separate, t.landing.faq.separateText],
   [t.landing.faq.existing, t.landing.faq.existingText],
   [t.landing.faq.phone, t.landing.faq.phoneText],
   [t.landing.faq.old, t.landing.faq.oldText],
-  [t.landing.faq.missing, t.landing.faq.missingText],
-  [t.landing.faq.official, t.landing.faq.officialText]
+  [t.landing.faq.missing, t.landing.faq.missingText]
 ];
 
 function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
@@ -86,30 +52,8 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
   );
 }
 
-type SectionProps = {
-  id?: string;
-  title: string;
-  lead?: ReactNode;
-  tone?: "plain" | "tinted" | "black";
-  children: ReactNode;
-};
-
-const tones = { plain: "", tinted: "bg-canvas", black: "on-dark bg-black text-ink" };
-
-function Section({ id, title, lead, tone = "plain", children }: SectionProps) {
-  return (
-    <section id={id} className={`scroll-mt-16 ${tones[tone]}`}>
-      <div className="mx-auto max-w-6xl px-5 py-18 sm:px-8 sm:py-28">
-        <Heading title={title} />
-        {lead && <p className="mt-4 max-w-3xl text-base leading-8 text-pretty text-muted sm:text-lg">{lead}</p>}
-        {children}
-      </div>
-    </section>
-  );
-}
-
-const Heading = ({ title }: { title: string }) => (
-  <h2 className="text-[1.75rem] leading-snug font-bold text-pretty sm:text-[2.75rem] sm:leading-tight">
+const Heading = ({ title, className = "" }: { title: string; className?: string }) => (
+  <h2 className={`text-3xl leading-snug font-bold text-pretty sm:text-[2.75rem] sm:leading-tight ${className}`}>
     <Phrases text={title} />
   </h2>
 );
@@ -203,7 +147,7 @@ export function LandingPage() {
               </p>
               <EntryButtons className="mt-7" />
               <p className="mt-7 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-                <ResendLogo kind="wordmark" on="dark" className="h-6" />
+                <ResendLogo className="h-6" />
                 {t.landing.heroNeeds}
               </p>
               <p className="mt-3 max-w-sm text-sm leading-6 text-balance">{t.common.unofficial}</p>
@@ -224,136 +168,109 @@ export function LandingPage() {
           </div>
         </div>
 
-        <Section id="how" title={t.landing.how.title} lead={t.landing.how.lead}>
-          <Flow />
-          <p className="mt-6 text-sm leading-7 text-muted">{t.landing.how.storage}</p>
-        </Section>
-
-        <Section id="features" tone="tinted" title={t.landing.featuresTitle}>
-          <Features />
-        </Section>
-
-        <Section id="start" title={t.landing.start.title} lead={t.landing.start.lead}>
-          <div className="mt-12 grid items-start gap-14 lg:grid-cols-2">
-            <ol className="space-y-8">
-              {steps.map(([where, title, text], index) => (
-                <li key={title} className="grid grid-cols-[2.5rem_1fr] gap-x-4">
-                  <span
-                    aria-hidden
-                    className="flex size-10 items-center justify-center rounded-full bg-ink text-lg font-bold text-surface"
-                  >
-                    {index + 1}
-                  </span>
-                  <div>
-                    <h3 className="text-xl leading-snug font-bold">{title}</h3>
-                    <p className="mt-1 text-sm font-semibold text-muted">{t.landing.start.where(where)}</p>
-                    <p className="mt-2 text-base leading-7 text-muted">{text}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <figure className="lg:sticky lg:top-24">
-              <Screenshot
-                name="settings"
-                alt={t.landing.start.alt}
-                width={576}
-                height={620}
-                className="rounded-xl border border-line shadow-lg"
-              />
-              <figcaption className="mt-4 text-sm leading-6 text-muted">{t.landing.start.caption}</figcaption>
-            </figure>
-          </div>
-        </Section>
-
-        <Section tone="black" title={t.landing.safety.title}>
-          <ul className="mt-12 grid gap-x-10 gap-y-9 sm:grid-cols-2 sm:gap-y-12 lg:grid-cols-3">
-            {safety.map(({ icon: Icon, title, text }) => (
-              <li key={title} className="grid grid-cols-[2.5rem_1fr] sm:block">
-                <Icon size={26} strokeWidth={1.7} aria-hidden className="row-span-2" />
-                <h3 className="text-lg font-bold sm:mt-4">{title}</h3>
-                <p className="mt-2 text-[0.9375rem] leading-7 text-muted">{text}</p>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-12 text-sm">
-            <Link to="/privacy" className="underline underline-offset-4">
-              {t.landing.safety.policy}
-            </Link>
-          </p>
-        </Section>
-
-        <Section
-          id="compare"
-          title={t.landing.compare.title}
-          lead={
-            <>
-              {t.landing.compare.leadBefore}
-              <ExternalLink href="https://resend.com/docs/dashboard/inboxes/introduction">Inboxes</ExternalLink>
-              {t.landing.compare.leadAfter}
-            </>
-          }
-        >
-          <div className="mt-10">
-            <table className="w-full table-fixed border-collapse text-left text-[0.8125rem] leading-6 sm:text-sm sm:leading-7">
-              <thead>
-                <tr className="border-b-2 border-ink sm:text-base">
-                  <th scope="col" className="w-[24%] py-3 pr-3 sm:w-1/5">
-                    <span className="sr-only">{t.landing.compare.item}</span>
-                  </th>
-                  <th scope="col" className="py-3 pr-3 text-ink sm:pr-6">
-                    <span className="flex items-center gap-2">
-                      <Mark className="hidden size-5 sm:block" />
-                      Resender
-                    </span>
-                  </th>
-                  <th scope="col" className="py-3">
-                    Resend Inboxes
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {comparison.map(([item, ours, theirs]) => (
-                  <tr key={item} className="border-b border-line align-top">
-                    <th scope="row" className="py-4 pr-3 font-bold">
-                      {item}
-                    </th>
-                    <td className="py-4 pr-3 sm:pr-6">{ours}</td>
-                    <td className="py-4 text-muted">{theirs}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-4 text-xs leading-6 text-muted">{t.landing.compare.source}</p>
-        </Section>
-
-        <section id="faq" className="scroll-mt-16 bg-canvas">
-          <div className="mx-auto grid max-w-6xl gap-x-12 gap-y-8 px-5 py-18 sm:px-8 sm:py-28 lg:grid-cols-[1fr_2fr]">
-            <Heading title={t.landing.faq.title} />
-            <div className="divide-y divide-line border-y border-line">
-              {faq.map(([question, answer]) => (
-                <details key={question} className="group border-line">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-base font-bold sm:text-lg [&::-webkit-details-marker]:hidden">
-                    {question}
-                    <ArrowDown
-                      size={18}
-                      aria-hidden
-                      className="shrink-0 text-muted transition-transform group-open:rotate-180"
-                    />
-                  </summary>
-                  <p className="pb-6 text-base leading-8 text-muted">{answer}</p>
-                </details>
-              ))}
-            </div>
+        <section id="how" className={`${page} scroll-mt-16 pt-20 sm:pt-32`}>
+          <Heading title={t.landing.how.title} />
+          <div className="mt-8 lg:ml-[33.333%]">
+            <p className="text-xl leading-9 text-pretty sm:text-2xl sm:leading-11">{t.landing.how.lead}</p>
+            <p className="mt-6 max-w-2xl text-base leading-8 text-pretty text-muted">
+              {t.landing.how.whatBefore}
+              <ExternalLink href="https://resend.com">{t.landing.how.whatLink}</ExternalLink>
+              {t.landing.how.whatAfter}
+              {t.landing.how.storage}
+            </p>
           </div>
         </section>
 
-        <div className="overflow-hidden bg-black text-center">
-          <div className="relative z-10 mx-auto max-w-6xl px-5 py-24 sm:px-8 sm:py-32">
+        <section id="features" className={`${page} scroll-mt-16 pt-24 sm:pt-40`}>
+          <h2 className="sr-only">{t.landing.featuresTitle}</h2>
+          <Features />
+        </section>
+
+        <section id="start" className="scroll-mt-16 pt-24 sm:pt-36">
+          <div className={page}>
+            <Heading title={t.landing.start.title} />
+            <p className="mt-4 max-w-2xl text-base leading-8 text-pretty text-muted">{t.landing.start.lead}</p>
+          </div>
+          <Setup />
+        </section>
+
+        <section className={`${page} grid gap-x-16 gap-y-8 pt-20 sm:pt-32 lg:grid-cols-[2fr_3fr]`}>
+          <Heading title={safety.title} />
+          <div className="space-y-6 text-base leading-8 text-pretty">
+            <p className="text-xl leading-9 font-bold">{safety.key}</p>
+            <p>{safety.mail}</p>
+            <p>{safety.content}</p>
+            <p>
+              {safety.codeBefore}
+              <ExternalLink href={SOURCE}>{safety.codeLink}</ExternalLink>
+              {safety.codeAfter}
+            </p>
+            <p>
+              <Link to="/privacy" className="underline underline-offset-4">
+                {safety.policy}
+              </Link>
+            </p>
+          </div>
+        </section>
+
+        <section id="compare" className={`${page} scroll-mt-16 pt-24 sm:pt-40`}>
+          <h2 className="text-2xl leading-snug font-bold sm:text-3xl">
+            <Phrases text={t.landing.compare.title} />
+          </h2>
+          <p className="mt-3 max-w-2xl text-base leading-8 text-pretty text-muted">
+            {t.landing.compare.leadBefore}
+            <ExternalLink href="https://resend.com/docs/dashboard/inboxes/introduction">Inboxes</ExternalLink>
+            {t.landing.compare.leadAfter}
+          </p>
+          <table className="mt-8 w-full table-fixed border-collapse text-left text-[0.8125rem] leading-6 sm:text-sm sm:leading-7">
+            <thead>
+              <tr className="border-b border-ink">
+                <th scope="col" className="w-[24%] py-2 pr-3 sm:w-1/5">
+                  <span className="sr-only">{t.landing.compare.item}</span>
+                </th>
+                <th scope="col" className="py-2 pr-3 sm:pr-6">
+                  Resender
+                </th>
+                <th scope="col" className="py-2">
+                  Resend Inboxes
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {comparison.map(([item, ours, theirs]) => (
+                <tr key={item} className="border-b border-line align-top">
+                  <th scope="row" className="py-3 pr-3 font-normal text-muted">
+                    {item}
+                  </th>
+                  <td className="py-3 pr-3 sm:pr-6">{ours}</td>
+                  <td className="py-3">{theirs}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-4 text-xs leading-6 text-muted">{t.landing.compare.source}</p>
+        </section>
+
+        <section id="faq" className={`${page} scroll-mt-16 pt-20 pb-24 sm:pt-28 sm:pb-40`}>
+          <h2 className="text-2xl leading-snug font-bold sm:text-3xl">{t.landing.faq.title}</h2>
+          <div className="mt-6 max-w-3xl">
+            {faq.map(([question, answer]) => (
+              <details key={question}>
+                <summary className="cursor-pointer py-2.5 text-base leading-7 font-semibold hover:underline">
+                  {question}
+                </summary>
+                <p className="pb-5 pl-4.5 text-base leading-8 text-pretty text-muted">{answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <div className="bg-black">
+          <div className={`${page} pt-20 pb-10 sm:pt-32 sm:pb-16`}>
             <p className="mb-8 text-3xl leading-snug font-bold text-white sm:text-5xl sm:leading-tight">
               <Phrases text={t.landing.closing} />
             </p>
-            <EntryButtons className="justify-center" />
+            <EntryButtons />
           </div>
         </div>
       </main>

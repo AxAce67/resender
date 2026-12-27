@@ -1,42 +1,46 @@
 import { t } from "../../lib/i18n";
 import { Screenshot } from "./screenshot";
 
-const { find, write, know, carry } = t.landing.chapters;
-const chapters = [
-  { image: "search", ...find },
-  { image: "compose", ...write },
-  { image: "bounce", ...know },
-  { image: "transfer", ...carry }
-];
+const text = t.landing.features;
 
 export function Features() {
   return (
-    <div className="mt-10 space-y-12 sm:mt-12 sm:space-y-16">
-      {chapters.map(({ image, title, alt, items }) => (
-        <article
-          key={image}
-          className="grid gap-x-16 gap-y-7 border-t-2 border-ink pt-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-[auto_1fr] lg:pt-8"
-        >
-          <h3 className="text-2xl leading-snug font-bold sm:text-3xl sm:leading-snug">{title}</h3>
-          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-            <Screenshot
-              name={image}
-              alt={alt}
-              width={1200}
-              height={960}
-              className="rounded-lg border border-line lg:sticky lg:top-24"
-            />
-          </div>
-          <dl className="divide-y divide-line">
-            {items.map(([name, text]) => (
-              <div key={name} className="border-line py-4 first:pt-0 last:pb-0">
-                <dt className="text-base font-bold">{name}</dt>
-                <dd className="mt-1 text-[0.9375rem] leading-7 text-pretty text-muted">{text}</dd>
-              </div>
-            ))}
-          </dl>
-        </article>
-      ))}
-    </div>
+    <>
+      <div className="grid items-end gap-x-16 gap-y-16 lg:grid-cols-[1fr_20rem]">
+        <figure>
+          <Screenshot
+            name="bounce"
+            alt={text.bounceAlt}
+            width={1280}
+            height={936}
+            className="border border-line sm:rounded-lg"
+          />
+          <figcaption className="mt-6">
+            <h3 className="text-2xl leading-snug font-bold sm:text-4xl sm:leading-tight">{text.bounceTitle}</h3>
+            <p className="mt-3 max-w-xl text-base leading-8 text-pretty text-muted">{text.bounceText}</p>
+          </figcaption>
+        </figure>
+        <figure className="flex flex-col gap-5 max-lg:max-w-80 lg:flex-col-reverse">
+          <Screenshot
+            name="undo"
+            alt={text.undoAlt}
+            width={750}
+            height={1120}
+            className="rounded-lg border border-line"
+          />
+          <figcaption>
+            <h3 className="text-xl leading-snug font-bold">{text.undoTitle}</h3>
+            <p className="mt-2 text-base leading-8 text-pretty text-muted">{text.undoText}</p>
+          </figcaption>
+        </figure>
+      </div>
+      <div className="mt-20 max-w-5xl gap-x-16 text-base leading-8 text-pretty sm:mt-28 md:columns-2">
+        {text.more.map((paragraph) => (
+          <p key={paragraph} className="mb-7 break-inside-avoid">
+            {paragraph}
+          </p>
+        ))}
+      </div>
+    </>
   );
 }

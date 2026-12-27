@@ -595,87 +595,42 @@ export const en: Messages = {
       faq: "FAQ"
     },
     how: {
-      receiving: "Receiving",
-      other: "Sender or recipient",
-      receive1: "Sends an email to your domain",
-      receive2: "Accepts it and tells Resender",
-      receive3: "Shows it in your inbox",
-      sending: "Sending",
-      send1: "You write and press Send",
-      send2: "Delivers it from your domain",
-      send3: "Gets it in their usual mail app",
       title: "Resend delivers.| Resender is where you read and write.",
-      lead: "Resend sends and receives email through an API. Resender is the interface on top of it.",
+      lead: "When someone emails your domain, Resend accepts the message and it shows up in your Resender inbox. When you write back and press Send, Resend delivers it from your domain.",
+      whatBefore: "Resend is a service for developers that sends and receives email through an API (",
+      whatLink: "official website",
+      whatAfter: "). Resender is the interface on top of it. ",
       storage:
         "Email that arrives is also stored in Resender, so you can still read it after Resend’s retention period ends (30 days on Free, Pro and Scale as of December 2026)."
     },
-    chapters: {
-      find: {
-        title: "Find it and file it",
-        alt: "Search results for “meeting”, listing matching emails with their sender, subject and labels",
-        items: [
-          ["A mailbox per address", "Use an address for each purpose, each with its own sender name and signature."],
-          [
-            "Search",
-            "Search by subject, text, sender, date or attachments. Replies are grouped into one conversation."
-          ],
-          ["Labels and rules", "Label or archive email that matches your conditions, such as its sender or text."],
-          ["Snooze", "Hide an email now and get it back at the time you choose."],
-          ["Keyboard shortcuts", "Press e to archive and r to reply. You can get through mail without a mouse."]
-        ]
-      },
-      write: {
-        title: "Write and send",
-        alt: "The compose screen with a recipient, subject and text, and a note that the draft was saved",
-        items: [
-          ["Undo and schedule", "Undo within 6 seconds of sending, or choose when the email goes out."],
-          [
-            "Drafts and templates",
-            "Unfinished emails are saved automatically, attachments included. Keep text you reuse as a template."
-          ],
-          ["Contacts", "People you save come first when you enter a recipient."],
-          ["Automatic replies", "Choose the dates and the message. Each person gets at most one reply every 4 days."]
-        ]
-      },
-      know: {
-        title: "Know whether it arrived",
-        alt: "A notice that an email wasn’t delivered, with the reason and a button to fix the address and send it again",
-        items: [
-          ["Delivery problems", "See the reason, fix the address and send it again."],
-          ["Notifications when it’s closed", "Hear about new email even after you close the tab, on your phone too."],
-          ["Spam detection", "Suspicious email is kept apart, and you can see why."],
-          ["Unsubscribing", "Leave newsletters that support it from the email itself."]
-        ]
-      },
-      carry: {
-        title: "Bring mail in, take it with you",
-        alt: "The settings for importing and exporting email",
-        items: [
-          [
-            "Import from Gmail and others",
-            "Choose an exported file to add it with its folders and labels. Each account can store up to 100 MB."
-          ],
-          ["Export everything", "Save your email and attachments in one file that other email apps can open."],
-          ["Attachment previews", "Look at images, PDFs and text files without downloading them."]
-        ]
-      }
+    features: {
+      bounceTitle: "See why an email wasn’t delivered",
+      bounceText: "Resender shows the reason, such as a mistyped address. Fix it and send the email again right there.",
+      bounceAlt:
+        "A notice that an email wasn’t delivered, with the reason and a button to fix the address and send it again",
+      undoTitle: "Undo within 6 seconds of sending",
+      undoText: "The email goes back to your drafts just as you wrote it.",
+      undoAlt: "A phone screen right after sending an email, with an Undo button at the bottom",
+      more: [
+        "Each address can have its own mailbox, with a separate unread count, sender name and signature. Email that matches your conditions, such as its sender or text, can be labeled or archived as it arrives. Hide an email you don’t want to read now until the time you choose. Suspicious email goes to spam, and you can see why.",
+        "Unfinished emails are saved automatically, attachments included. Keep text you reuse as a template, and people you write to often as contacts. You can choose when an email goes out, or have replies sent while you’re away. Each person gets at most one automatic reply every 4 days.",
+        "You’re notified of new email even after you close the tab, on your phone too. Search by subject, text, sender, date or attachments. Open images and PDFs without downloading them. The keyboard is enough for most things: press e to archive, r to reply.",
+        "Email exported from Gmail and other services comes in with its folders and labels. You can also export everything in Resender, attachments included, as one file. If you ever want to move to another email app, take it with you."
+      ]
     },
     start: {
-      step1: "Create an API key",
-      step1Text: "Set Permission to “Full access”. A sending-only key can’t receive mail.",
-      step2: "Paste the key and enter the address you want",
-      step2Text:
-        "Type something like shop@example.com. Resender adds the domain to Resend and turns on receiving for you.",
-      dnsPlace: "your domain’s DNS settings",
-      step3: "Add the DNS records",
-      step3Text: "All the records you need are listed together. Copy them over, and checking continues on its own.",
-      step4: "Choose a sender name and send a test email",
-      step4Text: "Send yourself an email and watch it arrive. That’s it.",
       title: "How to connect to Resend",
-      lead: "The app guides you one step at a time. DNS changes can take a while to appear.",
-      where: (place: string) => `In ${place}`,
-      alt: "Resender’s page for adding DNS records, with three steps: save a file, import it in Cloudflare and check the result",
-      caption: "The page for adding DNS records. It shows the status of each record."
+      lead: "You need a Resend account and your own domain. The app guides you through the rest. DNS changes can take a while to appear.",
+      strip: "Setup screens",
+      steps: [
+        [
+          "key",
+          "Create an API key in Resend and paste it. Choose “Full access”, because a sending-only key can’t receive mail."
+        ],
+        ["address", "Enter the address you want. Resender adds the domain to Resend and turns on receiving for you."],
+        ["dns", "Add the DNS records shown to your domain. With Cloudflare, you only need to import a file."],
+        ["done", "Choose a sender name, then send yourself a test email and check that it arrives."]
+      ]
     },
     compare: {
       use: "Best for",
@@ -702,31 +657,17 @@ export const en: Messages = {
       source: "Based on Resend’s official documentation as of December 2026."
     },
     safety: {
-      key: "API key",
-      keyText: "Stored encrypted and never shown again after you save it.",
-      mail: "Your mail",
-      mailText:
-        "Emails and attachments are stored on Resender’s server. Other users can’t read them. Unlike the API key, the contents are not individually encrypted. Deleting your account deletes all of it, though encrypted backups keep a copy for up to about 13 months.",
-      login: "Logging in",
-      loginText:
-        "You can turn on two-step login, which asks for a code from an authenticator app as well as your password.",
-      images: "Images in email",
-      imagesText:
-        "External images don’t load until you press a button, so senders can’t tell that you opened the email.",
-      html: "HTML email",
-      htmlText: "Shown in a frame isolated from the app. Scripts in the email never run.",
-      code: "Open source",
-      codeBefore: "Check everything described here in ",
+      title: "How your API key and mail are handled",
+      key: "Your API key is stored encrypted and never shown again after you save it.",
+      mail: "Emails and attachments are stored on Resender’s server. Other users can’t read them. Unlike the API key, though, their contents are not individually encrypted. Deleting your account deletes all of it, but encrypted backups keep a copy for up to about 13 months.",
+      content:
+        "Scripts in an email never run. External images don’t load until you press a button, so senders can’t tell that you opened it. You can also turn on two-step login, which asks for a code from an authenticator app.",
+      codeBefore: "You can check all of this in ",
       codeLink: "the source code on GitHub",
-      codeAfter: ". You can also run Resender on your own server.",
-      policy: "Read the privacy policy",
-      title: "How your API key and mail are handled"
+      codeAfter: ", or run Resender on your own server.",
+      policy: "Read the privacy policy"
     },
     faq: {
-      what: "What is Resend?",
-      whatBefore: "A service for developers that sends and receives email through an API. See ",
-      whatLink: "the Resend website",
-      whatAfter: " for details.",
       account: "Can I use this without a Resend account?",
       accountText: "No. All email is sent and received through your own Resend account.",
       free: "Is Resender free?",
@@ -742,9 +683,6 @@ export const en: Messages = {
       address: "Which address are emails sent from?",
       addressText:
         "Any address on a domain you’ve added. A reply to email sent to info@mail.example.com goes out from info@mail.example.com. For a new email, choose a mailbox to change the sender.",
-      separate: "Can I use separate addresses for different purposes?",
-      separateText:
-        "Yes. A mailbox for an address such as shop@mail.example.com has its own unread count, sender name and signature. You can use several domains from the same Resend account in one place.",
       existing: "What happens to my current Gmail or other mail?",
       existingText:
         "Resender never changes your DNS. If the same domain already uses another mail service, use a subdomain, because changing its MX records would change where mail arrives.",
@@ -753,8 +691,6 @@ export const en: Messages = {
       old: "Can I read email from before I connected?",
       oldText:
         "Yes, if you import a file exported from Gmail or another service (.mbox or .eml). Email that comes through Resend appears from the moment you finish connecting.",
-      official: "Is this run by Resend?",
-      officialText: "No. It is made by an individual and is not an official Resend service.",
       title: "Frequently asked questions"
     },
     source: "View the code",
