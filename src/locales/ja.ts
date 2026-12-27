@@ -1057,6 +1057,7 @@ export const ja = {
     filters: "自動振り分け",
     contacts: "連絡先",
     vacation: "不在時の自動返信",
+    transfer: "取り込みと書き出し",
     blocked: "ブロック",
     display: "表示と通知",
     account: "アカウント"
@@ -1078,6 +1079,38 @@ export const ja = {
     write: (name: string) => `${name}にメールを書く`,
     edit: (name: string) => `${name}を編集`,
     delete: (name: string) => `${name}を削除`
+  },
+  transfer: {
+    import: {
+      title: "メールを取り込む",
+      text: "Gmailなどから書き出したファイル（.mbox、.eml）のメールを、ここに追加します。同じメールは重ねて追加しません。",
+      action: "ファイルを選ぶ",
+      running: (n: number) => `取り込んでいます（${n}通）`,
+      done: (n: number) => `${n}通を取り込みました`,
+      stopped: (n: number) => `途中で止まりました（${n}通は取り込み済み）`,
+      failed: (n: number) => `読み取れなかったもの: ${n}件`
+    },
+    export: {
+      title: "メールを書き出す",
+      text: "すべてのメールと添付ファイルを、1つの.mboxファイルに保存します。ほかのメールアプリでも開けます。迷惑メール、ゴミ箱、下書き、予約中のメールは含みません。",
+      action: "書き出す",
+      running: (n: number) => `書き出しています（${n}通）`,
+      done: (n: number) => `${n}通を書き出しました`,
+      stopped: (n: number) => `書き出せませんでした（${n}通目で停止）`,
+      failed: (n: number) => `取り出せなかった添付ファイル: ${n}件`
+    },
+    gmailTitle: "Gmailのメールを取り込むには",
+    gmailSteps: [
+      "Googleデータエクスポート（takeout.google.com）を開き、「メール」だけを選びます。",
+      "書き出しが終わったら、ファイルをダウンロードして展開します。",
+      "中にある.mboxファイルを、ここで選びます。"
+    ],
+    skipped: (n: number) => `すでにあるメールか下書きのため、追加しなかったもの: ${n}通`,
+    canceled: "中止しました",
+    again: "同じファイルをもう一度選ぶと、続きから取り込めます。",
+    keepOpen: "終わるまで、このタブを閉じないでください。ほかの画面は開けます。",
+    stop: "中止",
+    nothing: "書き出すメールがありません。"
   },
   vacation: {
     text: "メールをくれた人に、決めた文面を自動で返します。",

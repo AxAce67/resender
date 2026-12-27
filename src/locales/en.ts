@@ -1070,6 +1070,7 @@ export const en: Messages = {
     filters: "Rules",
     contacts: "Contacts",
     vacation: "Automatic replies",
+    transfer: "Import and export",
     blocked: "Blocked",
     display: "Display and notifications",
     account: "Account"
@@ -1091,6 +1092,38 @@ export const en: Messages = {
     write: (name: string) => `Write to ${name}`,
     edit: (name: string) => `Edit ${name}`,
     delete: (name: string) => `Delete ${name}`
+  },
+  transfer: {
+    import: {
+      title: "Import email",
+      text: "Add email from a file exported from Gmail or another service (.mbox or .eml). The same email is never added twice.",
+      action: "Choose files",
+      running: (n: number) => `Importing (${n} so far)`,
+      done: (n: number) => `Imported ${n} ${n === 1 ? "email" : "emails"}`,
+      stopped: (n: number) => `Stopped partway. ${n} ${n === 1 ? "email was" : "emails were"} imported`,
+      failed: (n: number) => `Couldn’t be read: ${n}`
+    },
+    export: {
+      title: "Export email",
+      text: "Save all your email and attachments in one .mbox file, which other email apps can open. Spam, Trash, drafts and scheduled email aren’t included.",
+      action: "Export",
+      running: (n: number) => `Exporting (${n} so far)`,
+      done: (n: number) => `Exported ${n} ${n === 1 ? "email" : "emails"}`,
+      stopped: (n: number) => `Couldn’t export. Stopped after ${n} ${n === 1 ? "email" : "emails"}`,
+      failed: (n: number) => `Attachments that couldn’t be fetched: ${n}`
+    },
+    gmailTitle: "How to bring in email from Gmail",
+    gmailSteps: [
+      "Open Google Takeout (takeout.google.com) and select only “Mail”.",
+      "When the export is ready, download it and unzip it.",
+      "Choose the .mbox file inside it here."
+    ],
+    skipped: (n: number) => `Not added, because they were already here or are drafts: ${n}`,
+    canceled: "Canceled",
+    again: "Choose the same file again to continue where it stopped.",
+    keepOpen: "Keep this tab open until it finishes. You can use other pages.",
+    stop: "Stop",
+    nothing: "There is no email to export."
   },
   vacation: {
     text: "Send a message you’ve written to people who email you while you’re away.",

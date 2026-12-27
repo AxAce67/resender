@@ -6,6 +6,7 @@ import { limitRate, requireConfirmed } from "./guard.js";
 import { byteSize, deleteFile, getUsage, withSpace } from "./usage.js";
 import { deleteContact, saveContact } from "./contacts.js";
 import { SENT_TAG, sentRowId } from "./deliveries.js";
+import { importEmails } from "./import.js";
 import { readVacation, saveVacation } from "./vacation.js";
 import { unsubscribe } from "./unsubscribe.js";
 import { deletePush, savePush, testPush } from "./push.js";
@@ -476,6 +477,7 @@ const routes = {
   "POST /filters/apply": applyFilterToExisting,
   "PATCH /emails": updateEmails,
   "POST /emails/delete": deleteForever,
+  "POST /emails/import": importEmails,
   "POST /unsubscribe": unsubscribe
 };
 

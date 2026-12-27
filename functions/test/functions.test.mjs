@@ -1277,6 +1277,67 @@ test("sorting spam", async (t) => {
   });
 });
 
+test("importing emails", async () => {
+  const send = (emails, userId = alice) => call(userId, "POST /emails/import", { emails });
+  const box = await boxOf(alice);
+  const own = `${box.local || "me"}@${box.domain}`;
+  const mail = (id, extra) => ({
+    messageId: `<${id}@old.example>`,
+    from: "Old <old@old.example>",
+    to: [own],
+    subject: id,
+    text: "本文",
+    date: "2020-02-03T04:05:06Z",
+    ...extra
+  });
+  assert.equal((await send([])).status, 400);
+  assert.equal((await send([null])).status, 400);
+  assert.equal((await send(Array.from({ length: 21 }, () => mail("x")))).status, 400);
+
+  const upload = { name: "a.txt", type: "text/plain", size: 3, index: 0, data: Buffer.from("abc").toString("base64") };
+  const { id: fileId } = (await call(alice, "POST /files", upload)).data;
+  const file = { fileId, filename: "a.txt", type: "text/plain" };
+  assert.equal((await send([mail("stolen", { files: [file] })], bob)).status, 400);
+
+  // The answers come before the email that they answer
+  const answer = { inReplyTo: "<i-1@old.example>", references: ["<i-1@old.example>"] };
+  const { data } = await send([
+    mail("i-3", { ...answer, folder: "inbox", isRead: false, isStarred: true, labels: ["nobody"] }),
+    mail("i-2", { ...answer, from: own, to: ["old@old.example"], folder: "sent" }),
+    mail("i-1", { files: [file, { filename: "big.zip", size: 99_000_000 }] }),
+    mail("i-1"),
+    mail("no-id", { messageId: "", folder: "snoozed", date: "2999-01-01", text: "", html: "<p>配当</p>" })
+  ]);
+  assert.deepEqual(data.added, [true, true, true, false, true]);
+  const rows = new Map((await list("emails", alice, Query.isNull("resend_id"))).map((row) => [row.subject, row]));
+  const [first, second, third, last] = ["i-1", "i-2", "i-3", "no-id"].map((id) => rows.get(id));
+  assert.equal(new Set([first, second, third].map((row) => row.thread_id)).size, 1);
+  assert.deepEqual([first.folder, first.is_read, first.has_attachments], ["archive", true, true]);
+  assert.deepEqual([second.folder, second.mailboxes, first.mailboxes], ["sent", [box.id], [box.id]]);
+  assert.deepEqual([third.folder, third.is_read, third.is_starred, third.labels], ["inbox", false, true, []]);
+  assert.equal(Date.parse(first.sorted_at), Date.parse("2020-02-03T04:05:06Z"));
+  assert.deepEqual([last.folder, last.search_text], ["archive", "配当"]);
+  assert.ok(Date.parse(last.date) <= Date.now());
+  assert.deepEqual(first.$permissions, [Permission.read(Role.user(alice))]);
+  const files = await list("attachments", alice, Query.equal("email_id", first.$id), Query.orderDesc("size"));
+  assert.deepEqual(
+    files.map(({ file_id, size }) => [file_id, size]),
+    [
+      [null, 99_000_000],
+      [fileId, 3]
+    ]
+  );
+
+  await call(alice, "POST /mailboxes/assign", {});
+  const [sent] = await list("emails", alice, Query.equal("subject", "i-2"));
+  assert.deepEqual(sent.mailboxes, [box.id]);
+  assert.deepEqual((await send([mail("i-2")])).data.added, [false]);
+  const ids = [...rows.values()].map(({ $id }) => $id);
+  await call(alice, "PATCH /emails", { ids, changes: { folder: "trash" } });
+  assert.equal((await call(alice, "POST /emails/delete", { ids })).status, 200);
+  assert.equal((await list("emails", alice, Query.isNull("resend_id"))).length, 0);
+});
+
 test("contacts", async () => {
   const put = (userId, body) => call(userId, "PUT /contacts", body);
   assert.equal((await put(alice, { address: "nope" })).status, 400);

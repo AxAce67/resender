@@ -15,6 +15,10 @@ const TemplateSettings = lazy(() =>
   import("../settings/template-settings").then(({ TemplateSettings }) => ({ default: TemplateSettings }))
 );
 
+const TransferSettings = lazy(() =>
+  import("../settings/transfer-settings").then(({ TransferSettings }) => ({ default: TransferSettings }))
+);
+
 const contents: Record<(typeof settingsSections)[number]["id"], ComponentType> = {
   connection: ConnectionSettings,
   mailboxes: MailboxSettings,
@@ -25,6 +29,7 @@ const contents: Record<(typeof settingsSections)[number]["id"], ComponentType> =
   vacation: VacationSettings,
   blocked: BlockedSettings,
   display: DisplaySettings,
+  transfer: TransferSettings,
   account: AccountSettings
 };
 

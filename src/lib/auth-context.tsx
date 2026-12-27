@@ -6,6 +6,7 @@ import { forgetFileAccess } from "./files";
 import { forgetUnsavedDrafts } from "./drafts";
 import { flushOutbox } from "./outbox";
 import { turnPushOff } from "./push";
+import { forgetTransfer } from "./transfer-state";
 
 type AuthUser = { id: string; email: string; emailVerified: boolean; hasTwoStep: boolean };
 
@@ -100,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await flushOutbox();
+    forgetTransfer();
     // Don't show the previous user's mail notifications in this browser
     await turnPushOff().catch(() => undefined);
     await account.deleteSession({ sessionId: "current" });

@@ -42,7 +42,7 @@ let runFunction = async (functionId: string, method: Method, path: string, body?
   }
   if (data === null || execution.responseStatusCode >= 400) {
     const message = (data as { error?: string } | null)?.error;
-    throw new UserError(message ?? t.errors.noResponse);
+    throw new UserError(message ?? t.errors.noResponse, { cause: execution.responseStatusCode });
   }
   return data;
 };

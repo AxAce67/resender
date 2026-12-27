@@ -17,16 +17,20 @@ export const forgetFileAccess = () => {
   images.clear();
 };
 
-async function loadFile(fileId: string) {
+export async function loadFile(fileId: string) {
   const response = await fetch(storage.getFileDownload({ bucketId: "attachments", fileId }), {
     headers: { "X-Appwrite-Project": import.meta.env.VITE_APPWRITE_PROJECT_ID, "X-Appwrite-JWT": await getJwt() }
   });
-  if (!response.ok) throw new UserError(t.files.downloadFailed);
+  if (!response.ok) throw new UserError(t.files.downloadFailed, { cause: response.status });
   return response.blob();
 }
 
 export async function downloadFile(fileId: string, filename: string) {
-  const url = URL.createObjectURL(await loadFile(fileId));
+  saveBlob(await loadFile(fileId), filename);
+}
+
+export function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;

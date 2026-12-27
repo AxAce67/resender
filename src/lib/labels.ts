@@ -56,13 +56,15 @@ async function listOwn<T extends Models.Row>(tableId: string, userId: string) {
   return rows;
 }
 
+export const listLabels = async (userId: string) =>
+  (await listOwn<Label>("labels", userId)).sort((a, b) => a.name.localeCompare(b.name, locale));
+
 export function useLabels() {
   const { user } = useAuth();
   return useQuery({
     queryKey: ["labels", user?.id],
     enabled: Boolean(user),
-    queryFn: async () =>
-      (await listOwn<Label>("labels", user!.id)).sort((a, b) => a.name.localeCompare(b.name, locale)),
+    queryFn: () => listLabels(user!.id),
     staleTime: 60_000
   });
 }

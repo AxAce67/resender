@@ -1,4 +1,5 @@
 import {
+  ArrowDownUp,
   CircleUserRound,
   Filter,
   Inbox,
@@ -22,5 +23,6 @@ export const settingsSections = [
   { id: "vacation", label: t.settingsSections.vacation, icon: Plane },
   { id: "blocked", label: t.settingsSections.blocked, icon: ShieldAlert },
   { id: "display", label: t.settingsSections.display, icon: SunMoon },
+  { id: "transfer", label: t.settingsSections.transfer, icon: ArrowDownUp },
   { id: "account", label: t.settingsSections.account, icon: CircleUserRound }
 ] as const;

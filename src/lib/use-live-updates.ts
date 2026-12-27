@@ -22,7 +22,7 @@ export function useLiveUpdates() {
     let timer = 0;
     realtime
       .subscribe<Email>("databases.mail.tables.emails.rows", ({ events, payload }) => {
-        if (payload.folder === "inbox" && events.some((name) => name.endsWith(".create"))) {
+        if (payload.folder === "inbox" && payload.resend_id && events.some((name) => name.endsWith(".create"))) {
           const { name } = parseAddress(payload.from_address);
           notify(t.liveUpdates.newMail(name));
           void isPushOn().then((isOn) => {

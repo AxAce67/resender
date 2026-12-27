@@ -30,6 +30,9 @@ export type Email = EmailSummary & {
   user_id: string;
   message_id: string | null;
   in_reply_to: string | null;
+  references?: string[] | null;
+  /** Missing from emails that came from a file */
+  resend_id?: string | null;
   cc_addresses: string[];
   bcc_addresses: string[] | null;
   reply_to: string[] | null;

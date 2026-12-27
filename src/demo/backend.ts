@@ -58,6 +58,8 @@ function select(rows: Row[], queries: string[]) {
     }
     return 0;
   });
+  const cursor = conditions.find(({ method }) => method === "cursorAfter")?.values[0];
+  if (cursor) found.splice(0, found.findIndex((row) => row.$id === cursor) + 1);
   const limit = Number(conditions.find(({ method }) => method === "limit")?.values[0] ?? 25);
   return { total: found.length, rows: structuredClone(found.slice(0, limit)) };
 }

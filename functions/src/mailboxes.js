@@ -148,6 +148,7 @@ export async function assignMailboxes({ db, userId, body }) {
       Query.select([
         "$id",
         "resend_id",
+        "folder",
         "from_address",
         "to_addresses",
         "cc_addresses",
@@ -161,7 +162,8 @@ export async function assignMailboxes({ db, userId, body }) {
     ]
   });
   const changed = rows.flatMap((row) => {
-    const isSent = row.$id === stableId(userId, "sent", row.resend_id);
+    // Only the folder tells for imported emails
+    const isSent = row.resend_id ? row.$id === stableId(userId, "sent", row.resend_id) : row.folder === "sent";
     const ids = mailboxIds(
       mailboxes,
       isSent
