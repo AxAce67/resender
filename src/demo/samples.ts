@@ -149,6 +149,7 @@ function toEmail(id: string, text: MailText, detail: Details, mailboxes: Mailbox
     snippet: snippetOf(body),
     text_body: body,
     html_body: text.html ? toHtml(text.html) : null,
+    resend_id: id,
     message_id: `<${id}@example.com>`,
     in_reply_to: null,
     folder: "inbox",
