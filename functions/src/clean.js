@@ -30,7 +30,7 @@ export async function findUnused(db, files) {
   const written = new Map();
   for (const userId of new Set(rest.flatMap(ownersOf))) {
     const drafts = await listAll(db, "drafts", userId, ["attachments", "body_html"], PAGE);
-    const templates = await listAll(db, "templates", userId, ["body_html"], PAGE);
+    const templates = await listAll(db, "templates", userId, ["attachments", "body_html"], PAGE);
     written.set(
       userId,
       [...drafts, ...templates].map((row) => `${row.attachments ?? ""}${row.body_html ?? ""}`).join()

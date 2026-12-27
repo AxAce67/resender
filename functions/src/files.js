@@ -1,14 +1,15 @@
-// Uploads from the browser. Appwrite takes files in 5 MB pieces, and so does this.
+// Uploads from the browser, already encrypted. Appwrite takes files in 5 MB pieces, and so does this.
 import { ID, Permission, Query, Role } from "node-appwrite";
 import { BUCKET, DB, HttpError, MAX_FILE_BYTES, getRowOrNull } from "./lib.js";
+import { FILE_OVERHEAD } from "./seal.js";
 import { deleteFile, reserve } from "./usage.js";
 
 const PIECE = 5 * 1024 * 1024;
 
-async function storePiece(key, userId, id, { name, type, size, start }, content) {
+async function storePiece(key, userId, id, { size, start }, content) {
   const form = new FormData();
   form.set("fileId", id);
-  form.set("file", new Blob([content], { type }), name);
+  form.set("file", new Blob([content]), "file");
   form.set("permissions[]", Permission.read(Role.user(userId)));
   const endpoint = process.env.APPWRITE_FUNCTION_API_ENDPOINT.replace(/^http:/, "https:");
   const response = await fetch(`${endpoint}/storage/buckets/${BUCKET}/files`, {
@@ -28,12 +29,9 @@ async function storePiece(key, userId, id, { name, type, size, start }, content)
 }
 
 export async function uploadPiece({ db, storage, userId, body, key }) {
-  const { id, name, size, index } = body;
+  const { id, size, index } = body;
   const isFirst = index === 0;
   if (
-    typeof name !== "string" ||
-    !name ||
-    name.length > 255 ||
     typeof body.data !== "string" ||
     !Number.isInteger(size) ||
     size < 1 ||
@@ -44,7 +42,7 @@ export async function uploadPiece({ db, storage, userId, body, key }) {
   ) {
     throw new HttpError(400, "badUpload");
   }
-  if (size > MAX_FILE_BYTES) throw new HttpError(400, "attachmentsTooLarge");
+  if (size > MAX_FILE_BYTES + FILE_OVERHEAD) throw new HttpError(400, "attachmentsTooLarge");
   const start = index * PIECE;
   const content = Buffer.from(body.data, "base64");
   if (content.length !== Math.min(PIECE, size - start)) throw new HttpError(400, "badUpload");
@@ -55,9 +53,8 @@ export async function uploadPiece({ db, storage, userId, body, key }) {
     const claim = await getRowOrNull(db, "uploads", fileId);
     if (claim?.user_id !== userId || claim.size !== size) throw new HttpError(400, "badUpload");
   }
-  const type = /^[\w.+-]+\/[\w.+-]+$/.test(body.type) ? body.type : "application/octet-stream";
   try {
-    await storePiece(key, userId, fileId, { name, type, size, start }, content);
+    await storePiece(key, userId, fileId, { size, start }, content);
   } catch (error) {
     await deleteFile({ db, storage }, fileId).catch(() => {});
     throw error;

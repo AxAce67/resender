@@ -1,3 +1,4 @@
+import { openFile } from "../../functions/src/seal";
 import { account, storage, UserError } from "./appwrite";
 import { t } from "./i18n";
 import { bucketId } from "./place";
@@ -16,14 +17,23 @@ function getJwt() {
 export const forgetFileAccess = () => {
   ticket = null;
   images.clear();
+  known.clear();
 };
+
+type FileInfo = { /** null: stored before encryption */ key: string | null; type: string };
+const known = new Map<string, FileInfo>();
+export const rememberFile = (fileId: string, info: FileInfo) => void known.set(fileId, info);
+export const fileInfo = (fileId: string) => known.get(fileId) ?? { key: null, type: "" };
 
 export async function loadFile(fileId: string) {
   const response = await fetch(storage.getFileDownload({ bucketId, fileId }), {
     headers: { "X-Appwrite-Project": import.meta.env.VITE_APPWRITE_PROJECT_ID, "X-Appwrite-JWT": await getJwt() }
   });
   if (!response.ok) throw new UserError(t.files.downloadFailed, { cause: response.status });
-  return response.blob();
+  const blob = await response.blob();
+  const { key, type } = fileInfo(fileId);
+  if (!key) return blob;
+  return new Blob([await openFile(key, new Uint8Array(await blob.arrayBuffer()))], { type });
 }
 
 export async function downloadFile(fileId: string, filename: string) {

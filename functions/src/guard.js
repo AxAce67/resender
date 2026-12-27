@@ -14,7 +14,6 @@ const LIMITS = {
   "POST /account/two-step/reset": 10,
   "POST /mailboxes/setup": 30,
   "POST /mailboxes/assign": 30,
-  "POST /filters/apply": 30,
   "PUT /keys": 10,
   "POST /keys/relock": 10,
   "PUT /vacation": 30,

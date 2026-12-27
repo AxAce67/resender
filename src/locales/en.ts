@@ -869,6 +869,8 @@ export const en: Messages = {
     senderLead: "This is the name recipients see. You can change it later in Settings."
   },
   searchPage: {
+    preparing: (done: number, total: number) =>
+      `Preparing older mail (${done} of ${total}). You can already search the newer mail.`,
     titleFor: (text: string) => `Results for “${text}”`,
     title: "Search results",
     removeFilter: (label: string) => `Remove filter “${label}”`,
@@ -1332,6 +1334,10 @@ export const en: Messages = {
     summary: "Opens your stored mail if you forget your password.",
     replace: "Make a new one",
     replaceText: "Once you make a new recovery key, the earlier one stops working.",
+    lockedSubject: "Can’t be opened",
+    lockedText:
+      "This is encrypted with an earlier key. To open it, enter the recovery key you had then under Account in the settings.",
+    lockedFile: "File that can’t be opened",
     closed: "Some of your mail can’t be opened",
     closedText: "This mail is from before you reset your password. Enter the recovery key you had then to open it.",
     openOld: "Open earlier mail",

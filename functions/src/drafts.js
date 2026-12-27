@@ -1,19 +1,36 @@
-// Drafts and templates. The browser reads them directly but saves them here, so that their size counts.
+// Drafts and templates. The browser encrypts them and reads them directly, but saves them here, so that their size counts.
 import { ID, Query } from "node-appwrite";
-import { DB, HttpError, MAX_BODY_CHARS, ROW_ID, getRowOrNull, isStatus, readOnly } from "./lib.js";
-import { byteSize, withDraftSpace } from "./usage.js";
+import { requireCurrentKey, takeSealed } from "./keys.js";
+import { DB, HttpError, ROW_ID, getRowOrNull, isStatus, readOnly } from "./lib.js";
+import { withDraftSpace } from "./usage.js";
 
-const MAX_LINE = 16_000;
+// Clears what was stored before encryption
+const EMPTY = {
+  drafts: {
+    kind: null,
+    reply_to_id: null,
+    to: null,
+    cc: null,
+    bcc: null,
+    subject: null,
+    body: null,
+    body_html: null,
+    scheduled_at: null,
+    mailbox_id: null,
+    from_local: null
+  },
+  templates: { name: "-", subject: null, body: null, body_html: null }
+};
 
-function text(value, max = MAX_LINE) {
-  if (value === undefined || value === null) return "";
-  if (typeof value !== "string") throw new HttpError(400, "badRequest");
-  if (value.length > max) throw new HttpError(400, "bodyTooLong");
-  return value;
-}
-
-async function save({ db, userId }, tableId, rowId, values, { max, tooMany }) {
+async function save({ db, userId, body }, tableId, { max, tooMany }) {
+  const rowId = body.id ?? ID.unique();
   if (typeof rowId !== "string" || !ROW_ID.test(rowId)) throw new HttpError(400, "badRequest");
+  // The daily cleanup keeps these files
+  const files = body.files ?? [];
+  if (!Array.isArray(files) || files.length > 200 || files.some((id) => typeof id !== "string" || !ROW_ID.test(id))) {
+    throw new HttpError(400, "badAttachments");
+  }
+  const { columns, size } = takeSealed(body, await requireCurrentKey(db, userId), ["body"]);
   const current = await getRowOrNull(db, tableId, rowId);
   if (current && current.user_id !== userId) throw new HttpError(404, "badRequest");
   if (!current) {
@@ -24,13 +41,12 @@ async function save({ db, userId }, tableId, rowId, values, { max, tooMany }) {
     });
     if (total >= max) throw new HttpError(400, tooMany, max);
   }
-  const size = byteSize(...Object.values(values));
   const write = () =>
     db.upsertRow({
       databaseId: DB,
       tableId,
       rowId,
-      data: { ...values, user_id: userId, size },
+      data: { ...EMPTY[tableId], ...columns, attachments: JSON.stringify(files), user_id: userId, size },
       permissions: readOnly(userId)
     });
   const growth = size - (current?.size ?? 0);
@@ -49,38 +65,7 @@ async function remove({ db, userId, body }, tableId) {
   return { ok: true };
 }
 
-export async function saveDraft(context) {
-  const { body } = context;
-  if (body.attachments !== undefined && !Array.isArray(body.attachments)) throw new HttpError(400, "badAttachments");
-  const values = {
-    kind: text(body.kind, 16) || "new",
-    reply_to_id: text(body.reply_to_id, 36) || null,
-    to: text(body.to),
-    cc: text(body.cc),
-    bcc: text(body.bcc),
-    subject: text(body.subject),
-    body: text(body.body, MAX_BODY_CHARS),
-    body_html: text(body.body_html, MAX_BODY_CHARS) || null,
-    scheduled_at: text(body.scheduled_at, 32),
-    mailbox_id: text(body.mailbox_id, 16) || null,
-    from_local: text(body.from_local, 64),
-    attachments: text(JSON.stringify(body.attachments ?? []))
-  };
-  return save(context, "drafts", body.id, values, { max: 1000, tooMany: "tooManyDrafts" });
-}
-
-export async function saveTemplate(context) {
-  const { body } = context;
-  const name = text(body.name, 60).trim();
-  if (!name) throw new HttpError(400, "badRequest");
-  const values = {
-    name,
-    subject: text(body.subject),
-    body: text(body.body, MAX_BODY_CHARS),
-    body_html: text(body.body_html, MAX_BODY_CHARS) || null
-  };
-  return save(context, "templates", body.id ?? ID.unique(), values, { max: 200, tooMany: "tooManyTemplates" });
-}
-
+export const saveDraft = (context) => save(context, "drafts", { max: 1000, tooMany: "tooManyDrafts" });
+export const saveTemplate = (context) => save(context, "templates", { max: 200, tooMany: "tooManyTemplates" });
 export const deleteDraft = (context) => remove(context, "drafts");
 export const deleteTemplate = (context) => remove(context, "templates");

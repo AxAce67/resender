@@ -2,7 +2,9 @@
 import { createRecoveryCodes, deleteAccount, resetTwoStep } from "./account.js";
 import { deleteDraft, deleteTemplate, saveDraft, saveTemplate } from "./drafts.js";
 import { deleteUploads, uploadPiece } from "./files.js";
-import { chainKey, createKey, readKeys, relockKey } from "./keys.js";
+import { chainKey, createKey, readKeys, relockKey, requireCurrentKey } from "./keys.js";
+import { sealEmail, sealFileInfo, sizeOf } from "./parts.js";
+import { FILE_OVERHEAD, openFile } from "./seal.js";
 import { limitRate, requireConfirmed } from "./guard.js";
 import { byteSize, deleteFile, getUsage, withSpace } from "./usage.js";
 import { deleteContact, saveContact } from "./contacts.js";
@@ -13,8 +15,8 @@ import { unsubscribe } from "./unsubscribe.js";
 import { deletePush, savePush, testPush } from "./push.js";
 import { Permission, Query, Role } from "node-appwrite";
 import {
-  BUCKET, DB, HttpError, MAX_BODY_CHARS, MAX_FILE_BYTES, bareAddress, createOnce, decrypt, encrypt, fillMessageId, findByMessageIds,
-  getRowOrNull, isStatus, makeSnippet, readOnly, resend, senderRowId, services,
+  BUCKET, DB, HttpError, MAX_BODY_CHARS, MAX_FILE_BYTES, bareAddress, createOnce, decrypt, encrypt, fillMessageId,
+  HIDDEN_FILE, getRowOrNull, isStatus, readOnly, resend, senderRowId, services,
   stableId
 } from "./lib.js";
 import { connectionStatus, enableReceiving, listDomains, saveKey, setupMailbox, verifyReceiving } from "./connect.js";
@@ -22,7 +24,7 @@ import {
   addDomain, assignMailboxes, deleteMailbox, localPart, newMailbox, publicConfig, readMailboxes, saveMailbox,
   saveMailboxes, storeConfig
 } from "./mailboxes.js";
-import { applyFilterToExisting, deleteFilter, deleteLabel, requireOwn, saveFilter, saveLabel } from "./rules.js";
+import { deleteFilter, deleteLabel, requireOwn, saveFilter, saveLabel } from "./rules.js";
 import { say, toLang } from "./i18n.js";
 
 const FOLDERS = ["inbox", "sent", "snoozed", "archive", "spam", "trash"];
@@ -75,12 +77,16 @@ async function requireConfig(db, userId) {
   return { ...row, apiKey: decrypt(row.api_key, userId) };
 }
 
-async function loadAttachments(storage, userId, fileIds) {
-  if (!Array.isArray(fileIds) || fileIds.length > 50 || fileIds.some((id) => typeof id !== "string")) {
-    throw new HttpError(400, "badAttachments");
-  }
-  const files = await Promise.all(
-    fileIds.map(async (fileId) => {
+/** The browser sends the keys of its encrypted files along. Files from before encryption have none */
+async function loadAttachments(storage, userId, list) {
+  const isFile = (file) =>
+    typeof file?.id === "string" &&
+    typeof file.name === "string" &&
+    file.name.length <= 255 &&
+    (file.key === null || (typeof file.key === "string" && /^[A-Za-z0-9+/]{43}=$/.test(file.key)));
+  if (!Array.isArray(list) || list.length > 50 || !list.every(isFile)) throw new HttpError(400, "badAttachments");
+  const stored = await Promise.all(
+    list.map(async ({ id: fileId }) => {
       const file = await storage.getFile({ bucketId: BUCKET, fileId }).catch((error) => {
         if (isStatus(error, 404)) return null;
         throw error;
@@ -92,14 +98,27 @@ async function loadAttachments(storage, userId, fileIds) {
       return file;
     })
   );
-  if (files.reduce((sum, file) => sum + Number(file.sizeOriginal), 0) > MAX_FILE_BYTES) {
-    throw new HttpError(400, "attachmentsTooLarge");
-  }
+  const total = stored.reduce((sum, file) => sum + Number(file.sizeOriginal), 0);
+  if (total > MAX_FILE_BYTES + list.length * FILE_OVERHEAD) throw new HttpError(400, "attachmentsTooLarge");
   return Promise.all(
-    files.map(async (file) => ({
-      file,
-      content: Buffer.from(await storage.getFileDownload({ bucketId: BUCKET, fileId: file.$id })).toString("base64")
-    }))
+    list.map(async ({ id, name, type, key, isInline }) => {
+      let content = Buffer.from(await storage.getFileDownload({ bucketId: BUCKET, fileId: id }));
+      if (key) {
+        content = Buffer.from(
+          await openFile(key, content).catch(() => {
+            throw new HttpError(400, "attachmentNotFound");
+          })
+        );
+      }
+      return {
+        id,
+        name: name || "attachment",
+        type: /^[\w.+-]+\/[\w.+-]+$/.test(type) ? type : "application/octet-stream",
+        key,
+        contentId: isInline ? id : null,
+        content
+      };
+    })
   );
 }
 
@@ -125,7 +144,7 @@ async function sendEmail({ db, storage, users, userId, body, lang, error }) {
   if (body.scheduledAt) {
     const time = new Date(body.scheduledAt).getTime();
     if (!(time > Date.now())) throw new HttpError(400, "pastSchedule");
-    if (body.fileIds?.length || body.inlineFileIds?.length) throw new HttpError(400, "noScheduledFiles");
+    if (body.files?.length) throw new HttpError(400, "noScheduledFiles");
     scheduledAt = new Date(time).toISOString();
   }
 
@@ -143,9 +162,13 @@ async function sendEmail({ db, storage, users, userId, body, lang, error }) {
   const references = parent
     ? [...new Set([...(parent.references ?? []), parent.message_id].filter(Boolean))].slice(-20)
     : [];
-  const inlineIds = (body.inlineFileIds ?? []).filter?.((id) => html.includes(`cid:${id}`)) ?? [];
-  const attachments = await loadAttachments(storage, userId, [...(body.fileIds ?? []), ...inlineIds]);
-  const contentId = (file) => (inlineIds.includes(file.$id) ? file.$id : null);
+  const files = Array.isArray(body.files ?? []) ? (body.files ?? []) : null;
+  const attachments = await loadAttachments(
+    storage,
+    userId,
+    files?.filter((file) => !file?.isInline || html.includes(`cid:${file.id}`))
+  );
+  const key = await requireCurrentKey(db, userId);
   const local =
     mailbox.local ||
     fromLocal ||
@@ -169,11 +192,11 @@ async function sendEmail({ db, storage, users, userId, body, lang, error }) {
       ...(html && { html }),
       headers,
       tags: [SENT_TAG],
-      attachments: attachments.map(({ file, content }) => ({
-        filename: file.name,
-        content,
-        content_type: file.mimeType,
-        ...(contentId(file) && { content_id: contentId(file) })
+      attachments: attachments.map(({ name, type, contentId, content }) => ({
+        filename: name,
+        content: content.toString("base64"),
+        content_type: type,
+        ...(contentId && { content_id: contentId })
       })),
       ...(scheduledAt && { scheduled_at: scheduledAt })
     }
@@ -187,26 +210,33 @@ async function sendEmail({ db, storage, users, userId, body, lang, error }) {
     const details = await resend(config.apiKey, `/emails/${sent.data.id}`).catch(() => null);
     const rowId = sentRowId(userId, sent.data.id);
     const date = new Date().toISOString();
+    const content = await sealEmail(key, userId, rowId, { subject, text, html });
     await Promise.all(
-      attachments.map(({ file }) =>
-        createOnce(() =>
+      attachments.map(async (file) => {
+        const infoId = stableId(rowId, file.id);
+        const info = await sealFileInfo(key, userId, infoId, {
+          filename: file.name,
+          type: file.type,
+          contentId: file.contentId,
+          fileKey: file.key
+        });
+        await createOnce(() =>
           db.createRow({
             databaseId: DB,
             tableId: "attachments",
-            rowId: stableId(rowId, file.$id),
+            rowId: infoId,
             data: {
+              ...HIDDEN_FILE,
+              ...info,
               user_id: userId,
               email_id: rowId,
-              file_id: file.$id,
-              filename: file.name,
-              mime_type: file.mimeType,
-              size: Number(file.sizeOriginal),
-              content_id: contentId(file)
+              file_id: file.id,
+              size: file.content.length
             },
             permissions: readOnly(userId)
           })
-        )
-      )
+        );
+      })
     );
     await createOnce(() =>
       db.createRow({
@@ -226,14 +256,11 @@ async function sendEmail({ db, storage, users, userId, body, lang, error }) {
           cc_addresses: cc,
           bcc_addresses: bcc,
           recipients: [...to, ...cc].join(", "),
-          subject,
-          snippet: makeSnippet(text),
-          text_body: text,
-          html_body: html || null,
-          size: byteSize(text, html),
+          ...content,
+          size: sizeOf(content),
           folder: "sent",
           is_read: true,
-          has_attachments: attachments.length > inlineIds.length,
+          has_attachments: attachments.some(({ contentId }) => !contentId),
           date,
           sorted_at: date,
           scheduled_at: scheduledAt
@@ -248,6 +275,7 @@ async function sendEmail({ db, storage, users, userId, body, lang, error }) {
   }
 }
 
+/** The browser has already made a draft from the email, because only it can read the text */
 async function cancelScheduled({ db, userId, body }) {
   const email = await getRowOrNull(db, "emails", String(body.id ?? ""));
   if (email?.user_id !== userId || !email.scheduled_at || !email.resend_id) {
@@ -262,34 +290,8 @@ async function cancelScheduled({ db, userId, body }) {
     }
   }
 
-  const parent = email.in_reply_to ? await findByMessageIds(db, userId, [email.in_reply_to]) : null;
-  const draftId = stableId(email.$id, "draft");
-  await createOnce(() =>
-    db.createRow({
-      databaseId: DB,
-      tableId: "drafts",
-      rowId: draftId,
-      data: {
-        user_id: userId,
-        kind: parent ? "reply" : "new",
-        reply_to_id: parent?.$id ?? null,
-        to: (email.to_addresses ?? []).join(", "),
-        cc: (email.cc_addresses ?? []).join(", "),
-        bcc: (email.bcc_addresses ?? []).join(", "),
-        subject: email.subject ?? "",
-        body: email.text_body ?? "",
-        body_html: email.html_body ?? null,
-        size: byteSize(email.text_body, email.html_body),
-        attachments: "[]",
-        scheduled_at: "",
-        mailbox_id: email.mailboxes?.[0] ?? null,
-        from_local: email.from_address.replace(/^.*<|>$/g, "").split("@")[0]
-      },
-      permissions: readOnly(userId)
-    })
-  );
   await db.deleteRow({ databaseId: DB, tableId: "emails", rowId: email.$id });
-  return { draftId };
+  return { ok: true };
 }
 
 const MAX_SENDERS = 5000;
@@ -479,7 +481,6 @@ const routes = {
   "POST /labels/delete": deleteLabel,
   "PUT /filters": saveFilter,
   "POST /filters/delete": deleteFilter,
-  "POST /filters/apply": applyFilterToExisting,
   "PATCH /emails": updateEmails,
   "POST /emails/delete": deleteForever,
   "POST /emails/import": importEmails,

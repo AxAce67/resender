@@ -14,6 +14,8 @@ import {
 } from "../../functions/src/seal";
 import { callApi, UserError } from "./appwrite";
 import { isDemo } from "./demo-mode";
+import { forgetMailStore } from "./mail-store";
+import { setOwner } from "./open-rows";
 import { forgetDeviceKeys, readDeviceKeys, saveDeviceKeys, type StoredKey } from "./device-keys";
 import { t } from "./i18n";
 
@@ -98,6 +100,7 @@ async function activate(keys: StoredKey[]) {
   ring = new Map(opened);
   current = keys.find(({ isCurrent }) => isCurrent) ?? null;
   typed = null;
+  checked.clear();
   setStatus("ready");
 }
 
@@ -116,7 +119,11 @@ const readHeld = async (userId: string) =>
   new Map((await readDeviceKeys(userId)).map(({ id, privateKey }) => [id, privateKey]));
 
 export async function openKeys(userId: string) {
-  if (isDemo) return setStatus("ready");
+  setOwner(userId);
+  if (isDemo) {
+    const { publicKey, privateKey } = await createKeyPair();
+    return activate([{ id: "demo", publicKey, privateKey, isCurrent: true }]);
+  }
   const stored = await readDeviceKeys(userId);
   if (!typed && stored.some(({ isCurrent }) => isCurrent)) return activate(stored);
 
@@ -226,12 +233,29 @@ export async function openOldKey(userId: string, code: string) {
   await finish(userId, rows, (await readHeld(userId)).set(found.row.id, found.privateKey));
 }
 
+const checked = new Set<string | null>();
+
+/** A key that isn't here may belong to a pair made in another browser. "null": the server refused the current one */
+export function checkUnknownKey(userId: string, id: string | null) {
+  if (checked.has(id)) return;
+  checked.add(id);
+  void (async () => {
+    const rows = await fetchKeys();
+    const now = rows.find(({ isCurrent }) => isCurrent);
+    if (now && !ring.has(now.id)) return setStatus("password");
+    const row = rows.find((key) => key.id === id);
+    if (row?.byNext) await finish(userId, rows, await readHeld(userId));
+  })().catch(() => checked.delete(id));
+}
+
+/** On logging out. Nothing readable may stay in this browser */
 export async function forgetKeys() {
+  checked.clear();
   ring = new Map();
   current = null;
   typed = null;
   setStatus("opening");
-  await forgetDeviceKeys();
+  await Promise.all([forgetDeviceKeys(), forgetMailStore()]);
 }
 
 export const getCurrentKey = () => {

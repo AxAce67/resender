@@ -5,7 +5,10 @@ import { createRealtime } from "./appwrite";
 import type { Delivery } from "./deliveries";
 import { notifyDesktop } from "./desktop-notify";
 import { parseAddress } from "./format";
+import { useAuth } from "./auth-context";
 import type { Email } from "./mail";
+import { catchUp, noteChange, onStoreChange, startMailStore } from "./mail-store";
+import { openSummary } from "./open-rows";
 import { notify } from "./notify";
 import { notifySetupQuery } from "./notify-setup";
 import { isPushOn } from "./push";
@@ -14,22 +17,43 @@ import { t } from "./i18n";
 import { databaseId } from "./place";
 
 export function useLiveUpdates() {
+  const userId = useAuth().user!.id;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const open = useEffectEvent((path: string) => void navigate(path));
+
+  useEffect(() => {
+    // Let the first page appear before fetching everything for the search
+    const timer = window.setTimeout(() => void startMailStore(userId).catch(() => undefined), 1500);
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (Date.now() - hiddenAt > 60_000) void catchUp().catch(() => undefined);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    const stop = onStoreChange(() => void queryClient.invalidateQueries({ queryKey: ["emails", userId, "search"] }));
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      stop();
+    };
+  }, [queryClient, userId]);
 
   useEffect(() => {
     const realtime = createRealtime();
     let timer = 0;
     realtime
       .subscribe<Email>(`databases.${databaseId}.tables.emails.rows`, ({ events, payload }) => {
+        noteChange(payload.$id);
         if (payload.folder === "inbox" && payload.resend_id && events.some((name) => name.endsWith(".create"))) {
           const { name } = parseAddress(payload.from_address);
           notify(t.liveUpdates.newMail(name));
           void isPushOn().then((isOn) => {
             if (isOn) return;
-            notifyDesktop(payload.$id, name, payload.subject || t.common.noSubject, () =>
-              open(`/inbox?${new URLSearchParams({ open: payload.thread_id })}`)
+            void openSummary(payload).then(({ subject }) =>
+              notifyDesktop(payload.$id, name, subject || t.common.noSubject, () =>
+                open(`/inbox?${new URLSearchParams({ open: payload.thread_id })}`)
+              )
             );
           });
         }

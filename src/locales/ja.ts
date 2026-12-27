@@ -856,6 +856,8 @@ export const ja = {
     senderLead: "相手に表示される名前です。あとから設定で変えられます。"
   },
   searchPage: {
+    preparing: (done: number, total: number) =>
+      `古いメールを準備しています（${total}通のうち${done}通）。新しいメールは検索できます。`,
     titleFor: (text: string) => `「${text}」の検索結果`,
     title: "検索結果",
     removeFilter: (label: string) => `条件「${label}」を外す`,
@@ -1314,6 +1316,9 @@ export const ja = {
     summary: "パスワードを忘れたときに、保存したメールを開くための鍵です。",
     replace: "作り直す",
     replaceText: "新しい回復キーを作ると、前の回復キーは使えなくなります。",
+    lockedSubject: "開けないメール",
+    lockedText: "以前の鍵で暗号化されています。設定の「アカウント」で、そのときの回復キーを入力すると開けます。",
+    lockedFile: "開けないファイル",
     closed: "開けないメールがあります",
     closedText: "パスワードを再設定する前のメールです。そのときの回復キーを入力すると開けます。",
     openOld: "以前のメールを開く",

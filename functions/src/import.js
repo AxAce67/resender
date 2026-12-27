@@ -1,26 +1,24 @@
-// Saves emails read from a file of another service. The browser takes the file apart and uploads attachments first.
+// Saves emails read from a file of another service. The browser takes the file apart, encrypts it and uploads attachments first.
 import {
   DB,
+  HIDDEN_FILE,
   HttpError,
   bareAddress,
   createOnce,
   findByMessageIds,
   getRowOrNull,
-  htmlToText,
-  makeSnippet,
   readOnly,
   stableId
 } from "./lib.js";
+import { requireCurrentKey, takeSealed } from "./keys.js";
 import { mailboxIds, readMailboxes } from "./mailboxes.js";
 import { listOwn } from "./rules.js";
-import { byteSize, withSpace } from "./usage.js";
+import { withSpace } from "./usage.js";
 
 const FOLDERS = ["inbox", "archive", "sent", "trash", "spam"];
 const MAX_EMAILS = 20;
 const MAX_FILES = 100;
-const MAX_BODY = 4 * 1024 * 1024;
 const MAX_LINE = 16_000;
-const MAX_SEARCH = 100_000;
 
 const text = (value, max) => (typeof value === "string" ? value.slice(0, max) : "");
 const messageId = (value) => (/^<[^<>\s]{1,996}>$/.test(value) ? value : null);
@@ -36,7 +34,7 @@ function dateOf(value) {
   return new Date(isUsable ? time : Date.now()).toISOString();
 }
 
-async function readFiles(db, userId, list) {
+async function readFiles({ db, userId, key }, list) {
   if (!Array.isArray(list ?? []) || list?.length > MAX_FILES) throw new HttpError(400, "badAttachments");
   return Promise.all(
     (list ?? []).map(async (file) => {
@@ -45,25 +43,24 @@ async function readFiles(db, userId, list) {
       if (file.fileId && claim?.user_id !== userId) throw new HttpError(400, "attachmentNotFound");
       return {
         file_id: claim?.$id ?? null,
-        filename: text(file.filename, 200) || "attachment",
-        mime_type: text(file.type, 255) || "application/octet-stream",
-        size: claim?.size ?? (Number.isInteger(file.size) && file.size > 0 ? Math.min(file.size, 2 ** 31) : 0),
-        content_id: text(file.contentId, 255) || null
+        ...HIDDEN_FILE,
+        ...takeSealed(file, key, ["head"]).columns,
+        size: claim?.size ?? (Number.isInteger(file.size) && file.size > 0 ? Math.min(file.size, 2 ** 31) : 0)
       };
     })
   );
 }
 
-async function save({ db, userId, mailboxes, labelIds }, email) {
+async function save(context, email) {
+  const { db, userId, key, mailboxes, labelIds } = context;
+  const { columns, size } = takeSealed(email, key, ["head", "words"], ["body"]);
   const id = messageId(email.messageId);
   const from = addresses([email.from])[0] ?? "(不明)";
   const [to, cc, bcc, replyTo] = [email.to, email.cc, email.bcc, email.replyTo].map(addresses);
-  const subject = text(email.subject, MAX_LINE);
-  const body = text(email.text, MAX_BODY);
-  const html = text(email.html, MAX_BODY);
   const date = dateOf(email.date);
-  // Importing the same file again must not create a second copy
-  const rowId = stableId(userId, "imported", id ?? [from, to, subject, date, body.slice(0, 1000)]);
+  // Importing the same file again must not create a second copy. An email without an ID has a digest of its content
+  if (!id && !/^[0-9a-f]{36}$/.test(email.digest)) throw new HttpError(400, "badRequest");
+  const rowId = stableId(userId, "imported", id ?? email.digest);
   const existing = id ? await findByMessageIds(db, userId, [id]) : await getRowOrNull(db, "emails", rowId);
   if (existing) return false;
 
@@ -75,9 +72,8 @@ async function save({ db, userId, mailboxes, labelIds }, email) {
   const root = references[0] ?? inReplyTo ?? id;
   const threadId = parent?.thread_id ?? (root ? stableId(userId, "imported-thread", root) : rowId);
 
-  const files = await readFiles(db, userId, email.files);
+  const files = await readFiles(context, email.files);
   const folder = FOLDERS.includes(email.folder) ? email.folder : "archive";
-  const searchText = body || !html ? null : htmlToText(html).replace(/\s+/g, " ").trim().slice(0, MAX_SEARCH);
   await Promise.all(
     files.map((file, index) =>
       createOnce(() =>
@@ -109,17 +105,13 @@ async function save({ db, userId, mailboxes, labelIds }, email) {
         reply_to: replyTo,
         mailboxes: mailboxIds(mailboxes, folder === "sent" ? [from] : [...to, ...cc, ...bcc]),
         recipients: [...to, ...cc].join(", ").slice(0, MAX_LINE),
-        subject,
-        snippet: makeSnippet(body, html),
-        text_body: body || null,
-        html_body: html || null,
-        search_text: searchText,
-        size: byteSize(body, html, searchText),
+        ...columns,
+        size,
         folder,
         is_read: email.isRead !== false,
         is_starred: email.isStarred === true,
         labels: (Array.isArray(email.labels) ? email.labels : []).filter((label) => labelIds.has(label)),
-        has_attachments: files.some((file) => !file.content_id),
+        has_attachments: email.hasFile === true,
         date,
         sorted_at: date
       },
@@ -134,17 +126,19 @@ export async function importEmails({ db, userId, body }) {
   if (!Array.isArray(emails) || !emails.length || emails.length > MAX_EMAILS || emails.some((email) => !email)) {
     throw new HttpError(400, "badRequest");
   }
-  const [config, labels] = await Promise.all([
+  const [config, labels, key] = await Promise.all([
     getRowOrNull(db, "resend_configs", userId),
-    listOwn(db, "labels", userId)
+    listOwn(db, "labels", userId),
+    requireCurrentKey(db, userId)
   ]);
   const context = {
     db,
     userId,
+    key,
     mailboxes: readMailboxes(config),
     labelIds: new Set(labels.map(({ $id }) => $id))
   };
-  const size = byteSize(...emails.flatMap(({ text, html }) => [text, html].map((value) => String(value ?? ""))));
+  const size = emails.reduce((sum, email) => sum + takeSealed(email, key, ["head", "words"], ["body"]).size, 0);
   const added = await withSpace(db, userId, size, async () => {
     const results = [];
     // One by one, because an email may answer the one before it

@@ -1,10 +1,10 @@
 import type { Account, Models, Realtime, Storage, TablesDB } from "appwrite";
 import { replaceBackend, UserError } from "../lib/appwrite";
-import type { DraftAttachment } from "../lib/drafts";
 import { lang } from "../lib/i18n";
 import type { FilterInput } from "../lib/labels";
 import type { Attachment, Email, EmailChanges, ResendConfig } from "../lib/mail";
 import type { Mailbox, MailboxInput } from "../lib/mailboxes";
+import { databaseId } from "../lib/place";
 import { applyTheme } from "../lib/theme";
 import type { ContactInput } from "../lib/contacts";
 import type { Vacation } from "../lib/vacation";
@@ -173,7 +173,7 @@ export async function connectDemo() {
     mailboxId: string;
     fromLocal?: string;
     replyToId?: string | null;
-    fileIds?: string[];
+    files?: Array<{ id: string; name: string; type: string; isInline: boolean }>;
     scheduledAt?: string;
   }) {
     const mailbox = mailboxes.find(({ id }) => id === body.mailboxId) ?? mailboxes[0];
@@ -197,7 +197,7 @@ export async function connectDemo() {
       folder: "sent",
       is_read: true,
       is_starred: false,
-      has_attachments: Boolean(body.fileIds?.length),
+      has_attachments: Boolean(body.files?.some(({ isInline }) => !isInline)),
       date,
       sorted_at: date,
       snoozed_until: null,
@@ -209,13 +209,13 @@ export async function connectDemo() {
       spam_reason: null,
       unsubscribe: null
     } satisfies Omit<Email, keyof Models.Row | "user_id">);
-    for (const fileId of body.fileIds ?? []) {
+    for (const { id: fileId, name, type, isInline } of body.files ?? []) {
       const known = tables.attachments.find((row) => row.file_id === fileId);
       save("attachments", undefined, {
-        filename: known?.filename,
-        mime_type: known?.mime_type,
-        size: known?.size,
-        content_id: null,
+        filename: name,
+        mime_type: type,
+        size: known?.size ?? files.get(fileId)?.size ?? 0,
+        content_id: isInline ? fileId : null,
         email_id: id,
         file_id: fileId
       } satisfies Partial<Record<keyof Attachment, unknown>>);
@@ -223,22 +223,14 @@ export async function connectDemo() {
     return { saved: true };
   }
 
-  function upload(body: { id?: string; name: string; type: string; size: number; data: string }) {
+  function upload(body: { id?: string; size: number; data: string }) {
     const id = body.id ?? newId();
     const pieces = [...(uploads.get(id) ?? []), Uint8Array.from(atob(body.data), (char) => char.charCodeAt(0))];
     uploads.set(id, pieces);
     const isDone = pieces.reduce((sum, { length }) => sum + length, 0) >= body.size;
     if (isDone) {
       uploads.delete(id);
-      files.set(id, new Blob(pieces, { type: body.type }));
-      save("attachments", undefined, {
-        email_id: null,
-        file_id: id,
-        filename: body.name,
-        mime_type: body.type,
-        size: body.size,
-        content_id: null
-      });
+      files.set(id, new Blob(pieces));
     }
     return { id, isDone };
   }
@@ -246,38 +238,11 @@ export async function connectDemo() {
   function changeEmails({ ids, changes }: { ids: string[]; changes: EmailChanges & { label?: LabelChange } }) {
     const { label, ...values } = changes;
     for (const row of emails(ids)) {
-      Object.assign(row, values);
+      Object.assign(row, values, { $updatedAt: now() });
       if (!label) continue;
       const others = ((row.labels as string[] | null) ?? []).filter((id) => id !== label.id);
       row.labels = label.on ? [...others, label.id] : others;
     }
-  }
-
-  function applyFilter(id: string) {
-    const filter = find("filters", id);
-    if (!filter) return 0;
-    const found = tables.emails.filter(
-      (row) =>
-        row.folder === "inbox" &&
-        includes(row.from_address, filter.from_text ?? "") &&
-        includes((row.to_addresses as string[]).join(), filter.to_text ?? "") &&
-        includes(row.subject, filter.subject_text ?? "") &&
-        includes(row.text_body, filter.body_text ?? "") &&
-        (!filter.mailbox_id || includes(row.mailboxes, filter.mailbox_id)) &&
-        (!filter.has_file || row.has_attachments) &&
-        !(
-          filter.except_text &&
-          [row.from_address, row.subject, row.text_body].some((v) => includes(v, filter.except_text))
-        )
-    );
-    for (const row of found) {
-      if (filter.label_id) row.labels = [...new Set([...((row.labels as string[]) ?? []), filter.label_id])];
-      if (filter.star) row.is_starred = true;
-      if (filter.archive) row.folder = "archive";
-      if (filter.trash) row.folder = "trash";
-      if (filter.mark_read) row.is_read = true;
-    }
-    return found.length;
   }
 
   function setup({ address, takesRest }: { address: string; takesRest: boolean }) {
@@ -305,26 +270,6 @@ export async function connectDemo() {
     return config();
   }
 
-  function cancel({ id }: { id: string }) {
-    const row = find("emails", id)!;
-    remove("emails", (item) => item === row);
-    const { id: draftId } = save("drafts", newId(), {
-      kind: "new",
-      reply_to_id: null,
-      to: (row.to_addresses as string[]).join(", "),
-      cc: "",
-      bcc: "",
-      subject: row.subject,
-      body: row.text_body,
-      body_html: row.html_body,
-      scheduled_at: "",
-      mailbox_id: (row.mailboxes as string[])[0],
-      from_local: null,
-      attachments: "[]"
-    });
-    return { draftId };
-  }
-
   let vacation: Partial<Vacation> = {};
   const done = { cursor: null, changed: 0 };
   const routes: Record<string, (body: never) => unknown> = {
@@ -336,9 +281,8 @@ export async function connectDemo() {
       return { isDone: true };
     },
     "POST /send": send,
-    "POST /cancel": cancel,
-    "PUT /drafts": ({ id, attachments, ...draft }: { id: string; attachments: DraftAttachment[] }) =>
-      save("drafts", id, { ...draft, attachments: JSON.stringify(attachments) }),
+    "POST /cancel": ({ id }: { id: string }) => remove("emails", (row) => row.$id === id),
+    "PUT /drafts": ({ id, ...draft }: { id: string }) => save("drafts", id, draft),
     "POST /drafts/delete": ({ id }: { id: string }) => remove("drafts", (row) => row.$id === id),
     "POST /files": upload,
     "POST /files/delete": () => undefined,
@@ -362,9 +306,8 @@ export async function connectDemo() {
         trash: input.trash,
         mark_read: input.markRead
       }),
-    "POST /filters/apply": ({ id }: { id: string }) => ({ cursor: null, changed: applyFilter(id) }),
     "POST /filters/delete": ({ id }: { id: string }) => remove("filters", (row) => row.$id === id),
-    "PUT /templates": ({ id, ...template }: { id?: string }) => save("templates", id, template),
+    "PUT /templates": ({ id, ...template }: { id: string }) => save("templates", id, template),
     "POST /templates/delete": ({ id }: { id: string }) => remove("templates", (row) => row.$id === id),
     "GET /vacation": () => vacation,
     "PUT /vacation": (input: Vacation) => (vacation = input),
@@ -447,8 +390,8 @@ export async function connectDemo() {
     const mail = arriving.shift()?.();
     if (!mail) return;
     tables.emails.push(mail as unknown as Row);
-    for (const listener of listeners.get("databases.mail.tables.emails.rows") ?? []) {
-      listener({ events: ["databases.mail.tables.emails.rows.create"], payload: mail });
+    for (const listener of listeners.get(`databases.${databaseId}.tables.emails.rows`) ?? []) {
+      listener({ events: [`databases.${databaseId}.tables.emails.rows.create`], payload: mail });
     }
     report();
   });

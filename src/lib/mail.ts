@@ -3,7 +3,12 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { SearchFilters } from "./search";
 import { Query, type Models } from "appwrite";
 import { callApi, db } from "./appwrite";
+import { sealFile, createFileKey } from "../../functions/src/seal";
+import { deleteDraft, newDraftId, saveDraft } from "./drafts";
+import { rememberFile } from "./files";
 import { parseAddress } from "./format";
+import { changeStored, readStored, removeStored, startMailStore, toSearchable } from "./mail-store";
+import { getOwner, openAttachment, openEmail, openSummary } from "./open-rows";
 import { databaseId } from "./place";
 
 export type EmailSummary = Models.Row & {
@@ -23,6 +28,8 @@ export type EmailSummary = Models.Row & {
   labels: string[] | null;
   mailboxes: string[] | null;
   delivery: "delivered" | "delayed" | "failed" | null;
+  /** Encrypted for a key that this browser can't open */
+  isLocked?: boolean;
 };
 
 export type Email = EmailSummary & {
@@ -79,7 +86,10 @@ const summaryColumns = [
   "scheduled_at",
   "labels",
   "mailboxes",
-  "delivery"
+  "delivery",
+  "sealed_key",
+  "key_id",
+  "sealed_head"
 ];
 
 const inMailbox = (mailboxId: string) => (mailboxId ? [Query.contains("mailboxes", [mailboxId])] : []);
@@ -95,23 +105,13 @@ async function listSummaries(userId: string, queries: string[], limit: number, o
     queries: [Query.equal("user_id", userId), ...queries, Query.select(summaryColumns), ...order, Query.limit(limit)],
     total: false
   });
-  return rows;
+  return Promise.all(rows.map(openSummary));
 }
 
+/** Subjects are encrypted, so look at the newest ones here */
 export async function hasReceived(userId: string, subject: string) {
-  const { rows } = await db.listRows({
-    databaseId,
-    tableId: "emails",
-    queries: [
-      Query.equal("user_id", userId),
-      Query.equal("subject", subject),
-      Query.notEqual("folder", "sent"),
-      Query.select(["$id"]),
-      Query.limit(1)
-    ],
-    total: false
-  });
-  return rows.length > 0;
+  const mails = await listSummaries(userId, [Query.notEqual("folder", "sent")], 20);
+  return mails.some((mail) => mail.subject === subject);
 }
 
 export function listFolder(userId: string, folder: string, mailboxId: string, limit: number) {
@@ -145,33 +145,38 @@ export function listLabeled(userId: string, labelId: string, mailboxId: string, 
   );
 }
 
-export function searchEmails(userId: string, filters: SearchFilters, keepThreadId: string | null, limit: number) {
-  const { text, from, to, after, before, hasFile, isUnread, mailboxId } = filters;
-  const queries = text
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 8)
-    .map((word) =>
-      Query.or(
-        ["subject", "from_address", "recipients", "text_body", "search_text", "snippet"].map((column) =>
-          Query.contains(column, word)
-        )
-      )
-    );
-  if (from) queries.push(Query.contains("from_address", from));
-  if (to) queries.push(Query.contains("recipients", to));
-  if (after) queries.push(Query.greaterThanEqual("date", new Date(`${after}T00:00`).toISOString()));
-  if (before) {
-    const end = new Date(`${before}T00:00`);
-    end.setDate(end.getDate() + 1);
-    queries.push(Query.lessThan("date", end.toISOString()));
-  }
-  if (hasFile) queries.push(Query.equal("has_attachments", true));
-  if (isUnread) {
-    const unread = Query.equal("is_read", false);
-    queries.push(keepThreadId ? Query.or([unread, Query.equal("thread_id", keepThreadId)]) : unread);
-  }
-  return listSummaries(userId, [...queries, ...inMailbox(mailboxId), Query.notEqual("folder", "spam")], limit);
+/** Looks through the mail in this browser, because the server can't read it */
+export async function searchEmails(
+  userId: string,
+  filters: SearchFilters,
+  keepThreadId: string | null,
+  limit: number
+): Promise<EmailSummary[]> {
+  void startMailStore(userId).catch(() => undefined);
+  const { hasFile, isUnread, mailboxId } = filters;
+  const words = toSearchable(filters.text).split(/\s+/).filter(Boolean).slice(0, 8);
+  const [from, to] = [filters.from, filters.to].map(toSearchable);
+  const after = filters.after && new Date(`${filters.after}T00:00`).getTime();
+  const before = filters.before && new Date(`${filters.before}T00:00`);
+  if (before) before.setDate(before.getDate() + 1);
+
+  const found = (await readStored()).filter((mail) => {
+    if (mail.folder === "spam" || mail.isLocked) return false;
+    if (hasFile && !mail.has_attachments) return false;
+    if (isUnread && mail.is_read && mail.thread_id !== keepThreadId) return false;
+    if (mailboxId && !mail.mailboxes?.includes(mailboxId)) return false;
+    if (after && Date.parse(mail.date) < after) return false;
+    if (before && Date.parse(mail.date) >= before.getTime()) return false;
+    const sender = toSearchable(mail.from_address);
+    const people = toSearchable(mail.recipients ?? [mail.to_addresses, mail.cc_addresses].flat().join(", "));
+    if (!sender.includes(from) || !people.includes(to)) return false;
+    if (!words.length) return true;
+    const head = toSearchable(`${mail.subject ?? ""}\n${mail.snippet ?? ""}`);
+    return words.every((word) => [head, sender, people, mail.words].some((text) => text.includes(word)));
+  });
+  return found
+    .sort((a, b) => Date.parse(b.sorted_at) - Date.parse(a.sorted_at))
+    .slice(0, limit) as unknown as EmailSummary[];
 }
 
 export async function listRecentPeople(userId: string) {
@@ -190,8 +195,8 @@ export async function listRecentPeople(userId: string) {
   return [...contacts.values()];
 }
 
-export function getEmail(id: string) {
-  return db.getRow<Email>({ databaseId, tableId: "emails", rowId: id });
+export async function getEmail(id: string) {
+  return openEmail(await db.getRow<Email>({ databaseId, tableId: "emails", rowId: id }));
 }
 
 export async function listThread(userId: string, threadId: string) {
@@ -206,7 +211,7 @@ export async function listThread(userId: string, threadId: string) {
     ],
     total: false
   });
-  return rows.reverse();
+  return Promise.all(rows.reverse().map(openEmail));
 }
 
 export async function listAttachments(emailIds: string[]) {
@@ -216,7 +221,7 @@ export async function listAttachments(emailIds: string[]) {
     queries: [Query.equal("email_id", emailIds), Query.limit(500)],
     total: false
   });
-  return rows;
+  return Promise.all(rows.map(openAttachment));
 }
 
 export async function countSidebar(userId: string) {
@@ -250,6 +255,7 @@ export async function updateEmails(ids: string[], changes: EmailChanges) {
   for (let i = 0; i < ids.length; i += 100) {
     await callApi("PATCH", "/emails", { ids: ids.slice(i, i + 100), changes });
   }
+  changeStored(ids, () => changes);
 }
 
 export function refreshMails(queryClient: QueryClient) {
@@ -262,19 +268,27 @@ export function refreshAfterDeleting(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: ["usage"] });
 }
 
-export const deleteForever = (ids: string[]) => callApi("POST", "/emails/delete", { ids });
+export async function deleteForever(ids: string[]) {
+  await callApi("POST", "/emails/delete", { ids });
+  removeStored(({ $id }) => ids.includes($id));
+}
 
 export async function emptyFolder(folder: "trash" | "spam") {
   for (;;) {
     const { isDone } = await callApi<{ isDone: boolean }>("POST", "/emails/delete", { folder });
-    if (isDone) return;
+    if (isDone) break;
   }
+  removeStored((mail) => mail.folder === folder);
 }
 
 export async function labelEmails(ids: string[], id: string, on: boolean) {
   for (let i = 0; i < ids.length; i += 100) {
     await callApi("PATCH", "/emails", { ids: ids.slice(i, i + 100), changes: { label: { id, on } } });
   }
+  changeStored(ids, ({ labels }) => {
+    const others = (labels ?? []).filter((label) => label !== id);
+    return { labels: on ? [...others, id] : others };
+  });
 }
 
 const UPLOAD_PIECE = 5 * 1024 * 1024;
@@ -287,21 +301,25 @@ const toBase64 = (blob: Blob) =>
     reader.readAsDataURL(blob);
   });
 
+/** Encrypts the file first. Its key is kept with the draft or the email that uses it */
 export async function uploadAttachment(file: File) {
   let id: string | undefined;
+  const key = createFileKey();
+  const sealed = new Blob([await sealFile(key, new Uint8Array(await file.arrayBuffer()))]);
+  const { size } = sealed;
   for (let index = 0; ; index++) {
     const start = index * UPLOAD_PIECE;
-    const data = await toBase64(file.slice(start, start + UPLOAD_PIECE));
-    const { name, type, size } = file;
+    const data = await toBase64(sealed.slice(start, start + UPLOAD_PIECE));
     const result = await callApi<{ id: string; isDone: boolean }>("POST", "/files", {
       id,
-      name,
-      type,
       size,
       index,
       data
     });
-    if (result.isDone) return result.id;
+    if (result.isDone) {
+      rememberFile(result.id, { key, type: file.type });
+      return result.id;
+    }
     id = result.id;
   }
 }
@@ -309,7 +327,48 @@ export async function uploadAttachment(file: File) {
 export const pendingSchedule = (mail: EmailSummary) =>
   mail.scheduled_at && Date.parse(mail.scheduled_at) > Date.now() ? mail.scheduled_at : null;
 
-export const cancelScheduled = (id: string) => callApi<{ draftId: string }>("POST", "/cancel", { id });
+/** Makes a draft first, so that the text is never lost */
+export async function cancelScheduled(id: string) {
+  const email = await getEmail(id);
+  const parent = email.in_reply_to ? await findByMessageId(email.in_reply_to) : null;
+  const draftId = newDraftId();
+  await saveDraft(draftId, {
+    kind: parent ? "reply" : "new",
+    replyToId: parent?.$id ?? null,
+    to: email.to_addresses.join(", "),
+    cc: email.cc_addresses.join(", "),
+    bcc: (email.bcc_addresses ?? []).join(", "),
+    subject: email.subject ?? "",
+    body: email.text_body ?? "",
+    bodyHtml: email.html_body ?? "",
+    scheduledAt: "",
+    mailboxId: email.mailboxes?.[0] ?? "",
+    fromLocal: parseAddress(email.from_address).address.split("@")[0],
+    attachments: []
+  });
+  try {
+    await callApi("POST", "/cancel", { id });
+  } catch (error) {
+    await deleteDraft(draftId).catch(() => undefined);
+    throw error;
+  }
+  return { draftId };
+}
+
+async function findByMessageId(messageId: string) {
+  const { rows } = await db.listRows({
+    databaseId,
+    tableId: "emails",
+    queries: [
+      Query.equal("user_id", getOwner()),
+      Query.equal("message_id", messageId),
+      Query.select(["$id"]),
+      Query.limit(1)
+    ],
+    total: false
+  });
+  return rows[0] ?? null;
+}
 
 export const getUsage = () => callApi<{ used: number; limit: number }>("GET", "/usage");
 

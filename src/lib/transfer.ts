@@ -1,7 +1,10 @@
 // Moves mail in from a file and out to one. It keeps running while the user looks at other pages.
 import { AppwriteException, Query } from "appwrite";
 import { callApi, db, UserError } from "./appwrite";
-import { loadFile, saveBlob } from "./files";
+import { makeStableId, sealEmail, sealFileInfo } from "../../functions/src/parts";
+import { fileInfo, loadFile, saveBlob } from "./files";
+import { getCurrentKey } from "./keys";
+import { openEmail } from "./open-rows";
 import { t } from "./i18n";
 import { labelColors, listLabels, saveLabel } from "./labels";
 import { listAttachments, pendingSchedule, uploadAttachment, type Email } from "./mail";
@@ -121,6 +124,40 @@ function limitBody(mail: ParsedMail) {
   }
 }
 
+type UploadedFile = { fileId: string | null; filename: string; type: string; contentId: string | null; size: number };
+
+/** The server gets only what it needs to sort the email */
+async function sealMail(
+  userId: string,
+  { subject, text, html, ...rest }: Omit<ParsedMail, "gmailLabels" | "files">,
+  files: UploadedFile[]
+) {
+  const key = getCurrentKey();
+  const { messageId, from, to, date } = rest;
+  // The server gives the email the same ID, which is part of the encryption
+  const isUsable = /^<[^<>\s]{1,996}>$/.test(messageId);
+  const digest = await makeStableId(from, to, subject, date, text.slice(0, 1000));
+  const rowId = await makeStableId(userId, "imported", isUsable ? messageId : digest);
+  return {
+    ...rest,
+    digest,
+    ...(await sealEmail(key, userId, rowId, { subject: subject.slice(0, 16_000), text, html })),
+    hasFile: files.some(({ contentId }) => !contentId),
+    files: await Promise.all(
+      files.map(async ({ fileId, size, filename, type, contentId }, index) => ({
+        fileId,
+        size,
+        ...(await sealFileInfo(key, userId, await makeStableId(rowId, index), {
+          filename: filename.slice(0, 200) || "attachment",
+          type: type || "application/octet-stream",
+          contentId,
+          fileKey: fileId && fileInfo(fileId).key
+        }))
+      }))
+    )
+  };
+}
+
 async function* readFiles(files: File[]) {
   const total = files.reduce((sum, { size }) => sum + size, 0) || 1;
   let before = 0;
@@ -151,7 +188,7 @@ export const importMail = (userId: string, domains: string[], files: File[], onD
       const fresh = batch.filter(({ messageId }) => !messageId || !known.has(messageId));
       const emails: unknown[] = [];
       for (const { gmailLabels, files: attached, ...mail } of fresh) {
-        const files = [];
+        const files: UploadedFile[] = [];
         for (const { filename, type, contentId, data } of attached) {
           const file = new File([data], filename, { type });
           const canStore = file.size > 0 && file.size <= MAX_FILE;
@@ -161,7 +198,7 @@ export const importMail = (userId: string, domains: string[], files: File[], onD
         const { labels, ...place } = sortMail(gmailLabels ?? [], mail.from, domains);
         const labelIds = [];
         for (const name of labels) labelIds.push(await findLabel(signal, name));
-        emails.push({ ...mail, ...place, files, labels: labelIds.filter(Boolean) });
+        emails.push({ ...(await sealMail(userId, mail, files)), ...place, labels: labelIds.filter(Boolean) });
       }
       const { added } = emails.length
         ? await patiently(signal, () => callApi<{ added: boolean[] }>("POST", "/emails/import", { emails }))
@@ -216,7 +253,9 @@ export const exportMail = (userId: string) =>
           queries: [Query.equal("user_id", userId), Query.orderAsc("$id"), Query.limit(25), ...after]
         })
       );
-      const mails = rows.filter((mail) => placeOf[mail.folder] && !pendingSchedule(mail));
+      const mails = (await Promise.all(rows.map(openEmail))).filter(
+        (mail) => placeOf[mail.folder] && !pendingSchedule(mail) && !mail.isLocked
+      );
       const attachments = mails.length
         ? await patiently(signal, () => listAttachments(mails.map(({ $id }) => $id)))
         : [];

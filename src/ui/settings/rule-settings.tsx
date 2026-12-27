@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toErrorMessage } from "../../lib/appwrite";
+import { useAuth } from "../../lib/auth-context";
 import {
   applyFilter,
   deleteFilter,
@@ -214,10 +215,11 @@ function FilterForm({ filter, onClose }: { filter: Filter | null; onClose: () =>
       markRead: filter?.mark_read ?? false
     }
   });
+  const { user } = useAuth();
   const save = useMutation({
     mutationFn: async (values: FilterInput) => {
       const { id } = await saveFilter({ ...values, id: filter?.$id });
-      return isForExisting ? applyFilter(id) : null;
+      return isForExisting ? applyFilter(user!.id, id) : null;
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["filters"] }),
     onSuccess: (changed) => {

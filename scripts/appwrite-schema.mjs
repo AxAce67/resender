@@ -205,6 +205,8 @@ const tables = [
       text("subject"),
       mediumtext("body"),
       mediumtext("body_html"),
+      // IDs of the files that the text uses, for the daily cleanup
+      text("attachments"),
       ...sealed("body"),
       { method: "createIntegerColumn", key: "size", required: false, min: 0 }
     ],

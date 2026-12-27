@@ -15,8 +15,7 @@ type OutgoingMail = {
   mailboxId: string;
   fromLocal: string;
   replyToId: string | null;
-  fileIds: string[];
-  inlineFileIds: string[];
+  files: Array<{ id: string; name: string; type: string; key: string | null; isInline: boolean }>;
   scheduledAt?: string;
 };
 

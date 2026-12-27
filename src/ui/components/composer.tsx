@@ -28,7 +28,7 @@ import { findMailbox, isOwnAddress, senderAddress, type Mailbox } from "../../li
 import { notify } from "../../lib/notify";
 import { cancelSend, isSending, queueSend } from "../../lib/outbox";
 import { useResendConfig } from "../../lib/use-resend-config";
-import { rememberImage } from "../../lib/files";
+import { fileInfo, rememberImage } from "../../lib/files";
 import { closeAddresses, splitAddresses } from "../../lib/format";
 import { toEmailHtml } from "../../lib/rich-text";
 import { AddressInput } from "./address-input";
@@ -190,6 +190,7 @@ export function Composer({ draftId, emailId, mode, mailboxId, to, isInline = fal
       const unsaved = takeUnsavedDraft(draftId);
       if (unsaved) return { ...unsaved, isUnsaved: true };
       const saved = await getDraft(draftId);
+      if (saved?.isLocked) throw new UserError(t.keys.lockedText);
       const { mailboxes } = config!;
       const pick = (id?: string | null) => mailboxes.find((mailbox) => mailbox.id === id) ?? mailboxes[0];
       if (saved) return { ...saved, mailboxId: pick(saved.mailboxId).id };
@@ -420,8 +421,12 @@ function ComposeForm({ draftId, userId, loginLocal, mailboxes, initial, isInline
         mailboxId: mailbox.id,
         fromLocal: draft.fromLocal || defaultLocal,
         replyToId: draft.replyToId,
-        fileIds: sent.filter(({ isInline }) => !isInline).map(({ fileId }) => fileId),
-        inlineFileIds: sent.filter(({ isInline }) => isInline).map(({ fileId }) => fileId),
+        files: sent.map(({ fileId: id, filename: name, isInline = false }) => ({
+          id,
+          name,
+          isInline,
+          ...fileInfo(id)
+        })),
         scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : undefined
       },
       reopen: () => navigate(`/compose?${new URLSearchParams({ draft: draftId })}`),

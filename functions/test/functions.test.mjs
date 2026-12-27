@@ -3,6 +3,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { en } from "../src/locales/en.js";
 import * as seal from "../src/seal.js";
+import { matchesFilter } from "../src/matching.js";
+import { makeStableId, sealContent, sealEmail, sealFileInfo } from "../src/parts.js";
 import { ja } from "../src/locales/ja.js";
 import assert from "node:assert/strict";
 import { createHmac, randomBytes } from "node:crypto";
@@ -128,6 +130,34 @@ const list = async (tableId, userId, ...queries) =>
   (await db.listRows({ databaseId, tableId, queries: [Query.equal("user_id", userId), Query.limit(100), ...queries] }))
     .rows;
 
+const keys = new Map();
+async function giveKey(userId) {
+  const { publicKey, privateKey } = await seal.createKeyPair();
+  const id = ID.unique();
+  const saved = await call(userId, "PUT /keys", { id, publicKey, byPassword: "eA==", byRecovery: "eA==" });
+  assert.equal(saved.status, 200, saved.errors.join());
+  keys.set(userId, { id, publicKey, privateKey: await seal.importPrivateKey(privateKey) });
+}
+/** Like list, with what the browser would open. Nothing readable may be left in the row itself */
+async function listOpen(tableId, userId, ...queries) {
+  const rows = await list(tableId, userId, ...queries);
+  return Promise.all(
+    rows.map(async (row) => {
+      if (!row.sealed_key) return row;
+      for (const name of ["subject", "snippet", "text_body", "html_body", "search_text", "content_id", "body"]) {
+        assert.equal(row[name] ?? null, null, name);
+      }
+      const { id, privateKey } = keys.get(userId);
+      assert.equal(row.key_id, id);
+      const open = await seal.openRow(privateKey, seal.rowContext(tableId, userId, row.$id), row);
+      if (tableId !== "emails") return { ...row, ...(await open(row.sealed_head ? "head" : "body")) };
+      const { text, search } = await open("words");
+      const html_body = row.sealed_body ? await open("body") : null;
+      return { ...row, ...(await open("head")), text_body: text, search_text: search, html_body };
+    })
+  );
+}
+
 before(async () => {
   [alice, bob] = await Promise.all(
     ["alice", "bob"].map(async (name) => {
@@ -137,6 +167,7 @@ before(async () => {
       return userId;
     })
   );
+  await Promise.all([alice, bob].map(giveKey));
 });
 
 after(async () => {
@@ -148,7 +179,7 @@ after(async () => {
     for (const email of await list("emails", userId)) {
       await db.deleteRow({ databaseId, tableId: "emails", rowId: email.$id });
     }
-    for (const tableId of ["labels", "filters", "deliveries", "push_subscriptions", "templates", "uploads"]) {
+    for (const tableId of ["labels", "filters", "deliveries", "push_subscriptions", "templates", "uploads", "keys"]) {
       for (const row of await list(tableId, userId)) await db.deleteRow({ databaseId, tableId, rowId: row.$id });
     }
     for (const sender of await list("senders", userId)) {
@@ -554,19 +585,21 @@ test("receiving", async (t) => {
     const first = await webhook("in-1");
     assert.equal(first.status, 200, first.errors.join());
     assert.equal((await webhook("in-1")).data.duplicate, true);
-    const [email, ...rest] = await list("emails", alice);
+    const [email, ...rest] = await listOpen("emails", alice);
     assert.equal(rest.length, 0);
     assert.equal(email.snippet, "HTML&だけ");
     assert.equal(email.thread_id, email.$id);
     assert.equal(email.has_attachments, true);
     assert.deepEqual(email.$permissions, [Permission.read(Role.user(alice))]);
-    const [attachment] = await list("attachments", alice);
-    const content = await storage.getFileDownload({ bucketId, fileId: attachment.file_id });
-    assert.equal(Buffer.from(content).toString(), "hello");
+    const [attachment] = await listOpen("attachments", alice);
+    const stored = Buffer.from(await storage.getFileDownload({ bucketId, fileId: attachment.file_id }));
+    assert.ok(!stored.includes("hello"));
+    assert.equal(Buffer.from(await seal.openFile(attachment.fileKey, stored)).toString(), "hello");
+    assert.equal((await storage.getFile({ bucketId, fileId: attachment.file_id })).name, "file");
     assert.equal(attachment.filename, "メモ.txt");
   });
   await t.test("keeps where to reply, makes HTML-only text searchable, and survives overlong values", async () => {
-    const [plain] = await list("emails", alice);
+    const [plain] = await listOpen("emails", alice);
     assert.deepEqual([plain.reply_to, plain.search_text], [[], "HTML&だけ"]);
     const long = "x".repeat(1200);
     resendMock.set("GET /emails/receiving/long", [
@@ -588,7 +621,9 @@ test("receiving", async (t) => {
     ]);
     const result = await webhook("long");
     assert.equal(result.status, 200, result.errors.join());
-    const [email] = await list("emails", alice, Query.contains("search_text", "needle"));
+    const [email] = await listOpen("emails", alice, Query.equal("resend_id", "long"));
+    assert.match(email.search_text, /needle/);
+    assert.equal(email.subject.length, 16_000);
     assert.deepEqual(email.reply_to, ["Support <support@example.org>"]);
     assert.deepEqual(email.to_addresses, ["me@mail.example.com"]);
     assert.deepEqual([email.message_id, email.references], [null, ["<ok@x>"]]);
@@ -616,13 +651,24 @@ test("sending", async (t) => {
     assert.equal((await list("emails", alice, Query.equal("folder", "sent"))).length, 0);
   });
 
-  const fileId = ID.unique();
-  await storage.createFile({
-    bucketId,
-    fileId,
-    file: InputFile.fromBuffer(Buffer.from("file!"), "a.txt"),
-    permissions: [Permission.read(Role.user(alice))]
-  });
+  const fileKey = seal.createFileKey();
+  const store = async (bytes) => {
+    const id = ID.unique();
+    await storage.createFile({
+      bucketId,
+      fileId: id,
+      file: InputFile.fromBuffer(Buffer.from(bytes), "file"),
+      permissions: [Permission.read(Role.user(alice))]
+    });
+    return id;
+  };
+  const file = {
+    id: await store(await seal.sealFile(fileKey, Buffer.from("file!"))),
+    name: "メモ.txt",
+    type: "text/plain",
+    key: fileKey
+  };
+  const older = { id: await store("older"), name: "older.txt", type: "bad type", key: null };
 
   await t.test("rejects replying to another user's email and attaching another user's file", async () => {
     await call(bob, "PUT /config", { domain: "bob.example.com", apiKey: "re_bob" });
@@ -630,7 +676,10 @@ test("sending", async (t) => {
     const byBob = (extra) => call(bob, "POST /send", { ...message, mailboxId: bobs, requestId: "bob", ...extra });
     resendMock.set("POST /emails", [200, { id: "should-not-happen" }]);
     assert.equal((await byBob({ replyToId: original.$id })).status, 400);
-    assert.equal((await byBob({ fileIds: [fileId] })).status, 400);
+    assert.equal((await byBob({ files: [file] })).status, 400);
+    for (const bad of ["x", [null], [{ ...file, key: "short" }], [{ ...file, key: seal.createFileKey() }]]) {
+      assert.equal((await call(alice, "POST /send", { ...message, requestId: "f", files: bad })).status, 400);
+    }
     assert.match((await byBob({ mailboxId })).data.error, /受信箱が見つかりません/);
     assert.equal((await list("emails", bob)).length, 0);
   });
@@ -641,17 +690,29 @@ test("sending", async (t) => {
       ...message,
       requestId: "r1",
       replyToId: original.$id,
-      fileIds: [fileId]
+      files: [file, older]
     });
     assert.deepEqual(result.data, { saved: true }, result.errors.join());
     const { init } = calls.findLast((c) => c.key === "POST /emails");
     const sent = JSON.parse(init.body);
     assert.equal(sent.headers["In-Reply-To"], "<in-1@example.org>");
-    assert.equal(Buffer.from(sent.attachments[0].content, "base64").toString(), "file!");
+    assert.deepEqual(
+      sent.attachments.map((item) => [item.filename, item.content_type, atob(item.content)]),
+      [
+        ["メモ.txt", "text/plain", "file!"],
+        ["older.txt", "application/octet-stream", "older"]
+      ]
+    );
     assert.match(sent.from, /@mail\.example\.com$/);
     assert.ok(init.headers["Idempotency-Key"]);
-    const [row] = await list("emails", alice, Query.equal("folder", "sent"));
+    const [row] = await listOpen("emails", alice, Query.equal("folder", "sent"));
     assert.equal(row.thread_id, original.$id);
+    assert.deepEqual([row.subject, row.text_body, row.html_body], [message.subject, message.text, null]);
+    const kept = await listOpen("attachments", alice, Query.equal("email_id", row.$id));
+    assert.deepEqual(kept.map((item) => [item.filename, item.fileKey, item.size]).sort(), [
+      ["older.txt", null, 5],
+      ["メモ.txt", fileKey, 5]
+    ]);
   });
   await t.test("fills in Message-IDs on a schedule, however many emails were sent", async () => {
     const ids = Array.from({ length: 13 }, (_, i) => `bulk-${i}`);
@@ -1026,7 +1087,7 @@ test("unsubscribing", async (t) => {
   });
 });
 
-test("applying rules to existing mail, and permanent deletion", async (t) => {
+test("permanent deletion and pasted images", async (t) => {
   const make = (id, data) =>
     db.createRow({
       databaseId,
@@ -1042,33 +1103,6 @@ test("applying rules to existing mail, and permanent deletion", async (t) => {
         ...data
       }
     });
-  await t.test("affects only the inbox and archive, and changes nothing the second time", async () => {
-    const label = (await call(alice, "PUT /labels", { name: "あとから", color: "#3b62a8" })).data.id;
-    const filter = (await call(alice, "PUT /filters", { from: "@shop.example", labelId: label, archive: true })).data
-      .id;
-    await Promise.all([
-      make("ap-1"),
-      make("ap-2", { folder: "archive" }),
-      make("ap-3", { folder: "trash" }),
-      make("ap-4", { from_address: "x@y.example" })
-    ]);
-    assert.equal((await call(bob, "POST /filters/apply", { id: filter })).status, 404);
-    assert.deepEqual((await call(alice, "POST /filters/apply", { id: filter })).data, { cursor: null, changed: 2 });
-    assert.deepEqual((await call(alice, "POST /filters/apply", { id: filter })).data, { cursor: null, changed: 0 });
-    const rows = await list("emails", alice, Query.startsWith("resend_id", "ap-"), Query.orderAsc("resend_id"));
-    assert.deepEqual(
-      rows.map((row) => [row.folder, row.labels?.length ?? 0]),
-      [
-        ["archive", 1],
-        ["archive", 1],
-        ["trash", 0],
-        ["inbox", 0]
-      ]
-    );
-    await call(alice, "POST /labels/delete", { id: label });
-    await call(alice, "POST /filters/delete", { id: filter }).catch(() => undefined);
-    await removeAll("ap-");
-  });
   await t.test("deletes only from trash and keeps files used elsewhere", async () => {
     const [gone, shared] = await Promise.all(
       [1, 2].map((n) =>
@@ -1137,12 +1171,13 @@ test("applying rules to existing mail, and permanent deletion", async (t) => {
         requestId: ID.unique(),
         ...extra
       });
+    const image = { id: file.$id, name: "図.png", type: "image/png", key: null, isInline: true };
     const html = `<p><img src="cid:${file.$id}"></p>`;
     assert.equal(
-      (await send({ html, inlineFileIds: [file.$id], scheduledAt: new Date(Date.now() + 9e5).toISOString() })).status,
+      (await send({ html, files: [image], scheduledAt: new Date(Date.now() + 9e5).toISOString() })).status,
       400
     );
-    const result = await send({ html, inlineFileIds: [file.$id, "unused-id"] });
+    const result = await send({ html, files: [image, { ...image, id: "unused-id" }] });
     assert.deepEqual(result.data, { saved: true }, result.errors.join());
     const { attachments } = JSON.parse(calls.findLast((c) => c.key === "POST /emails").init.body);
     assert.deepEqual(
@@ -1151,7 +1186,7 @@ test("applying rules to existing mail, and permanent deletion", async (t) => {
     );
     const [row] = await list("emails", alice, Query.equal("resend_id", "im-1"));
     assert.equal(row.has_attachments, false);
-    assert.equal((await list("attachments", alice, Query.equal("email_id", row.$id)))[0].content_id, file.$id);
+    assert.equal((await listOpen("attachments", alice, Query.equal("email_id", row.$id)))[0].contentId, file.$id);
     await removeAll("im-");
   });
 });
@@ -1211,27 +1246,17 @@ test("sender names and canceling a schedule", async (t) => {
     assert.equal(lastSent().html, "<p><strong>本文</strong></p>");
     assert.equal(lastSent().from, "山田 アキ <info@mail.example.com>");
   });
-  await t.test("returns a canceled email to drafts, and only for its owner", async () => {
+  await t.test("cancels a scheduled email, and only for its owner", async () => {
     const [email] = await list("emails", alice, Query.equal("resend_id", "out-2"));
     await call(bob, "PUT /config", { domain: "bob.example.com", apiKey: "re_bob" });
     assert.equal((await call(bob, "POST /cancel", { id: email.$id })).status, 404);
     resendMock.set("POST /emails/out-2/cancel", [422, { message: "already sent" }]);
     assert.equal((await call(alice, "POST /cancel", { id: email.$id })).status, 400);
-    assert.equal((await list("drafts", alice)).length, 0);
+    assert.equal((await list("emails", alice, Query.equal("resend_id", "out-2"))).length, 1);
 
     resendMock.set("POST /emails/out-2/cancel", [200, { id: "out-2" }]);
     const result = await call(alice, "POST /cancel", { id: email.$id });
     assert.equal(result.status, 200, result.errors.join());
-    const [draft, ...rest] = await list("drafts", alice);
-    assert.equal(rest.length, 0);
-    assert.equal(draft.$id, result.data.draftId);
-    assert.deepEqual(
-      [draft.kind, draft.to, draft.cc, draft.body, draft.from_local, draft.mailbox_id],
-      ["reply", "carol@example.org", "dan@example.org", "本文", "info", box.id]
-    );
-    assert.equal(draft.body_html, "<p><strong>本文</strong></p>");
-    assert.ok(draft.reply_to_id);
-    assert.deepEqual(draft.$permissions, [Permission.read(Role.user(alice))]);
     assert.equal((await list("emails", alice, Query.equal("resend_id", "out-2"))).length, 0);
     const [plain] = await list("emails", alice, Query.equal("resend_id", "out-3"));
     assert.equal((await call(alice, "POST /cancel", { id: plain.$id })).status, 404);
@@ -1282,35 +1307,57 @@ test("importing emails", async () => {
   const send = (emails, userId = alice) => call(userId, "POST /emails/import", { emails });
   const box = await boxOf(alice);
   const own = `${box.local || "me"}@${box.domain}`;
-  const mail = (id, extra) => ({
-    messageId: `<${id}@old.example>`,
-    from: "Old <old@old.example>",
-    to: [own],
-    subject: id,
-    text: "本文",
-    date: "2020-02-03T04:05:06Z",
-    ...extra
-  });
+  const mail = async (id, { text = "本文", html = "", files = [], ...extra } = {}) => {
+    const messageId = extra.messageId ?? `<${id}@old.example>`;
+    const digest = "0123456789abcdef0123456789abcdef0123";
+    const rowId = await makeStableId(alice, "imported", messageId || digest);
+    return {
+      messageId,
+      digest,
+      from: "Old <old@old.example>",
+      to: [own],
+      date: "2020-02-03T04:05:06Z",
+      ...(await sealEmail(keys.get(alice), alice, rowId, { subject: id, text, html })),
+      files: await Promise.all(
+        files.map(async ({ fileId, size, ...info }, index) => {
+          const infoId = await makeStableId(rowId, index);
+          return { fileId, size, ...(await sealFileInfo(keys.get(alice), alice, infoId, info)) };
+        })
+      ),
+      ...extra
+    };
+  };
   assert.equal((await send([])).status, 400);
   assert.equal((await send([null])).status, 400);
-  assert.equal((await send(Array.from({ length: 21 }, () => mail("x")))).status, 400);
+  assert.equal((await send(Array(21).fill(await mail("x")))).status, 400);
 
-  const upload = { name: "a.txt", type: "text/plain", size: 3, index: 0, data: Buffer.from("abc").toString("base64") };
+  const tidy = await mail("x");
+  for (const bad of [{ sealed_head: undefined }, { sealed_words: "あ" }, { messageId: "", digest: "x" }]) {
+    assert.equal((await send([{ ...tidy, ...bad }])).status, 400, JSON.stringify(bad));
+  }
+  assert.equal((await send([{ ...tidy, key_id: "old" }])).status, 409);
+
+  const upload = { size: 3, index: 0, data: Buffer.from("abc").toString("base64") };
   const { id: fileId } = (await call(alice, "POST /files", upload)).data;
-  const file = { fileId, filename: "a.txt", type: "text/plain" };
-  assert.equal((await send([mail("stolen", { files: [file] })], bob)).status, 400);
+  const file = { fileId, filename: "a.txt", type: "text/plain", contentId: null, fileKey: "k" };
+  const stolen = await mail("stolen", { files: [file] });
+  for (const row of [stolen, ...stolen.files]) row.key_id = keys.get(bob).id;
+  assert.equal((await send([stolen], bob)).data.error, ja.attachmentNotFound);
 
   // The answers come before the email that they answer
   const answer = { inReplyTo: "<i-1@old.example>", references: ["<i-1@old.example>"] };
-  const { data } = await send([
-    mail("i-3", { ...answer, folder: "inbox", isRead: false, isStarred: true, labels: ["nobody"] }),
-    mail("i-2", { ...answer, from: own, to: ["old@old.example"], folder: "sent" }),
-    mail("i-1", { files: [file, { filename: "big.zip", size: 99_000_000 }] }),
-    mail("i-1"),
-    mail("no-id", { messageId: "", folder: "snoozed", date: "2999-01-01", text: "", html: "<p>配当</p>" })
-  ]);
+  const { data, errors } = await send(
+    await Promise.all([
+      mail("i-3", { ...answer, folder: "inbox", isRead: false, isStarred: true, labels: ["nobody"] }),
+      mail("i-2", { ...answer, from: own, to: ["old@old.example"], folder: "sent" }),
+      mail("i-1", { hasFile: true, files: [file, { ...file, fileId: null, filename: "big.zip", size: 99_000_000 }] }),
+      mail("i-1"),
+      mail("no-id", { messageId: "", folder: "snoozed", date: "2999-01-01", text: "", html: "<p>配当</p>" })
+    ])
+  );
+  assert.deepEqual(errors, []);
   assert.deepEqual(data.added, [true, true, true, false, true]);
-  const rows = new Map((await list("emails", alice, Query.isNull("resend_id"))).map((row) => [row.subject, row]));
+  const rows = new Map((await listOpen("emails", alice, Query.isNull("resend_id"))).map((row) => [row.subject, row]));
   const [first, second, third, last] = ["i-1", "i-2", "i-3", "no-id"].map((id) => rows.get(id));
   assert.equal(new Set([first, second, third].map((row) => row.thread_id)).size, 1);
   assert.deepEqual([first.folder, first.is_read, first.has_attachments], ["archive", true, true]);
@@ -1320,19 +1367,19 @@ test("importing emails", async () => {
   assert.deepEqual([last.folder, last.search_text], ["archive", "配当"]);
   assert.ok(Date.parse(last.date) <= Date.now());
   assert.deepEqual(first.$permissions, [Permission.read(Role.user(alice))]);
-  const files = await list("attachments", alice, Query.equal("email_id", first.$id), Query.orderDesc("size"));
+  const files = await listOpen("attachments", alice, Query.equal("email_id", first.$id), Query.orderDesc("size"));
   assert.deepEqual(
-    files.map(({ file_id, size }) => [file_id, size]),
+    files.map(({ file_id, size, filename }) => [file_id, size, filename]),
     [
-      [null, 99_000_000],
-      [fileId, 3]
+      [null, 99_000_000, "big.zip"],
+      [fileId, 3, "a.txt"]
     ]
   );
 
   await call(alice, "POST /mailboxes/assign", {});
-  const [sent] = await list("emails", alice, Query.equal("subject", "i-2"));
+  const sent = (await listOpen("emails", alice, Query.equal("folder", "sent"))).find((row) => row.subject === "i-2");
   assert.deepEqual(sent.mailboxes, [box.id]);
-  assert.deepEqual((await send([mail("i-2")])).data.added, [false]);
+  assert.deepEqual((await send([await mail("i-2")])).data.added, [false]);
   const ids = [...rows.values()].map(({ $id }) => $id);
   await call(alice, "PATCH /emails", { ids, changes: { folder: "trash" } });
   assert.equal((await call(alice, "POST /emails/delete", { ids })).status, 200);
@@ -1534,7 +1581,7 @@ test("labels and rules", async (t) => {
     const spam = await receive("f-3", { authentication: { dmarc: "fail" } });
     assert.deepEqual([spam.folder, spam.is_read, spam.labels], ["spam", false, []]);
   });
-  await t.test("combines body, exclusion, mailbox and attachment conditions, also for existing mail", async () => {
+  await t.test("combines body, exclusion, mailbox and attachment conditions", async () => {
     const put = async (body) => (await call(alice, "PUT /filters", { from: "@rules.example", ...body })).data;
     assert.equal((await call(alice, "PUT /filters", { except: "a", star: true })).status, 400);
     assert.match((await put({ mailboxId: "nobody", star: true })).error, /受信箱が見つかりません/);
@@ -1565,15 +1612,6 @@ test("labels and rules", async (t) => {
     assert.deepEqual([filter.archive, filter.trash], [false, true]);
 
     const target = (row) => ({ databaseId, tableId: "emails", rowId: row.$id });
-    await Promise.all(
-      rows.map((row) => db.updateRow({ ...target(row), data: { folder: "inbox", is_starred: false } }))
-    );
-    await db.updateRow({ ...target(rows[3]), data: { has_attachments: true } });
-    const changed = [];
-    for (const id of ids) changed.push((await call(alice, "POST /filters/apply", { id })).data.changed);
-    assert.deepEqual(changed, [1, 1, 1]);
-    const after = await Promise.all(rows.map((row) => db.getRow(target(row))));
-    assert.deepEqual(after.map(state), [...expected.slice(0, 3), ["inbox", false, true]]);
     await Promise.all(rows.map((row) => db.deleteRow(target(row))));
     for (const id of ids) await call(alice, "POST /filters/delete", { id });
   });
@@ -1908,8 +1946,6 @@ test("storage, cleanup and account deletion", async (t) => {
     await add("drafts", { attachments: JSON.stringify([{ fileId: others.$id }]) });
     await add("labels", { name: "a", color: "#112233" });
     const { data } = await call(userId, "POST /files", {
-      name: "a.txt",
-      type: "text/plain",
       size: 3,
       index: 0,
       data: btoa("abc")
@@ -1961,14 +1997,13 @@ test("storage, cleanup and account deletion", async (t) => {
 test("everything the browser saves goes through the limit", async (t) => {
   const dave = await makeUser("dave");
   const { userId } = dave;
+  await giveKey(userId);
   const MB = 1024 * 1024;
   const limit = (bytes) => (process.env.STORAGE_LIMIT_MB = String(bytes / MB));
   const used = async () => (await call(userId, "GET /usage")).data.used;
   const piece = (size, index, id, data = Buffer.alloc(Math.min(5 * MB, size - index * 5 * MB), 65 + index)) =>
     call(userId, "POST /files", {
       id,
-      name: "大きい.bin",
-      type: "application/pdf",
       size,
       index,
       data: data.toString("base64")
@@ -1979,7 +2014,7 @@ test("everything the browser saves goes through the limit", async (t) => {
       await storage.deleteFile({ bucketId, fileId: $id }).catch(() => {});
       await db.deleteRow({ databaseId, tableId: "uploads", rowId: $id });
     }
-    for (const tableId of ["drafts", "templates", "attachments", "emails"]) {
+    for (const tableId of ["drafts", "templates", "attachments", "emails", "keys"]) {
       for (const row of await list(tableId, userId)) await db.deleteRow({ databaseId, tableId, rowId: row.$id });
     }
     await users.delete({ userId });
@@ -1992,8 +2027,7 @@ test("everything the browser saves goes through the limit", async (t) => {
     const { id } = first.data;
     assert.equal(await used(), size);
     assert.equal(
-      (await call(bob, "POST /files", { id, name: "x", size, index: 1, data: Buffer.alloc(5 * MB).toString("base64") }))
-        .status,
+      (await call(bob, "POST /files", { id, size, index: 1, data: Buffer.alloc(5 * MB).toString("base64") })).status,
       400
     );
     assert.equal((await piece(size, 1, id)).data.isDone, false);
@@ -2002,7 +2036,7 @@ test("everything the browser saves goes through the limit", async (t) => {
     const file = await storage.getFile({ bucketId, fileId: id });
     assert.deepEqual(
       [file.name, file.sizeOriginal, file.$permissions],
-      ["大きい.bin", size, [Permission.read(Role.user(userId))]]
+      ["file", size, [Permission.read(Role.user(userId))]]
     );
     const content = Buffer.from(await storage.getFileDownload({ bucketId, fileId: id }));
     assert.deepEqual([content[0], content[5 * MB], content[10 * MB], content.length], [65, 66, 67, size]);
@@ -2039,17 +2073,25 @@ test("everything the browser saves goes through the limit", async (t) => {
 
   await t.test("a full mailbox can still finish a draft, but not without end", async () => {
     limit(100);
-    const save = (id, body, by = userId) => call(by, "PUT /drafts", { id, kind: "new", body, attachments: [] });
+    const save = async (id, body, by = userId, extra = {}) =>
+      call(by, "PUT /drafts", { id, ...(await sealContent(keys.get(by), "drafts", by, id, { body })), ...extra });
     const id = ID.unique();
     const saved = await save(id, "あ".repeat(100));
     assert.equal(saved.status, 200, saved.errors.join());
-    const row = await db.getRow({ databaseId, tableId: "drafts", rowId: id });
+    const [row] = await listOpen("drafts", userId);
     assert.deepEqual([row.user_id, row.$permissions], [userId, [Permission.read(Role.user(userId))]]);
-    assert.ok(row.size >= 300);
+    assert.equal(row.body, "あ".repeat(100));
+    assert.ok(row.size >= 100);
+    const files = ["f1", "f2"];
+    assert.equal((await save(id, "あ", userId, { files })).status, 200);
+    assert.equal((await list("drafts", userId))[0].attachments, JSON.stringify(files));
+    assert.equal((await save(id, "x", userId, { files: "x" })).status, 400);
+    assert.equal((await save(id, "x", userId, { key_id: "old" })).data.error, ja.keysChanged);
     assert.equal((await save(id, "x", bob)).status, 404);
-    assert.equal((await save(ID.unique(), "x".repeat(2_000_001))).status, 400);
+    assert.equal((await save(ID.unique(), "", userId, { sealed_body: "A".repeat(8 * MB + 4) })).status, 400);
+    assert.equal((await save(id, "長い".repeat(100))).status, 200);
     limit(1 - 10 * MB);
-    assert.equal((await save(id, "x".repeat(1000))).data.error, ja.storageFull);
+    assert.equal((await save(id, randomBytes(1000).toString("hex"))).data.error, ja.storageFull);
     assert.equal((await save(id, "短い")).status, 200);
     await call(bob, "POST /drafts/delete", { id });
     assert.equal((await list("drafts", userId)).length, 1);
@@ -2059,14 +2101,18 @@ test("everything the browser saves goes through the limit", async (t) => {
   });
 
   await t.test("templates are saved, changed and deleted by their owner only", async () => {
-    const input = { name: "お礼", subject: "s", body: "b", body_html: null };
-    const { data, errors } = await call(userId, "PUT /templates", input);
+    const id = ID.unique();
+    const make = async (name, by = userId) => ({
+      id,
+      ...(await sealContent(keys.get(by), "templates", by, id, { name }))
+    });
+    const { data, errors } = await call(userId, "PUT /templates", await make("お礼"));
     assert.ok(data.id, errors.join());
-    assert.equal((await call(bob, "PUT /templates", { ...input, id: data.id })).status, 404);
-    assert.equal((await call(userId, "PUT /templates", { ...input, id: data.id, name: "新" })).status, 200);
+    assert.equal((await call(bob, "PUT /templates", await make("お礼", bob))).status, 404);
+    assert.equal((await call(userId, "PUT /templates", await make("新"))).status, 200);
     await call(bob, "POST /templates/delete", { id: data.id });
     assert.deepEqual(
-      (await list("templates", userId)).map(({ name }) => name),
+      (await listOpen("templates", userId)).map(({ name }) => name),
       ["新"]
     );
     await call(userId, "POST /templates/delete", { id: data.id });
@@ -2325,4 +2371,34 @@ test("deletes sign-ups that were never confirmed, and nobody else", async (t) =>
   assert.deepEqual(await left(), [...ids].sort());
   assert.equal(await deleteUnconfirmed(context, Date.now() + 60_000), 1);
   assert.deepEqual(await left(), ids.filter((id) => id !== people.waiting).sort());
+});
+
+test("the same rules decide in the browser and on the server", () => {
+  const email = {
+    from: "Shop <news@shop.example>",
+    to: ["me@mail.example.com"],
+    cc: ["Work@mail.example.com"],
+    subject: "セール",
+    body: "広告です",
+    mailboxes: ["m1"],
+    hasFile: false
+  };
+  const check = (filter) => matchesFilter(filter, email);
+  for (const filter of [
+    { from_text: "@SHOP.example" },
+    { to_text: "work@" },
+    { subject_text: "セール", body_text: "広告", mailbox_id: "m1", except_text: "重要" }
+  ]) {
+    assert.ok(check(filter), JSON.stringify(filter));
+  }
+  for (const filter of [
+    {},
+    { except_text: "x" },
+    { from_text: "shop", except_text: "広告" },
+    { mailbox_id: "m2" },
+    { has_file: true },
+    { from_text: "shop", body_text: "重要" }
+  ]) {
+    assert.ok(!check(filter), JSON.stringify(filter));
+  }
 });

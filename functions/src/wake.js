@@ -55,7 +55,7 @@ export default async ({ req, res, log, error }) => {
       queries: [
         Query.equal("folder", "snoozed"),
         Query.lessThanEqual("snoozed_until", now),
-        Query.select(["$id", "user_id", "thread_id", "subject", "snoozed_until"]),
+        Query.select(["$id", "user_id", "thread_id", "from_address", "subject", "snoozed_until"]),
         Query.limit(PAGE)
       ]
     });
@@ -79,7 +79,8 @@ export default async ({ req, res, log, error }) => {
             row.user_id,
             (lang) => ({
               title: say(lang, "pushSnoozed"),
-              body: row.subject || say(lang, "noSubject"),
+              // The subject is encrypted
+              body: row.subject || row.from_address,
               url: `/inbox?${new URLSearchParams({ open: row.thread_id })}`,
               tag: row.thread_id
             }),

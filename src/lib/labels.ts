@@ -3,6 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { callApi, db } from "./appwrite";
 import { useAuth } from "./auth-context";
 import { locale, t } from "./i18n";
+import { matchesFilter } from "../../functions/src/matching";
+import { labelEmails, updateEmails, type EmailChanges } from "./mail";
+import { readAllStored, toSearchable } from "./mail-store";
 import { databaseId } from "./place";
 
 export type Label = Models.Row & { name: string; color: string };
@@ -83,14 +86,42 @@ export const saveLabel = (label: { id?: string; name: string; color: string }) =
   callApi<{ id: string }>("PUT", "/labels", label);
 export const deleteLabel = (id: string) => callApi("POST", "/labels/delete", { id });
 export const saveFilter = (filter: FilterInput) => callApi<{ id: string }>("PUT", "/filters", filter);
-export async function applyFilter(id: string) {
-  let cursor: string | null = null;
-  let changed = 0;
-  do {
-    const result: { cursor: string | null; changed: number } = await callApi("POST", "/filters/apply", { id, cursor });
-    cursor = result.cursor;
-    changed += result.changed;
-  } while (cursor);
-  return changed;
+/** Runs in the browser, because the server can't read stored mail */
+export async function applyFilter(userId: string, id: string) {
+  const filter = (await listOwn<Filter>("filters", userId)).find(({ $id }) => $id === id);
+  if (!filter) return 0;
+  const { body_text, except_text } = filter;
+  const mails = (await readAllStored(userId)).filter(
+    (mail) =>
+      ["inbox", "archive"].includes(mail.folder) &&
+      !mail.isLocked &&
+      matchesFilter(
+        { ...filter, body_text: body_text && toSearchable(body_text) },
+        {
+          from: mail.from_address,
+          to: mail.to_addresses,
+          cc: mail.cc_addresses,
+          subject: mail.subject,
+          body: mail.words,
+          mailboxes: mail.mailboxes,
+          hasFile: mail.has_attachments
+        }
+      ) &&
+      !(except_text && mail.words.includes(toSearchable(except_text)))
+  );
+  const folder = filter.trash ? "trash" : filter.archive ? "archive" : null;
+  const changes: EmailChanges = {
+    ...(folder && { folder }),
+    ...(filter.mark_read && { is_read: true }),
+    ...(filter.star && { is_starred: true })
+  };
+  const changing = mails.filter((mail) =>
+    Object.entries(changes).some(([name, value]) => mail[name as keyof EmailChanges] !== value)
+  );
+  const labeling = mails.filter((mail) => filter.label_id && !mail.labels?.includes(filter.label_id));
+  const idsOf = (list: typeof mails) => list.map(({ $id }) => $id);
+  if (changing.length) await updateEmails(idsOf(changing), changes);
+  if (labeling.length) await labelEmails(idsOf(labeling), filter.label_id!, true);
+  return new Set([...changing, ...labeling]).size;
 }
 export const deleteFilter = (id: string) => callApi("POST", "/filters/delete", { id });

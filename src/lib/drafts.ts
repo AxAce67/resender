@@ -1,5 +1,8 @@
 import { ID, Query, type Models } from "appwrite";
 import { callApi, db } from "./appwrite";
+import { fileInfo, rememberFile } from "./files";
+import { t } from "./i18n";
+import { openContent, saveContent } from "./open-rows";
 import { databaseId } from "./place";
 
 export type DraftKind = "new" | "reply" | "replyAll" | "forward";
@@ -29,31 +32,34 @@ export type Draft = {
   isUnsaved?: boolean;
 };
 
-type DraftRow = Models.Row & {
-  user_id: string;
-  kind: DraftKind;
-  reply_to_id: string | null;
-  to: string;
-  cc: string;
-  bcc: string;
-  subject: string;
-  body: string;
-  body_html: string | null;
-  scheduled_at: string;
-  mailbox_id: string | null;
-  from_local: string | null;
-  attachments: string;
+type StoredDraft = Omit<Draft, "attachments" | "isUnsaved"> & {
+  attachments: Array<DraftAttachment & { key: string | null; type: string }>;
 };
 
-export type SavedDraft = Draft & { id: string; updatedAt: string };
+/** The readable columns are only filled in drafts from before encryption */
+type DraftRow = Models.Row & {
+  user_id: string;
+  kind: DraftKind | null;
+  reply_to_id: string | null;
+  to: string | null;
+  cc: string | null;
+  bcc: string | null;
+  subject: string | null;
+  body: string | null;
+  body_html: string | null;
+  scheduled_at: string | null;
+  mailbox_id: string | null;
+  from_local: string | null;
+  attachments: string | null;
+};
+
+export type SavedDraft = Draft & { id: string; updatedAt: string; isLocked?: boolean };
 
 const table = { databaseId, tableId: "drafts" };
 
 export const newDraftId = () => ID.unique();
 
-const fromRow = (row: DraftRow): SavedDraft => ({
-  id: row.$id,
-  updatedAt: row.$updatedAt,
+const fromPlain = (row: DraftRow): Draft => ({
   kind: row.kind ?? "new",
   replyToId: row.reply_to_id,
   to: row.to ?? "",
@@ -68,13 +74,27 @@ const fromRow = (row: DraftRow): SavedDraft => ({
   attachments: JSON.parse(row.attachments || "[]") as DraftAttachment[]
 });
 
+async function fromRow(row: DraftRow): Promise<SavedDraft> {
+  const place = { id: row.$id, updatedAt: row.$updatedAt };
+  const stored = await openContent<StoredDraft>("drafts", row);
+  if (!stored) return { ...fromPlain(row), ...place };
+  if (stored === "locked") {
+    return { ...fromPlain(row), attachments: [], subject: t.keys.lockedSubject, ...place, isLocked: true };
+  }
+  const attachments = stored.attachments.map(({ key, type, ...file }) => {
+    rememberFile(file.fileId, { key, type });
+    return file;
+  });
+  return { ...stored, attachments, ...place };
+}
+
 export async function listDrafts(userId: string) {
   const { rows } = await db.listRows<DraftRow>({
     ...table,
     queries: [Query.equal("user_id", userId), Query.orderDesc("$updatedAt"), Query.limit(200)],
     total: false
   });
-  return rows.map(fromRow);
+  return Promise.all(rows.map(fromRow));
 }
 
 export async function getDraft(id: string) {
@@ -87,21 +107,22 @@ export async function getDraft(id: string) {
 }
 
 export async function saveDraft(id: string, draft: Draft) {
-  await callApi("PUT", "/drafts", {
-    id,
+  const content: StoredDraft = {
     kind: draft.kind,
-    reply_to_id: draft.replyToId,
+    replyToId: draft.replyToId,
     to: draft.to,
     cc: draft.cc,
     bcc: draft.bcc,
     subject: draft.subject,
     body: draft.body,
-    body_html: draft.bodyHtml,
-    scheduled_at: draft.scheduledAt,
-    mailbox_id: draft.mailboxId,
-    from_local: draft.fromLocal,
-    attachments: draft.attachments
-  });
+    bodyHtml: draft.bodyHtml,
+    scheduledAt: draft.scheduledAt,
+    mailboxId: draft.mailboxId,
+    fromLocal: draft.fromLocal,
+    attachments: draft.attachments.map((file) => ({ ...file, ...fileInfo(file.fileId) }))
+  };
+  const files = draft.attachments.map(({ fileId }) => fileId);
+  await saveContent("drafts", id, content, files);
 }
 
 const unsaved = new Map<string, Draft>();

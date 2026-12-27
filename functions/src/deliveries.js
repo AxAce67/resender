@@ -122,7 +122,7 @@ export async function recordDelivery(db, userId, event, error) {
       userId,
       (lang) => ({
         title: say(lang, "pushBounced"),
-        body: `${failedTo.join(say(lang, "listSeparator"))}\n${email.subject || say(lang, "noSubject")}`,
+        body: `${failedTo.join(say(lang, "listSeparator"))}\n${data.subject || say(lang, "noSubject")}`,
         url: `/sent?${new URLSearchParams({ open: email.thread_id })}`,
         tag: emailId
       }),

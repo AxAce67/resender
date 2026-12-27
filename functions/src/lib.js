@@ -8,6 +8,8 @@ export const BUCKET = DB === "mail" ? "attachments" : `${DB}_files`;
 export const SIGNUP_LABEL = "signup";
 export const MAX_BODY_CHARS = 2_000_000;
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
+/** The columns that say nothing when a file is encrypted. Its real name is sealed */
+export const HIDDEN_FILE = { filename: "-", mime_type: "application/octet-stream", content_id: null };
 
 export class HttpError extends Error {
   constructor(status, key, ...args) {
@@ -104,20 +106,6 @@ export const bareAddress = (value) =>
 export const senderRowId = (userId, address) => stableId(userId, "sender", address);
 
 export const readOnly = (userId) => [Permission.read(Role.user(userId))];
-
-export function htmlToText(html) {
-  const entities = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" };
-  return html
-    .replace(/<(style|script|head|title)\b[\s\S]*?<\/\1\s*>/gi, " ")
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&(nbsp|amp|lt|gt|quot|#39);/g, (_, name) => entities[name]);
-}
-
-export const makeSnippet = (text, html) =>
-  Array.from((text || htmlToText(html ?? "")).replace(/\s+/g, " ").trim())
-    .slice(0, 200)
-    .join("");
 
 export async function fillMessageId(db, apiKey, { $id, resend_id }) {
   const { ok, data } = await resend(apiKey, `/emails/${resend_id}`);

@@ -4,7 +4,7 @@ import { deleteDraft, deleteOwnFiles, saveDraft, type Draft } from "./drafts";
 import { notify } from "./notify";
 import { t } from "./i18n";
 
-export async function discardDraft(queryClient: QueryClient, id: string, draft: Draft) {
+export async function discardDraft(queryClient: QueryClient, id: string, draft: Draft & { isLocked?: boolean }) {
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["drafts"] });
     void queryClient.invalidateQueries({ queryKey: ["sidebar-counts"] });
@@ -17,6 +17,7 @@ export async function discardDraft(queryClient: QueryClient, id: string, draft: 
     return;
   }
   refresh();
+  if (draft.isLocked) return notify(t.discardDraft.done);
   const timer = window.setTimeout(() => void deleteOwnFiles(draft.attachments), 7000);
   notify(t.discardDraft.done, {
     label: t.common.undo,

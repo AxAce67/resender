@@ -1,11 +1,12 @@
 // Receives Resend webhooks. Anyone can call it, so only requests with a valid signature are processed.
 // Returns 5xx on failure. Resend retries, and IDs are stable, so nothing is stored twice.
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { Query } from "node-appwrite";
+import { ID, Query } from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
 import {
   BUCKET,
   DB,
+  HIDDEN_FILE,
   HttpError,
   MAX_FILE_BYTES,
   bareAddress,
@@ -14,8 +15,7 @@ import {
   fillMessageId,
   findByMessageIds,
   getRowOrNull,
-  htmlToText,
-  makeSnippet,
+  isStatus,
   readOnly,
   resend,
   senderRowId,
@@ -31,7 +31,10 @@ import { judge } from "./spam.js";
 import { replyWhileAway } from "./vacation.js";
 import { readUnsubscribe } from "./unsubscribe.js";
 import { say } from "./i18n.js";
-import { byteSize, withSpace } from "./usage.js";
+import { getCurrentKey } from "./keys.js";
+import { makeSnippet, sealEmail, sealFileInfo, searchTextOf, sizeOf } from "./parts.js";
+import { createFileKey, sealFile } from "./seal.js";
+import { byteSize, deleteFile, withSpace } from "./usage.js";
 
 const TOLERANCE_SECONDS = 5 * 60;
 const MAX_HTML_CHARS = 4 * 1024 * 1024;
@@ -57,7 +60,6 @@ function verifySignature(rawBody, headers, secret, now = Date.now()) {
 const MAX_ADDRESS = 512;
 const MAX_ID = 998;
 const MAX_LINE = 16_000;
-const MAX_SEARCH = 100_000;
 const messageIds = (value) => (value.match(/<[^<>\s]+>/g) ?? []).filter((id) => id.length <= MAX_ID);
 const fit = (address) => (address.length <= MAX_ADDRESS ? address : bareAddress(address).slice(0, MAX_ADDRESS));
 const addressList = (list) => (list ?? []).map((address) => fit(String(address)));
@@ -95,44 +97,65 @@ async function findThreadId(db, userId, apiKey, candidates) {
   return parent?.thread_id ?? null;
 }
 
-async function saveAttachment({ db, storage }, userId, rowId, attachment) {
+async function saveAttachment({ db, storage, key }, userId, rowId, attachment) {
   const id = stableId(rowId, attachment.id);
   if (await getRowOrNull(db, "attachments", id)) return;
 
   const filename = (attachment.filename || "attachment").slice(0, 200);
+  const type = (attachment.content_type || "application/octet-stream").slice(0, 255);
+  const contentId = attachment.content_disposition === "inline" ? attachment.content_id?.slice(0, 255) || null : null;
   const size = Number(attachment.size) || 0;
   // Keep only the name of a file over the size limit
   const canStore = size <= MAX_FILE_BYTES;
+  const fileKey = key && canStore ? createFileKey() : null;
+  // Each attempt stores its own file, because the same event can arrive twice at once and every attempt has another key
+  const fileId = canStore ? ID.unique() : null;
   if (canStore) {
     const response = await fetch(attachment.download_url);
     if (!response.ok) throw new Error(`Attachment download returned ${response.status}`);
     const content = Buffer.from(await response.arrayBuffer());
-    await createOnce(() =>
-      storage.createFile({
-        bucketId: BUCKET,
-        fileId: id,
-        file: InputFile.fromBuffer(content, filename),
-        permissions: readOnly(userId)
-      })
-    );
+    await storage.createFile({
+      bucketId: BUCKET,
+      fileId,
+      file: fileKey
+        ? InputFile.fromBuffer(Buffer.from(await sealFile(fileKey, content)), "file")
+        : InputFile.fromBuffer(content, filename),
+      permissions: readOnly(userId)
+    });
   }
-  await createOnce(() =>
-    db.createRow({
+  const info = key
+    ? { ...HIDDEN_FILE, ...(await sealFileInfo(key, userId, id, { filename, type, contentId, fileKey })) }
+    : { filename, mime_type: type, content_id: contentId };
+  try {
+    await db.createRow({
       databaseId: DB,
       tableId: "attachments",
       rowId: id,
-      data: {
-        user_id: userId,
-        email_id: rowId,
-        file_id: canStore ? id : null,
-        filename,
-        mime_type: (attachment.content_type || "application/octet-stream").slice(0, 255),
-        size,
-        content_id: attachment.content_disposition === "inline" ? attachment.content_id?.slice(0, 255) || null : null
-      },
+      data: { user_id: userId, email_id: rowId, file_id: fileId, size, ...info },
       permissions: readOnly(userId)
-    })
-  );
+    });
+  } catch (error) {
+    if (!isStatus(error, 409)) throw error;
+    if (fileId) await deleteFile({ db, storage }, fileId);
+  }
+}
+
+/** Someone who hasn't logged in since encryption was added has no key yet, so their mail is stored as before */
+async function contentColumns(key, userId, rowId, mail) {
+  if (key) {
+    const sealed = await sealEmail(key, userId, rowId, mail);
+    return { ...sealed, size: sizeOf(sealed) };
+  }
+  const { subject, text, html } = mail;
+  const search = searchTextOf(text, html);
+  return {
+    subject,
+    snippet: makeSnippet(text, html),
+    text_body: text || null,
+    html_body: html || null,
+    search_text: search,
+    size: byteSize(text, html, search)
+  };
 }
 
 async function chooseFolder(db, userId, email, from) {
@@ -194,8 +217,6 @@ export default async ({ req, res, log, error }) => {
     const from = senderOf(email);
     const unsubscribe = readUnsubscribe(email.headers);
     const { folder, spam_reason } = await chooseFolder(db, userId, email, from);
-    const searchText =
-      email.text || !email.html ? null : htmlToText(email.html).replace(/\s+/g, " ").trim().slice(0, MAX_SEARCH);
     const mailboxes = mailboxIds(
       readMailboxes(config),
       [email.received_for, email.to, email.cc, email.bcc].flatMap((list) => list ?? [])
@@ -210,13 +231,19 @@ export default async ({ req, res, log, error }) => {
             subject: email.subject,
             mailboxes,
             hasFile,
-            body: email.text || searchText
+            body: email.text || searchTextOf(email.text, email.html)
           })
         : { folder, is_read: false, labels: [] };
     const date = email.created_at ?? new Date().toISOString();
     const sizes = attachments.map((item) => Number(item.size) || 0).filter((bytes) => bytes <= MAX_FILE_BYTES);
+    const key = await getCurrentKey(db, userId);
+    const content = await contentColumns(key, userId, rowId, {
+      subject: (email.subject ?? "").slice(0, MAX_LINE),
+      text: email.text || "",
+      html: email.html || ""
+    });
     const save = async () => {
-      for (const attachment of attachments) await saveAttachment({ db, storage }, userId, rowId, attachment);
+      for (const attachment of attachments) await saveAttachment({ db, storage, key }, userId, rowId, attachment);
       // The account may have been deleted in the meantime
       if (!(await getRowOrNull(db, "resend_configs", userId))) return false;
       // Save the email last: if it exists, its attachments are complete.
@@ -243,12 +270,7 @@ export default async ({ req, res, log, error }) => {
               .flatMap((list) => list ?? [])
               .join(", ")
               .slice(0, MAX_LINE),
-            subject: (email.subject ?? "").slice(0, MAX_LINE),
-            snippet: makeSnippet(email.text, email.html),
-            text_body: email.text || null,
-            html_body: email.html || null,
-            search_text: searchText,
-            size: byteSize(email.text, email.html, searchText),
+            ...content,
             ...sorted,
             auth_result: authResult,
             spam_reason,
@@ -262,7 +284,7 @@ export default async ({ req, res, log, error }) => {
       );
       return true;
     };
-    const total = sizes.reduce((sum, bytes) => sum + bytes, byteSize(email.text, email.html, searchText));
+    const total = sizes.reduce((sum, bytes) => sum + bytes, content.size);
     if (!(await withSpace(db, userId, total, save))) return res.json({ ignored: true });
     log(`Saved ${rowId}`);
     if (sorted.folder === "inbox" && !sorted.is_read) {
