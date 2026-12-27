@@ -10,6 +10,7 @@ import { Phrases } from "../landing/phrases";
 import { Earth } from "../landing/earth";
 import { ResendLogo } from "../landing/resend-logo";
 import { Features } from "../landing/features";
+import { Sealed } from "../landing/sealed";
 import { How } from "../landing/how";
 import { Setup } from "../landing/setup";
 import { t } from "../../lib/i18n";
@@ -127,8 +128,9 @@ export function LandingPage() {
             <h1 className="display">
               <Phrases text={t.landing.heroTitle} />
             </h1>
-            <p className="mx-auto mt-3 max-w-xl text-[0.9375rem] leading-7 text-balance text-white/80">
+            <p className="mx-auto mt-3 max-w-2xl text-[0.9375rem] leading-7 text-balance text-white/80">
               {t.landing.heroText}
+              <span className="block">{t.landing.heroPrivacy}</span>
               <span className="block">{t.common.unofficial}</span>
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-3">
@@ -179,6 +181,10 @@ export function LandingPage() {
           <Features />
         </section>
 
+        <section id="encryption" className={section}>
+          <Sealed />
+        </section>
+
         <section id="start" className={section}>
           <h2 className={heading}>{t.landing.start.title}</h2>
           <p className={`mt-3 mb-8 max-w-3xl ${body}`}>
@@ -201,8 +207,6 @@ export function LandingPage() {
               ))}
             </div>
             <p className="mt-10 text-sm leading-7 text-pretty text-white/75">
-              {safety.deletion}
-              <br />
               {safety.codeBefore}
               <ExternalLink href={SOURCE}>{safety.codeLink}</ExternalLink>
               {safety.codeAfter}{" "}

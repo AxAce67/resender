@@ -589,6 +589,7 @@ export const en: Messages = {
     nav: {
       how: "How it works",
       features: "Features",
+      encryption: "Encryption",
       start: "Get started",
       compare: "vs. Resend Inboxes",
       faq: "FAQ"
@@ -637,6 +638,21 @@ export const en: Messages = {
         ["Notifications", "They arrive even after you close the tab."],
         ["Import and export", "Bring in mail exported from Gmail, too."]
       ]
+    },
+    sealed: {
+      title: "Not even the operator|can read your stored mail",
+      lead: "Subjects, bodies and attachments are stored so that only your password, or a recovery key you keep, opens them. Neither is ever sent to the server.",
+      yours: "What you see",
+      server: "What the server stores",
+      from: "From",
+      date: "Date",
+      subjectLabel: "Subject",
+      bodyLabel: "Body",
+      subject: "Our meeting next week",
+      body: "How about Tuesday at 2 pm? The estimate comes to $2,400.",
+      tryIt: "You can change the subject and body in the white part. Nothing you type here is sent anywhere.",
+      limits:
+        "Senders, recipients and dates are not encrypted, and the server handles the content while an email is being received or sent."
     },
     start: {
       title: "Set up in four steps",
@@ -691,19 +707,18 @@ export const en: Messages = {
       title: "Your API key and mail",
       points: [
         [
-          "Not even the operator can read your stored mail",
-          "Subjects, bodies and attachments are stored so that only your password or recovery key opens them. Senders, recipients and dates are not encrypted, and the server handles the content while an email is being received or sent."
-        ],
-        [
           "Your API key is encrypted",
           "It is stored encrypted and never shown again after you save it. You can also turn on two-step login."
         ],
         [
           "Senders can’t tell you opened it",
           "External images don’t load until you press a button, and scripts in an email never run."
+        ],
+        [
+          "Delete everything at any time",
+          "Deleting your account deletes your mail and settings. Only encrypted backups keep a copy, for up to about 13 months."
         ]
       ],
-      deletion: "Deleting your account deletes all of it, but encrypted backups keep a copy for up to about 13 months.",
       codeBefore: "You can check how this works in ",
       codeLink: "the source code on GitHub",
       codeAfter: ", or run Resender on your own server.",
@@ -744,6 +759,7 @@ export const en: Messages = {
     onThisPage: "On this page",
     heroTitle: "Use Resend like a regular mail app.",
     heroText: "Read and reply to email on your own domain, in the browser.",
+    heroPrivacy: "Not even the operator can read your stored mail.",
     heroNeeds: "account and your own domain required. ",
     closing: "Read the mail that reaches Resend, here.",
     logoOwner: "The Resend logo belongs to Resend."
