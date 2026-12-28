@@ -80,6 +80,8 @@ docker build -t resender-web \
 
 新規登録を開くときは、`VITE_SIGNUP_OPEN` と `VITE_TURNSTILE_SITE_KEY` も渡します。
 
+監視には、サイトが動いていれば応答する `/healthz` と、受信用の関数がデータベースを読めれば応答する `/health/mail` を使えます。[Kener](https://kener.ing) で `resender-web` と `resender-mail` というタグを付けて見張る場合は、`VITE_STATUS_PAGE=true` と、Kenerの `monitor-bars` のアドレスを `STATUS_JSON_URL` に渡すと、結果を `/status` に表示します。
+
 コンテナは8080番で画面を配信し、`/webhooks/resend` を受信用の関数へ中継します。`resender-inbound.functions.<APPWRITE_HOST>` がAppwriteに届くようにしてください。
 
 ## 構成

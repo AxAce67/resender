@@ -81,6 +81,8 @@ docker build -t resender-web \
 
 To open sign-up, also pass `VITE_SIGNUP_OPEN` and `VITE_TURNSTILE_SITE_KEY`.
 
+For monitoring, `/healthz` answers when the site is up, and `/health/mail` when the inbound function can read the database. If a [Kener](https://kener.ing) server watches them under the tags `resender-web` and `resender-mail`, pass `VITE_STATUS_PAGE=true` and its `monitor-bars` address as `STATUS_JSON_URL` to show the results at `/status`.
+
 The container serves the app on port 8080 and forwards `/webhooks/resend` to the receiving function. Make sure `resender-inbound.functions.<APPWRITE_HOST>` reaches Appwrite.
 
 ## Structure

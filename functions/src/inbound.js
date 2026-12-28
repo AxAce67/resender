@@ -168,7 +168,24 @@ async function chooseFolder(db, userId, email, from) {
   return { folder: isSpam ? "spam" : "inbox", spam_reason: reason };
 }
 
+/** For monitoring: whether this function runs and can read the database */
+async function checkHealth({ db }, res, error) {
+  try {
+    await db.listRows({
+      databaseId: DB,
+      tableId: "emails",
+      queries: [Query.select(["$id"]), Query.limit(1)],
+      total: false
+    });
+    return res.json({ healthy: true });
+  } catch (e) {
+    error(`Health check: ${e.message}`);
+    return res.json({ healthy: false }, 503);
+  }
+}
+
 export default async ({ req, res, log, error }) => {
+  if (req.method === "GET") return checkHealth(services(req), res, error);
   if (req.method !== "POST") return res.json({ error: "Method not allowed" }, 405);
   try {
     const { db, storage } = services(req);

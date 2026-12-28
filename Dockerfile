@@ -8,6 +8,7 @@ ARG VITE_APPWRITE_ENDPOINT
 ARG VITE_APPWRITE_PROJECT_ID
 ARG VITE_SIGNUP_OPEN=false
 ARG VITE_TURNSTILE_SITE_KEY=
+ARG VITE_STATUS_PAGE=false
 RUN test -n "$VITE_APPWRITE_ENDPOINT" && test -n "$VITE_APPWRITE_PROJECT_ID" && npm run build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine
@@ -16,7 +17,10 @@ COPY --from=build /app/dist /usr/share/nginx/html
 # Use Docker's DNS, so the upstream name is resolved per request instead of once at startup
 ARG APPWRITE_HOST
 RUN test -n "$APPWRITE_HOST"
-ENV INBOUND_HOST=resender-inbound.functions.${APPWRITE_HOST} \
+# Kener's monitor-bars address for the status page. Leave it empty to go without
+ARG STATUS_JSON_URL=
+ENV STATUS_JSON_URL=${STATUS_JSON_URL} \
+    INBOUND_HOST=resender-inbound.functions.${APPWRITE_HOST} \
     APPWRITE_ORIGIN=https://${APPWRITE_HOST} \
     APPWRITE_WS_ORIGIN=wss://${APPWRITE_HOST} \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1

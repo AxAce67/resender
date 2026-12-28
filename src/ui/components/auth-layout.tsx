@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Brand } from "./brand";
 import { LanguageSwitch } from "./language-switch";
+import { hasStatusPage } from "../../lib/status";
 import { t } from "../../lib/i18n";
 
 export function AuthLayout({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
@@ -26,6 +27,11 @@ export function AuthLayout({ title, children, footer }: { title: string; childre
         <Link to="/privacy" className="py-2 hover:text-ink">
           {t.legal.privacy}
         </Link>
+        {hasStatusPage && (
+          <Link to="/status" className="py-2 hover:text-ink">
+            {t.status.title}
+          </Link>
+        )}
         <LanguageSwitch />
       </div>
       <p className="mt-4 max-w-sm text-center text-xs leading-6 text-muted">{t.common.unofficial}</p>

@@ -1282,6 +1282,28 @@ export const en: Messages = {
     badAddress: "Enter the email address of the account this email was sent for",
     again: "Send the reset email again"
   },
+  status: {
+    title: "Status",
+    lead: "Another server checks every minute whether Resender is working.",
+    allUp: "Everything is working",
+    someDown: "Something is down",
+    unavailable: "We couldn’t load the status",
+    asOf: (time: string) => `As of ${time}`,
+    uptime: (rate: string) => `${rate} uptime`,
+    states: { UP: "Working", DOWN: "Down", DEGRADED: "Slow", MAINTENANCE: "Maintenance" },
+    noData: "No data",
+    daysAgo: (n: number) => `${n} days ago`,
+    today: "Today",
+    monitors: {
+      "resender-web": { name: "Website", text: "The pages on resender.aki.sh" },
+      "resender-mail": {
+        name: "Mail processing",
+        text: "The program that receives email, and the database it is stored in"
+      }
+    },
+    resend: "Sending and receiving also depend on Resend. Status of Resend:",
+    contact: "If something doesn’t work, contact"
+  },
   legal: {
     terms: "Terms of Service",
     privacy: "Privacy Policy",
@@ -1326,7 +1348,9 @@ export const en: Messages = {
     of: (used: string, limit: string) => `${used} of ${limit} used`,
     nearlyFull: "You’re running out of storage. Move email you don’t need to Trash, then delete it forever.",
     full: "Your storage is full, so sending and receiving are paused. Move email you don’t need to Trash, then delete it forever.",
-    check: "View usage"
+    check: "View usage",
+    left: (size: string) => `${size} left`,
+    total: (size: string) => `of ${size}`
   },
   deleteAccount: {
     heading: "Delete account",

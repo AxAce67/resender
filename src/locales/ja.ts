@@ -1264,6 +1264,25 @@ export const ja = {
     badAddress: "再設定のメールを受け取ったアカウントのメールアドレスを入力してください",
     again: "再設定用のメールをもう一度送る"
   },
+  status: {
+    title: "稼働状況",
+    lead: "Resenderが動いているかを、別のサーバーから1分ごとに確かめています。",
+    allUp: "すべて正常に動いています",
+    someDown: "一部が止まっています",
+    unavailable: "稼働状況を読み込めませんでした",
+    asOf: (time: string) => `${time}時点`,
+    uptime: (rate: string) => `稼働率 ${rate}`,
+    states: { UP: "正常", DOWN: "停止中", DEGRADED: "遅くなっています", MAINTENANCE: "メンテナンス中" },
+    noData: "記録なし",
+    daysAgo: (n: number) => `${n}日前`,
+    today: "今日",
+    monitors: {
+      "resender-web": { name: "サイト", text: "resender.aki.sh の画面" },
+      "resender-mail": { name: "メールの処理", text: "メールを受け取るプログラムと、保存先のデータベース" }
+    },
+    resend: "メールの送受信にはResendも使います。Resendの状況:",
+    contact: "動かないときの連絡先:"
+  },
   legal: {
     terms: "利用規約",
     privacy: "プライバシーポリシー",
@@ -1308,7 +1327,9 @@ export const ja = {
     of: (used: string, limit: string) => `${limit}のうち${used}を使用中`,
     nearlyFull: "保存できる容量が残り少なくなっています。いらないメールは、ゴミ箱に移してから完全に削除してください。",
     full: "保存できる容量がいっぱいのため、メールの送受信を止めています。いらないメールをゴミ箱に移し、完全に削除してください。",
-    check: "使用量を見る"
+    check: "使用量を見る",
+    left: (size: string) => `残り ${size}`,
+    total: (size: string) => `全${size}`
   },
   deleteAccount: {
     heading: "アカウントの削除",

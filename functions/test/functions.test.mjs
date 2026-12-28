@@ -799,6 +799,12 @@ test("sending", async (t) => {
   });
 });
 
+test("the inbound function answers health checks without telling anything else", async () => {
+  const { status, data } = await run(inbound, { method: "GET" });
+  assert.deepEqual([status, data], [200, { healthy: true }]);
+  assert.equal((await run(inbound, { method: "PUT" })).status, 405);
+});
+
 test("push subscriptions", async (t) => {
   const keys = {
     p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",

@@ -3,8 +3,7 @@ import { Link } from "react-router-dom";
 import { lang, locale, t } from "../../lib/i18n";
 import { CONTACT } from "../../lib/links";
 import type { Legal } from "../../locales/legal/ja";
-import { Brand } from "../components/brand";
-import { LanguageSwitch } from "../components/language-switch";
+import { DocumentHeader } from "../components/document-header";
 
 const documents: Record<typeof lang, () => Promise<{ legal: Legal }>> = {
   ja: () => import("../../locales/legal/ja"),
@@ -26,12 +25,7 @@ export function LegalPage({ name }: { name: keyof Legal }) {
 
   return (
     <div className="min-h-dvh bg-surface">
-      <header className="mx-auto flex h-16 max-w-3xl items-center justify-between px-5 sm:px-8">
-        <Link to="/" aria-label={t.legal.toTop}>
-          <Brand />
-        </Link>
-        <LanguageSwitch />
-      </header>
+      <DocumentHeader />
       <main className="mx-auto max-w-3xl px-5 pt-8 pb-20 text-sm leading-7 sm:px-8">
         <h1 className="text-3xl leading-tight font-bold">{title}</h1>
         <p className="mt-3 text-xs text-muted">{t.legal.updated(updated)}</p>

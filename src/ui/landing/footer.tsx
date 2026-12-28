@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
 import { t } from "../../lib/i18n";
 import { CONTACT, SOURCE } from "../../lib/links";
+import { hasStatusPage } from "../../lib/status";
 import { isSignupOpen } from "../../lib/signup";
 import { CroppedLogo } from "../components/brand";
 import { LanguageSwitch } from "../components/language-switch";
@@ -50,6 +51,7 @@ export function Footer() {
             </a>
           </Column>
           <Column title={t.legal.nav}>
+            {hasStatusPage && <Link to="/status">{t.status.title}</Link>}
             <Link to="/terms">{t.legal.terms}</Link>
             <Link to="/privacy">{t.legal.privacy}</Link>
             <a href={`mailto:${CONTACT}`}>{t.legal.contact}</a>

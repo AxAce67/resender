@@ -14,6 +14,7 @@ map $request_uri $connect_src {
   "~^/demo(/|\?|$)" "blob:";
 }
 limit_req_zone $sender_ip zone=webhooks:5m rate=20r/s;
+proxy_cache_path /tmp/status levels=1 keys_zone=status:1m max_size=5m inactive=10m;
 
 server {
   listen 8080;
@@ -54,6 +55,50 @@ server {
     proxy_set_header Host $inbound_host;
     proxy_set_header Connection "";
     proxy_read_timeout 35s;
+  }
+
+  # For monitoring. The answer is kept for a moment, so that opening it many times doesn't run the function many times
+  location = /health/mail {
+    access_log off;
+    set $cache_control "no-store";
+    limit_except GET { deny all; }
+    set $inbound_host ${INBOUND_HOST};
+    proxy_pass http://$inbound_host/;
+    proxy_http_version 1.1;
+    proxy_pass_request_headers off;
+    proxy_set_header Host $inbound_host;
+    proxy_set_header Connection "";
+    proxy_hide_header Cache-Control;
+    proxy_read_timeout 15s;
+    proxy_cache status;
+    proxy_cache_key health;
+    proxy_cache_lock on;
+    proxy_cache_valid any 20s;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+  }
+
+  # What the monitoring server recorded, for the status page. Nothing about the visitor is passed on
+  location = /status.json {
+    access_log off;
+    set $cache_control "no-store";
+    set $status_url "${STATUS_JSON_URL}";
+    if ($status_url = "") {
+      return 404;
+    }
+    proxy_pass $status_url;
+    proxy_http_version 1.1;
+    proxy_pass_request_headers off;
+    proxy_ssl_server_name on;
+    proxy_set_header Connection "";
+    proxy_hide_header Cache-Control;
+    proxy_connect_timeout 5s;
+    proxy_read_timeout 10s;
+    proxy_cache status;
+    proxy_cache_key status;
+    proxy_cache_lock on;
+    proxy_cache_valid 200 1m;
+    proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
   }
 
   location /assets/ {

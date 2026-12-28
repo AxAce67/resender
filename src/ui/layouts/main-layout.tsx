@@ -19,6 +19,7 @@ import {
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../../lib/auth-context";
+import { formatSize } from "../../lib/format";
 import { useLabels } from "../../lib/labels";
 import { countSidebar } from "../../lib/mail";
 import { useMailboxes } from "../../lib/mailboxes";
@@ -136,12 +137,33 @@ function Sidebar({ counts, mailboxId, composePath }: SidebarProps) {
         ))}
       </nav>
       <div className="space-y-0.5 border-t border-line pt-3">
+        <StorageMeter />
         <NavLink to="/settings" className={linkClass}>
           <Settings size={18} /> {t.common.settings}
         </NavLink>
         <AccountMenu />
       </div>
     </div>
+  );
+}
+
+function StorageMeter() {
+  const { data, ratio, isNearlyFull } = useUsage();
+  if (!data) return null;
+  return (
+    <Link to="/settings/account" className="block rounded-lg px-3 py-2 text-xs text-muted hover:bg-hover">
+      <span className="flex justify-between gap-2">
+        <span className={isNearlyFull ? "font-semibold text-danger" : ""}>
+          {t.usage.left(formatSize(Math.max(0, data.limit - data.used)))}
+        </span>
+        <span>{t.usage.total(formatSize(data.limit))}</span>
+      </span>
+      <progress
+        aria-label={t.usage.title}
+        value={Math.min(ratio, 1)}
+        className={`usage-bar mt-1.5 ${isNearlyFull ? "text-danger" : ""}`}
+      />
+    </Link>
   );
 }
 
