@@ -1,4 +1,4 @@
-// Registers the emails Resender sends (sign-up code, password reset) in Appwrite. Safe to run repeatedly.
+// Registers the emails Resender sends (sign-up code, password reset, login alert) in Appwrite, and turns the login alert on. Safe to run repeatedly.
 // Usage: npm run appwrite:emails
 import { Client, Project } from "node-appwrite";
 
@@ -23,6 +23,16 @@ const words = {
       ignore: "心当たりがなければ、このメールは無視してください。パスワードは変わりません。",
       fallback: "ボタンを押せないときは、このURLをブラウザに貼り付けてください。"
     },
+    sessionAlert: {
+      subject: "Resenderに新しいログインがありました",
+      title: "新しいログイン",
+      lead: "あなたのアカウントに、次の端末からログインがありました。",
+      rows: { device: "ブラウザ", country: "国", ipAddress: "IPアドレス" },
+      button: "ログイン中の端末を見る",
+      note: "あなたのログインなら、何もしなくて大丈夫です。",
+      ignore:
+        "心当たりがなければ、設定の「アカウント」でパスワードを変えてください。ほかの端末はすべてログアウトされます。"
+    },
     sender: "Resendを使うWebメール。個人が開発しているサービスで、Resendの公式サービスではありません。"
   },
   en: {
@@ -42,6 +52,16 @@ const words = {
       ignore: "If you didn’t ask for this, you can ignore this email. Your password won’t change.",
       fallback: "If the button doesn’t work, paste this URL into your browser."
     },
+    sessionAlert: {
+      subject: "New login to Resender",
+      title: "New login",
+      lead: "Someone logged in to your account from this device.",
+      rows: { device: "Browser", country: "Country", ipAddress: "IP address" },
+      button: "View your devices",
+      note: "If this was you, there’s nothing to do.",
+      ignore:
+        "If it wasn’t you, change your password under “Account” in the settings. That logs out every other device."
+    },
     sender: "Webmail for Resend. Made by an individual, and not an official Resend service."
   }
 };
@@ -54,11 +74,19 @@ const block = (content) =>
   `<table role="presentation" style="width:100%;margin:28px 0 14px"><tr><td align="center" style="border-radius:10px;background-color:#0d0d0d;text-align:center">${content}</td></tr></table>`;
 
 const code = `<p style="margin:0;padding:24px 0 24px 10px;font-family:${mono};font-size:36px;line-height:44px;font-weight:700;letter-spacing:10px;color:#ffffff">{{otp}}</p>`;
-const link = (label) =>
-  `<a href="{{redirect}}" target="_blank" style="display:block;padding:18px 16px;font-family:${sans};font-size:16px;line-height:24px;font-weight:700;color:#ffffff;text-decoration:none;word-break:normal">${label}</a>`;
+const link = (label, url = "{{redirect}}") =>
+  `<a href="${url}" target="_blank" style="display:block;padding:18px 16px;font-family:${sans};font-size:16px;line-height:24px;font-weight:700;color:#ffffff;text-decoration:none;word-break:normal">${label}</a>`;
+
+const table = (rows) =>
+  `<table role="presentation" style="width:100%;margin-top:20px;border-collapse:collapse">${Object.entries(rows)
+    .map(
+      ([name, label]) =>
+        `<tr><td style="padding:10px 16px 10px 0;border-top:1px solid #e2e2e2;font-family:${sans};font-size:13px;color:#666666;white-space:nowrap">${label}</td><td style="width:100%;padding:10px 0;border-top:1px solid #e2e2e2;font-family:${sans};font-size:15px;color:#0d0d0d;word-break:break-word">{{${name}}}</td></tr>`
+    )
+    .join("")}</table>`;
 
 function render(templateId, locale) {
-  const { title, lead, button, note, ignore, fallback } = words[locale][templateId];
+  const { title, lead, rows, button, note, ignore, fallback } = words[locale][templateId];
   const url = `<a href="{{redirect}}" target="_blank" style="color:#666666;word-break:break-all">{{redirect}}</a>`;
   return `
 <div lang="${locale}" style="max-width:440px;margin:0 auto">
@@ -68,7 +96,8 @@ function render(templateId, locale) {
   </a>
   ${text(title, "margin-top:36px;font-size:24px;line-height:1.5;font-weight:700;color:#0d0d0d")}
   ${text(lead, "margin-top:6px;font-size:15px;line-height:1.8;color:#333333")}
-  ${block(button ? link(button) : code)}
+  ${rows ? table(rows) : ""}
+  ${block(button ? link(button, rows && `${SITE}/settings/account`) : code)}
   ${text(note, small)}
   ${text(ignore, `margin-top:20px;${small}`)}
   ${fallback ? text(`${fallback}<br>${url}`, `margin-top:20px;${small}`) : ""}
@@ -84,9 +113,12 @@ const project = new Project(
   new Client().setEndpoint(VITE_APPWRITE_ENDPOINT).setProject(VITE_APPWRITE_PROJECT_ID).setKey(APPWRITE_API_KEY)
 );
 for (const locale of ["ja", "en"]) {
-  for (const templateId of ["otpVerification", "recovery"]) {
+  for (const templateId of ["otpVerification", "recovery", "sessionAlert"]) {
     const { subject } = words[locale][templateId];
     await project.updateEmailTemplate({ templateId, locale, subject, message: render(templateId, locale) });
     console.log(`Registered: ${templateId} (${locale}) ${subject}`);
   }
 }
+// Sent when someone logs in while the account is also logged in elsewhere
+await project.updateSessionAlertPolicy({ enabled: true });
+console.log("Turned on: login alert");

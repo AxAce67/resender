@@ -25,7 +25,7 @@ Live site: https://resender.aki.sh (sign-up is open, up to 100 accounts)
 - Spam detection, sender blocking and newsletter unsubscribe
 - Import mail from Gmail and other services (mbox, eml), and export everything as mbox
 - Contacts, and automatic replies while you are away
-- Two-step login with an authenticator app and recovery codes
+- Two-step login with an authenticator app and recovery codes, a list of logged-in devices, and an email about new logins
 - Delete your account together with everything stored for it
 
 ## How keys and mail are handled
@@ -58,7 +58,7 @@ You need Node.js 24 and a self-hosted Appwrite 2.8.
 2. Copy `.env.example` to `.env.local`, then fill in the connection values and your public URL
 3. `npm run appwrite:schema` (creates the tables and storage)
 4. `npm run appwrite:deploy` (deploys the functions; the first run creates keys and writes them to `.env.local`)
-5. `npm run appwrite:emails` (registers the verification and password reset emails)
+5. `npm run appwrite:emails` (registers the emails for the sign-up code, password reset and login alert, and turns the alert on)
 6. `npm run appwrite:add-user -- you@example.com` (creates an account)
 7. `npm run dev`
 

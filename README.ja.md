@@ -25,7 +25,7 @@
 - 迷惑メールの判定、差出人のブロック、メルマガの配信停止
 - Gmailなどからのメールの取り込み（mbox、eml）と、mboxでの書き出し
 - 連絡先と、不在時の自動返信
-- 認証アプリと復旧コードによる2段階認証
+- 認証アプリと復旧コードによる2段階認証。ログイン中の端末の一覧と、新しいログインのお知らせメール
 
 ## APIキーとメールの扱い
 
@@ -57,7 +57,7 @@ Node.js 24と、Appwrite 2.8（セルフホスト）が必要です。
 2. `.env.example` を `.env.local` にコピーし、接続情報と公開するURLを書く
 3. `npm run appwrite:schema`（テーブルと保存先を作る）
 4. `npm run appwrite:deploy`（関数をデプロイする。初回に鍵を作り、`.env.local` へ書き込む）
-5. `npm run appwrite:emails`（確認とパスワード再設定のメールの文面を登録する）
+5. `npm run appwrite:emails`（確認コード、パスワード再設定、ログインのお知らせのメールの文面を登録し、お知らせをオンにする）
 6. `npm run appwrite:add-user -- you@example.com`（アカウントを作る）
 7. `npm run dev`
 

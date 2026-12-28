@@ -1,5 +1,6 @@
 // Deletes an account with everything stored for it. Safe to run again after an interruption.
-import { Account, AppwriteException, Client, Query } from "node-appwrite";
+import { argon2Verify } from "hash-wasm";
+import { AppwriteException, Query } from "node-appwrite";
 import { DB, HttpError, decrypt, getRowOrNull, isStatus } from "./lib.js";
 import { deleteWebhook } from "./connect.js";
 import { deleteFile } from "./usage.js";
@@ -22,22 +23,33 @@ const ignoreMissing = (error) => {
   if (!isStatus(error, 404)) throw error;
 };
 
-/** An open browser is not enough to delete everything, so ask Appwrite whether the password is right */
+const TRIES = 10;
+const TRIES_WINDOW = 60 * 60_000;
+// In memory, like the limits in guard.js
+const tries = new Map();
+
+function countTry(userId, now = Date.now()) {
+  if (tries.size > 5000) {
+    for (const [id, { start }] of tries) if (now - start >= TRIES_WINDOW) tries.delete(id);
+  }
+  const last = tries.get(userId);
+  const current = last && now - last.start < TRIES_WINDOW ? last : { start: now, count: 0 };
+  tries.set(userId, current);
+  current.count += 1;
+  if (current.count > TRIES) throw new HttpError(429, "tooManyTries");
+}
+
+/**
+ * An open browser is not enough to delete everything, so check the password.
+ * Logging in to check it would send a login alert, and could push out the oldest login
+ */
 export async function checkPassword(users, userId, password) {
   if (typeof password !== "string" || !password) throw new HttpError(400, "wrongPassword");
-  const { email } = await users.get({ userId });
-  const guest = new Client()
-    .setEndpoint(process.env.APPWRITE_FUNCTION_API_ENDPOINT.replace(/^http:/, "https:"))
-    .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID);
-  try {
-    const session = await new Account(guest).createEmailPasswordSession({ email, password });
-    await users.deleteSession({ userId, sessionId: session.$id });
-  } catch (error) {
-    if (!(error instanceof AppwriteException)) throw error;
-    if (error.code === 429) throw new HttpError(429, "tooManyTries");
-    if (error.code === 400 || error.code === 401) throw new HttpError(400, "wrongPassword");
-    throw error;
-  }
+  countTry(userId);
+  const { hash, password: stored } = await users.get({ userId });
+  if (hash !== "argon2" || !stored) throw new Error(`Can't check a password stored as ${hash}`);
+  if (!(await argon2Verify({ password, hash: stored }))) throw new HttpError(400, "wrongPassword");
+  tries.delete(userId);
 }
 
 /** Returns false if there was not enough time */

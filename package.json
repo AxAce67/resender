@@ -42,6 +42,7 @@
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
+    "hash-wasm": "^4.13.0",
     "node-appwrite": "^33.1.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0",

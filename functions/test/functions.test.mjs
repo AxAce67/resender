@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { en } from "../src/locales/en.js";
 import * as seal from "../src/seal.js";
+import { checkPassword } from "../src/account.js";
 import { matchesFilter } from "../src/matching.js";
 import { makeStableId, sealContent, sealEmail, sealFileInfo } from "../src/parts.js";
 import { ja } from "../src/locales/ja.js";
@@ -1935,6 +1936,26 @@ test("storage, cleanup and account deletion", async (t) => {
     assert.equal((await list("emails", userId)).length, 3);
   });
 
+  await t.test("checks the password without logging in", async () => {
+    await checkPassword(users, userId, password);
+    assert.equal((await users.listSessions({ userId })).total, 0);
+  });
+
+  await t.test("stops after ten wrong passwords in an hour, for that user only", async () => {
+    const other = await makeUser("tries");
+    const attempt = (value) =>
+      checkPassword(users, other.userId, value).then(
+        () => "ok",
+        (error) => error.message
+      );
+    for (let n = 0; n < 9; n += 1) assert.equal(await attempt("wrong"), "wrongPassword");
+    assert.equal(await attempt(other.password), "ok");
+    for (let n = 0; n < 10; n += 1) assert.equal(await attempt("wrong"), "wrongPassword");
+    assert.equal(await attempt(other.password), "tooManyTries");
+    await checkPassword(users, userId, password);
+    await users.delete({ userId: other.userId });
+  });
+
   await t.test("deletes everything of the user, and nothing of others", async () => {
     // A draft that names someone else's file must not delete it
     const others = await storage.createFile({
@@ -2217,7 +2238,13 @@ test("encryption keys", async (t) => {
 
   await t.test("stores the first pair", async () => {
     assert.deepEqual(await read(), []);
-    for (const bad of [{ id: "../x" }, { publicKey: "" }, { byPassword: null }, { byRecovery: "a b" }, { byRecovery: "" }]) {
+    for (const bad of [
+      { id: "../x" },
+      { publicKey: "" },
+      { byPassword: null },
+      { byRecovery: "a b" },
+      { byRecovery: "" }
+    ]) {
       await refused("PUT /keys", { ...first, ...bad }, 400, "badRequest");
     }
     for (let i = 0; i < 2; i += 1) assert.equal((await call(userId, "PUT /keys", first)).status, 200);

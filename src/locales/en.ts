@@ -1319,7 +1319,7 @@ export const en: Messages = {
     end: "Log out",
     endOthers: "Log out all other devices",
     ended: "Logged out",
-    note: "If you don’t recognize a device, log it out, then change your password. What a lost device has already saved in its browser can’t be deleted from here."
+    note: "If someone logs in while you’re logged in on another device, we email you. If you don’t recognize a device, log it out, then change your password. What a lost device has already saved in its browser can’t be deleted from here."
   },
   usage: {
     title: "Storage",
