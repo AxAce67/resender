@@ -1284,16 +1284,21 @@ export const en: Messages = {
   },
   status: {
     title: "Status",
-    lead: "Another server checks every minute whether Resender is working.",
-    allUp: "Everything is working",
-    someDown: "Something is down",
-    unavailable: "We couldn’t load the status",
+    lead: "Whether Resender is working right now, and the last 90 days. Checked every minute from another server.",
+    unavailable: "We couldn’t load the status.",
     asOf: (time: string) => `As of ${time}`,
     uptime: (rate: string) => `${rate} uptime`,
-    states: { UP: "Working", DOWN: "Down", DEGRADED: "Slow", MAINTENANCE: "Maintenance" },
+    overall: {
+      up: "Everything is working",
+      maintenance: "Under maintenance",
+      unknown: "Some parts could not be checked",
+      degraded: "Some parts are unstable",
+      down: "Some parts are down"
+    },
+    states: { up: "Working", maintenance: "Maintenance", unknown: "Unknown", degraded: "Unstable", down: "Down" },
     noData: "No data",
-    wasDown: "Time it was down",
-    legend: "What the colors mean",
+    duration: (h: number, m: number) => (h ? `${h} h ${m} min` : `${m} min`),
+    bars: (name: string) => `${name}, day by day`,
     daysAgo: (n: number) => `${n} days ago`,
     today: "Today",
     monitors: {
@@ -1303,8 +1308,8 @@ export const en: Messages = {
         text: "The program that receives email, and the database it is stored in"
       }
     },
-    resend: "Sending and receiving also depend on Resend. Status of Resend:",
-    contact: "If something doesn’t work, contact"
+    source: "If this site does not open, check the monitoring page, which runs on another server.",
+    resend: "Sending and receiving also depend on Resend. Status of Resend:"
   },
   legal: {
     terms: "Terms of Service",

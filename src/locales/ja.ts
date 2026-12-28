@@ -1266,24 +1266,29 @@ export const ja = {
   },
   status: {
     title: "稼働状況",
-    lead: "Resenderが動いているかを、別のサーバーから1分ごとに確かめています。",
-    allUp: "すべて正常に動いています",
-    someDown: "一部が止まっています",
-    unavailable: "稼働状況を読み込めませんでした",
-    asOf: (time: string) => `${time}時点`,
+    lead: "Resenderが今使えるかどうかと、過去90日の記録です。別のサーバーから1分ごとに確認しています。",
+    unavailable: "稼働状況を読み込めませんでした。",
+    asOf: (time: string) => `${time} 時点`,
     uptime: (rate: string) => `稼働率 ${rate}`,
-    states: { UP: "正常", DOWN: "停止中", DEGRADED: "遅くなっています", MAINTENANCE: "メンテナンス中" },
+    overall: {
+      up: "すべて正常に動いています",
+      maintenance: "メンテナンス中です",
+      unknown: "一部の状態を確認できません",
+      degraded: "一部が不安定です",
+      down: "一部が止まっています"
+    },
+    states: { up: "正常", maintenance: "メンテナンス", unknown: "不明", degraded: "不安定", down: "停止" },
     noData: "記録なし",
-    wasDown: "止まっていた時間",
-    legend: "色の意味",
+    duration: (h: number, m: number) => (h ? `${h}時間${m}分` : `${m}分`),
+    bars: (name: string) => `${name}の1日ごとの記録`,
     daysAgo: (n: number) => `${n}日前`,
     today: "今日",
     monitors: {
       "resender-web": { name: "サイト", text: "resender.aki.sh の画面" },
       "resender-mail": { name: "メールの処理", text: "メールを受け取るプログラムと、保存先のデータベース" }
     },
-    resend: "メールの送受信にはResendも使います。Resendの状況:",
-    contact: "動かないときの連絡先:"
+    source: "このサイトが開かないときは、別のサーバーで動いている監視ページを見てください。",
+    resend: "メールの送受信にはResendも使います。Resendの状況:"
   },
   legal: {
     terms: "利用規約",
