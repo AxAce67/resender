@@ -206,6 +206,10 @@ export default async ({ req, res, log, error }) => {
     const inReplyTo = messageIds(header(email.headers, "in-reply-to"))[0] ?? null;
     const references = messageIds(header(email.headers, "references")).slice(-20);
     const candidates = [...new Set([inReplyTo, ...references.toReversed()].filter(Boolean))];
+    const from = senderOf(email);
+    // Mail to oneself has the same ID as the sent copy, and belongs in its conversation
+    if (config.domains?.includes(bareAddress(from).split("@")[1]))
+      candidates.push(...messageIds(email.message_id ?? ""));
     const threadId = await findThreadId(db, userId, apiKey, candidates);
 
     let attachments = [];
@@ -214,7 +218,6 @@ export default async ({ req, res, log, error }) => {
     }
 
     const authResult = email.authentication?.dmarc ?? null;
-    const from = senderOf(email);
     const unsubscribe = readUnsubscribe(email.headers);
     const { folder, spam_reason } = await chooseFolder(db, userId, email, from);
     const mailboxes = mailboxIds(

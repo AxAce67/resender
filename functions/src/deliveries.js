@@ -100,6 +100,9 @@ export async function recordDelivery(db, userId, event, error) {
     if (status === "bounced") failedTo.push(address);
   }
 
+  // Until it goes out, a scheduled email has the date it was written
+  const sentAt = Date.parse(email.scheduled_at) <= Date.now() && email.date < email.scheduled_at && email.scheduled_at;
+
   // Recount until the result is stable, so simultaneous events for different recipients don't leave a stale summary
   for (let saved = null, next = summarize(await listFor(db, emailId)); next !== saved;) {
     await db.updateRow({
@@ -109,6 +112,7 @@ export async function recordDelivery(db, userId, event, error) {
       data: {
         delivery: next,
         ...(failedTo.length && { is_read: false }),
+        ...(sentAt && { date: sentAt, sorted_at: sentAt }),
         ...(!email.message_id && data.message_id && { message_id: data.message_id })
       }
     });

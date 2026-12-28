@@ -215,10 +215,15 @@ export function Reader({
     queryFn: () => listThread(user!.id, threadId)
   });
   // A forged reply in Spam must not look like part of the conversation, or receive the answer
-  const data = thread?.filter(
-    (email) => (email.folder !== "trash" && email.folder !== "spam") || mails.some((mail) => mail.$id === email.$id)
+  const isListed = (email: Email) => mails.some((mail) => mail.$id === email.$id);
+  const visible = thread?.filter((email) => (email.folder !== "trash" && email.folder !== "spam") || isListed(email));
+  const hiddenCount = (thread?.length ?? 0) - (visible?.length ?? 0);
+  // Mail to oneself is stored as sent and as received. Show it once, preferring the copy in the open list
+  const rank = (email: Email) => Number(isListed(email)) * 2 + Number(email.folder !== "sent");
+  const data = visible?.filter(
+    (email) =>
+      !email.message_id || !visible.some((other) => other.message_id === email.message_id && rank(other) > rank(email))
   );
-  const hiddenCount = (thread?.length ?? 0) - (data?.length ?? 0);
   const last = data?.at(-1);
   const everyone = last ? [...last.to_addresses, ...last.cc_addresses] : [];
   const hasOthers =

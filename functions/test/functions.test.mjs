@@ -781,6 +781,22 @@ test("sending", async (t) => {
     assert.equal(result.status, 200, result.errors.join());
     assert.equal((await list("emails", alice, Query.equal("thread_id", original.$id))).length, 3);
   });
+  await t.test("puts mail to oneself in the conversation of the sent copy", async () => {
+    const receive = async (id, from) => {
+      resendMock.set(`GET /emails/receiving/${id}`, [
+        200,
+        { from, to: ["me@mail.example.com"], subject: "s", text: "t", headers: {}, message_id: "<out-1@ses.example>" }
+      ]);
+      const result = await webhook(id);
+      assert.equal(result.status, 200, result.errors.join());
+      const [row] = await list("emails", alice, Query.equal("resend_id", id));
+      await db.deleteRow({ databaseId, tableId: "emails", rowId: row.$id });
+      return row;
+    };
+    assert.equal((await receive("self-1", "Me <me@mail.example.com>")).thread_id, original.$id);
+    const forged = await receive("self-2", "carol@example.org");
+    assert.equal(forged.thread_id, forged.$id);
+  });
 });
 
 test("push subscriptions", async (t) => {
@@ -902,6 +918,25 @@ test("delivery results", async (t) => {
     await webhook("", { event: event("delivery_delayed", ["carol@example.org"]) });
     assert.equal((await get()).delivery, "delivered");
     assert.equal(email.recipients, "Carol <Carol@example.org>, dan@example.org, eve@example.org");
+  });
+  await t.test("dates a scheduled email by when it went out", async () => {
+    const before = await get();
+    const change = (data) => db.updateRow({ databaseId, tableId: "emails", rowId: before.$id, data });
+    const dates = async () => {
+      await webhook("", { event: event("delivered", ["late@example.org"]) });
+      const { date, sorted_at } = await get();
+      return [Date.parse(date), Date.parse(sorted_at)];
+    };
+    const written = Date.now() - 7_200_000;
+    const due = Date.now() - 3_600_000;
+    const at = (time) => new Date(time).toISOString();
+    await change({ date: at(written), sorted_at: at(written) });
+    assert.deepEqual(await dates(), [written, written]);
+    await change({ scheduled_at: at(due) });
+    assert.deepEqual(await dates(), [due, due]);
+    await change({ date: before.date, sorted_at: before.sorted_at, scheduled_at: null });
+    const [row] = await list("deliveries", alice, Query.equal("address", "late@example.org"));
+    await db.deleteRow({ databaseId, tableId: "deliveries", rowId: row.$id });
   });
   await t.test("shows who was not reached and why, marks it unread and notifies", async () => {
     await call(alice, "PUT /push", {
