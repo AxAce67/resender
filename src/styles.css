@@ -13,7 +13,7 @@
 }
 
 @theme {
-  /* Only white, black and gray. The exceptions are red for errors and the label colors users pick */
+  /* Only white, black and gray. The exceptions are red for errors, green on the status page and the label colors users pick */
   --color-canvas: light-dark(#f7f7f7, #0a0a0a);
   --color-surface: light-dark(#ffffff, #121212);
   --color-hover: light-dark(#f0f0f0, #1f1f1f);
@@ -22,6 +22,8 @@
   --color-ink: light-dark(#0d0d0d, #f2f2f2);
   --color-muted: light-dark(#5f5f5f, #a3a3a3);
   --color-danger: light-dark(#b3122f, #ff8a9b);
+  --color-up: light-dark(#167a41, #4cc38a);
+  --color-down: light-dark(#d92d3f, #f2566a);
   --font-sans: "Helvetica Neue", Arial, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
 }
 

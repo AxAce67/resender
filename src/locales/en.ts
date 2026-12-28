@@ -1292,6 +1292,8 @@ export const en: Messages = {
     uptime: (rate: string) => `${rate} uptime`,
     states: { UP: "Working", DOWN: "Down", DEGRADED: "Slow", MAINTENANCE: "Maintenance" },
     noData: "No data",
+    wasDown: "Time it was down",
+    legend: "What the colors mean",
     daysAgo: (n: number) => `${n} days ago`,
     today: "Today",
     monitors: {

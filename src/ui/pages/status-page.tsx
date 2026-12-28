@@ -8,6 +8,12 @@ import { DocumentHeader } from "../components/document-header";
 const percent = (share: number) => `${Math.floor(share * 10_000) / 100}%`;
 const dayOf = (ts: number) => new Date(ts * 1000).toLocaleDateString(locale, { month: "short", day: "numeric" });
 
+const legend = [
+  ["bg-up", t.status.states.UP],
+  ["bg-down", t.status.wasDown],
+  ["bg-selected", t.status.noData]
+];
+
 export function StatusPage() {
   const { data, error, dataUpdatedAt } = useStatus();
   const isDown = data?.some(({ currentStatus }) => currentStatus === "DOWN");
@@ -25,9 +31,9 @@ export function StatusPage() {
         <p className="mt-3 text-muted">{t.status.lead}</p>
         <div
           role="status"
-          className={`mt-8 flex items-center gap-3 rounded-xl border px-4 py-3.5 ${isDown || error ? "border-danger text-danger" : "border-line"}`}
+          className={`mt-8 flex items-center gap-3 rounded-xl border px-4 py-3.5 ${isDown || error ? "border-danger/50 bg-danger/8 text-danger" : data ? "border-up/40 bg-up/8" : "border-line"}`}
         >
-          {isDown || error ? <CircleAlert size={18} /> : data && <CircleCheck size={18} />}
+          {isDown || error ? <CircleAlert size={18} /> : data && <CircleCheck size={18} className="text-up" />}
           <span className="font-bold">
             {error ? t.status.unavailable : !data ? t.common.loading : isDown ? t.status.someDown : t.status.allUp}
           </span>
@@ -47,7 +53,9 @@ export function StatusPage() {
                 <li key={tag} className="p-4 sm:p-5">
                   <div className="flex items-baseline gap-3">
                     <h2 className="font-bold">{known.name}</h2>
-                    <p className={`ml-auto shrink-0 text-xs ${hasFailed ? "font-bold text-danger" : "text-muted"}`}>
+                    <p
+                      className={`ml-auto shrink-0 text-xs ${hasFailed ? "font-bold text-danger" : currentStatus === "UP" ? "font-bold text-up" : "text-muted"}`}
+                    >
                       {rate && <span className="font-normal text-muted">{t.status.uptime(rate)} · </span>}
                       {t.status.states[currentStatus as keyof typeof t.status.states] ?? t.status.noData}
                     </p>
@@ -60,11 +68,11 @@ export function StatusPage() {
                         <span
                           key={day.ts}
                           title={`${dayOf(day.ts)}: ${failed === null ? t.status.noData : t.status.uptime(percent(1 - failed))}`}
-                          className={`flex min-w-0 flex-1 flex-col justify-end overflow-hidden rounded-[1px] ${failed === null ? "bg-selected" : "bg-ink"}`}
+                          className={`flex min-w-0 flex-1 flex-col justify-end overflow-hidden rounded-[1px] ${failed === null ? "bg-selected" : "bg-up"}`}
                         >
                           {/* A few minutes would be too thin to see */}
                           {!!failed && (
-                            <span className="bg-danger" style={{ height: `${Math.max(20, failed * 100)}%` }} />
+                            <span className="bg-down" style={{ height: `${Math.max(20, failed * 100)}%` }} />
                           )}
                         </span>
                       );
@@ -77,6 +85,16 @@ export function StatusPage() {
                 </li>
               );
             })}
+          </ul>
+        )}
+        {data && (
+          <ul aria-label={t.status.legend} className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
+            {legend.map(([color, label]) => (
+              <li key={label} className="flex items-center gap-1.5">
+                <span aria-hidden className={`size-2.5 rounded-[2px] ${color}`} />
+                {label}
+              </li>
+            ))}
           </ul>
         )}
         <p className="mt-6 text-xs leading-6 text-muted">

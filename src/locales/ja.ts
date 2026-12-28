@@ -1274,6 +1274,8 @@ export const ja = {
     uptime: (rate: string) => `稼働率 ${rate}`,
     states: { UP: "正常", DOWN: "停止中", DEGRADED: "遅くなっています", MAINTENANCE: "メンテナンス中" },
     noData: "記録なし",
+    wasDown: "止まっていた時間",
+    legend: "色の意味",
     daysAgo: (n: number) => `${n}日前`,
     today: "今日",
     monitors: {
