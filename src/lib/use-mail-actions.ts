@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toErrorMessage } from "./appwrite";
 import { isOwnAddress } from "./mailboxes";
 import { formatShortDateTime, parseAddress } from "./format";
-import { labelEmails, pendingSchedule, updateEmails, type EmailChanges, type EmailSummary } from "./mail";
+import { labelEmails, pendingSchedule, refreshMails, updateEmails, type EmailChanges, type EmailSummary } from "./mail";
 import { notify } from "./notify";
 import { setSenderRule, type SenderRule } from "./senders";
 import { useResendConfig } from "./use-resend-config";
@@ -23,26 +23,24 @@ export function useMailActions() {
       request: (ids: string[]) => Promise<void>
     ) => {
       if (!mails.length) return false;
-      const ids = mails.map((mail) => mail.$id);
+      const ids = new Set(mails.map((mail) => mail.$id));
       updating++;
-      // Update the screen without waiting for the response. On failure, the final refetch restores it
-      for (const queryKey of [["emails"], ["thread"]]) {
-        await queryClient.cancelQueries({ queryKey });
-        queryClient.setQueriesData<EmailSummary[]>({ queryKey }, (rows) =>
-          rows?.map((row) => (ids.includes(row.$id) ? apply(row) : row))
-        );
-      }
       try {
-        await request(ids);
+        // Update the screen without waiting for the response. On failure, the final refetch restores it
+        for (const queryKey of [["emails"], ["thread"]]) {
+          await queryClient.cancelQueries({ queryKey });
+          queryClient.setQueriesData<EmailSummary[]>({ queryKey }, (rows) =>
+            rows?.map((row) => (ids.has(row.$id) ? apply(row) : row))
+          );
+        }
+        await request([...ids]);
         return true;
       } catch (error) {
         notify(t.mailActions.failed(toErrorMessage(error)));
         return false;
       } finally {
         updating--;
-        for (const key of ["emails", "thread", "sidebar-counts"]) {
-          void queryClient.invalidateQueries({ queryKey: [key] });
-        }
+        refreshMails(queryClient);
       }
     },
     [queryClient]

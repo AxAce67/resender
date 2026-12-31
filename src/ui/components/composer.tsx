@@ -6,37 +6,24 @@ import { toErrorMessage, UserError } from "../../lib/appwrite";
 import { useAuth } from "../../lib/auth-context";
 import { listDeliveries } from "../../lib/deliveries";
 import { discardDraft } from "../../lib/discard-draft";
-import {
-  deleteOwnFiles,
-  getDraft,
-  saveAfterLeaving,
-  saveDraft,
-  takeUnsavedDraft,
-  type Draft,
-  type DraftKind
-} from "../../lib/drafts";
-import {
-  getEmail,
-  listAttachments,
-  uploadAttachment,
-  type Attachment,
-  type Email,
-  type ResendConfig
-} from "../../lib/mail";
+import { buildDraft, emptyDraft, signatureBlock } from "../../lib/compose-draft";
+import { deleteOwnFiles, getDraft, takeUnsavedDraft, type Draft, type DraftKind } from "../../lib/drafts";
+import { getEmail, listAttachments, uploadAttachment } from "../../lib/mail";
+import { useAutosave } from "../../lib/use-autosave";
 import { hasFiles } from "../../lib/mail-html";
-import { findMailbox, isOwnAddress, senderAddress, type Mailbox } from "../../lib/mailboxes";
-import { notify } from "../../lib/notify";
+import { senderAddress, type Mailbox } from "../../lib/mailboxes";
 import { cancelSend, isSending, queueSend } from "../../lib/outbox";
 import { useResendConfig } from "../../lib/use-resend-config";
 import { fileInfo, rememberImage } from "../../lib/files";
 import { closeAddresses, splitAddresses } from "../../lib/format";
 import { toEmailHtml } from "../../lib/rich-text";
 import { AddressInput } from "./address-input";
-import { BodyEditor, EditorToolbar, insertBody, insertImage, replaceSignature, useBodyEditor } from "./body-editor";
+import { BodyEditor, EditorToolbar } from "./body-editor";
+import { insertBody, insertImage, replaceSignature, useBodyEditor } from "../../lib/use-body-editor";
 import { MailboxSelect } from "./mailbox-select";
 import { SetupNotice } from "./setup-notice";
 import { TemplateDialog } from "./template-dialog";
-import { locale, t } from "../../lib/i18n";
+import { t } from "../../lib/i18n";
 
 function parseAddresses(input: string): string[] {
   return splitAddresses(input)
@@ -53,118 +40,9 @@ const titles: Record<DraftKind, string> = {
   forward: t.common.forward
 };
 
-const emptyDraft: Draft = {
-  kind: "new",
-  replyToId: null,
-  to: "",
-  cc: "",
-  bcc: "",
-  subject: "",
-  body: "",
-  bodyHtml: "",
-  scheduledAt: "",
-  mailboxId: "",
-  fromLocal: "",
-  attachments: []
-};
-
 function bytesToLabel(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))}KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
-}
-
-const bareAddress = (value: string) => (value.match(/<([^<>]+)>/)?.[1] ?? value).trim().toLowerCase();
-
-function plainText(email: Email) {
-  if (email.text_body) return email.text_body;
-  if (!email.html_body) return t.common.noBody;
-  // Scripts don't run and images don't load in a document made by DOMParser
-  const parsed = new DOMParser().parseFromString(email.html_body, "text/html");
-  parsed.querySelectorAll("style, script, title").forEach((node) => node.remove());
-  parsed.querySelectorAll("br").forEach((node) => node.replaceWith("\n"));
-  parsed.querySelectorAll("p, div, tr, li, h1, h2, h3").forEach((node) => node.append("\n"));
-  return (parsed.body.textContent ?? "")
-    .replace(/[ \t]+/g, " ")
-    .replace(/\s*\n\s*\n\s*/g, "\n\n")
-    .trim();
-}
-
-const signatureBlock = ({ signature }: Mailbox) => (signature ? `\n\n${signature}` : "");
-
-const inherit = (attachments: Attachment[], keepsImages: boolean) =>
-  attachments.flatMap(({ file_id: fileId, filename, size, content_id }) =>
-    fileId ? [{ fileId, filename, size, isOwn: false, isInline: keepsImages && content_id === fileId }] : []
-  );
-
-function buildDraft(
-  mode: string,
-  email: Email,
-  attachments: Attachment[],
-  config: ResendConfig,
-  failedTo: string[]
-): Draft {
-  const { mailboxes, domains } = config;
-  const isOwn = email.folder === "sent" || isOwnAddress(domains, email.from_address);
-  const received = isOwn
-    ? email.from_address
-    : [...email.to_addresses, ...email.cc_addresses, ...(email.delivered_to ?? [])].find((address) =>
-        findMailbox(mailboxes, address)
-      );
-  const mailbox =
-    (received && findMailbox(mailboxes, received)) ||
-    (mailboxes.find(({ id }) => email.mailboxes?.includes(id)) ?? mailboxes[0]);
-  const ownAddress = received ? bareAddress(received) : "";
-  const subject = email.subject || t.common.noSubject;
-  const quoted = plainText(email)
-    .split("\n")
-    .map((line) => `> ${line}`)
-    .join("\n");
-  const body = t.composer.quote(
-    signatureBlock(mailbox),
-    email.from_address,
-    new Date(email.date).toLocaleString(locale),
-    subject,
-    quoted
-  );
-
-  if (mode === "resend") {
-    return {
-      ...emptyDraft,
-      mailboxId: mailbox.id,
-      fromLocal: mailbox.local ? "" : bareAddress(email.from_address).split("@")[0],
-      to: failedTo.join(", "),
-      subject: email.subject ?? "",
-      body: email.text_body ?? "",
-      bodyHtml: email.html_body ?? "",
-      attachments: inherit(attachments, true)
-    };
-  }
-
-  if (mode === "forward") {
-    return {
-      ...emptyDraft,
-      kind: "forward",
-      mailboxId: mailbox.id,
-      subject: /^fwd?:/i.test(subject) ? subject : `Fwd: ${subject}`,
-      body,
-      attachments: inherit(attachments, false)
-    };
-  }
-
-  const others = (list: string[]) => list.filter((address) => bareAddress(address) !== ownAddress);
-  const primary = isOwn ? email.to_addresses : email.reply_to?.length ? email.reply_to : [email.from_address];
-  const to = mode === "replyAll" && !isOwn ? [...primary, ...others(email.to_addresses)] : primary;
-  return {
-    ...emptyDraft,
-    kind: mode === "replyAll" ? "replyAll" : "reply",
-    replyToId: email.$id,
-    mailboxId: mailbox.id,
-    fromLocal: mailbox.local || !ownAddress.endsWith(`@${mailbox.domain}`) ? "" : ownAddress.split("@")[0],
-    to: [...new Set(to)].join(", "),
-    cc: mode === "replyAll" ? others(email.cc_addresses).join(", ") : "",
-    subject: /^re:/i.test(subject) ? subject : `Re: ${subject}`,
-    body
-  };
 }
 
 type ComposerProps = {
@@ -246,66 +124,6 @@ export function Composer({ draftId, emailId, mode, mailboxId, to, isInline = fal
     />
   );
 }
-
-function useAutosave(draftId: string, initial: Draft, draft: Draft, reopen: (id: string) => void) {
-  const queryClient = useQueryClient();
-  const [status, setStatus] = useState("");
-  const latest = useRef(draft);
-  const savedContent = useRef(initial.isUnsaved ? "" : toContent(initial));
-  const queue = useRef<Promise<boolean>>(Promise.resolve(true));
-  const isClosed = useRef(false);
-
-  const save = useCallback(
-    (force = false) => {
-      const content = toContent(latest.current);
-      if (isClosed.current || (!force && content === savedContent.current)) return queue.current;
-      const snapshot = latest.current;
-      savedContent.current = content;
-      setStatus(t.common.saving);
-      queue.current = queue.current.then(async () => {
-        try {
-          await saveDraft(draftId, snapshot);
-          setStatus(t.composer.saved);
-          return true;
-        } catch {
-          savedContent.current = "";
-          setStatus(t.composer.notSaved);
-          return false;
-        }
-      });
-      return queue.current;
-    },
-    [draftId]
-  );
-
-  useEffect(() => {
-    latest.current = draft;
-    const timer = window.setTimeout(() => void save(), 1200);
-    return () => window.clearTimeout(timer);
-  }, [draft, save]);
-
-  useEffect(
-    () => () => {
-      if (isClosed.current) return;
-      void saveAfterLeaving(draftId, latest.current, save()).then((isSaved) => {
-        void queryClient.invalidateQueries({ queryKey: ["drafts"] });
-        void queryClient.invalidateQueries({ queryKey: ["sidebar-counts"] });
-        if (!isSaved) notify(t.composer.lost, { label: t.composer.open, run: () => reopen(draftId) }, 60_000);
-      });
-    },
-    [save, queryClient, draftId, reopen]
-  );
-
-  const close = useCallback(() => {
-    isClosed.current = true;
-    return queue.current;
-  }, []);
-
-  return { status, save, close, latest };
-}
-
-const toContent = (draft: Draft) =>
-  JSON.stringify({ ...emptyDraft, ...draft, id: undefined, updatedAt: undefined, isUnsaved: undefined });
 
 type ComposeFormProps = Record<"draftId" | "userId" | "loginLocal", string> & {
   mailboxes: Mailbox[];

@@ -278,8 +278,9 @@ export function encodeHeader(value: string) {
 }
 
 function encodeAddress(value: string) {
+  value = value.replace(/[\r\n]+/g, " ");
   const [, name, address] = /^\s*"?([\s\S]*?)"?\s*<([^<>]+)>\s*$/.exec(value) ?? [];
-  if (!address) return value.replace(/[\r\n]+/g, " ");
+  if (!address) return value;
   if (!name) return address;
   const isSimple = /^[\w !#$%&'*+/=?^`{|}~-]*$/.test(name) && !name.includes("=?");
   const isAscii = /^[\x20-\x7e]*$/.test(name) && !name.includes("=?");
@@ -338,9 +339,9 @@ export function writeMail(mail: WrittenMail) {
     ["Reply-To", people(mail.replyTo)],
     ["Subject", encodeHeader(mail.subject)],
     ["Date", new Date(mail.date).toUTCString().replace("GMT", "+0000")],
-    ["Message-ID", mail.messageId],
-    ["In-Reply-To", mail.inReplyTo],
-    ["References", mail.references.join("\r\n ")],
+    ["Message-ID", mail.messageId.replace(/[\r\n]+/g, " ")],
+    ["In-Reply-To", mail.inReplyTo.replace(/[\r\n]+/g, " ")],
+    ["References", mail.references.map((id) => id.replace(/[\r\n]+/g, " ")).join("\r\n ")],
     [
       "X-Gmail-Labels",
       encodeHeader(

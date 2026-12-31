@@ -6,22 +6,12 @@ import { toErrorMessage } from "../../lib/appwrite";
 import { setupMailbox, type DomainChoices, type SetupResult } from "../../lib/connection";
 import type { ResendConfig } from "../../lib/mail";
 import type { Mailbox } from "../../lib/mailboxes";
-import { resumePath } from "../../lib/setup";
+import { resumePath, type AddressDraft } from "../../lib/setup";
 import { ResendLink } from "../components/connection-parts";
 import { FormField } from "../components/form-field";
 import { StepBody } from "./step-body";
 import { joinList } from "../../lib/format";
 import { t } from "../../lib/i18n";
-
-export type AddressDraft = {
-  typed: string;
-  picked: string | null;
-  isNew: boolean;
-  newDomain: string;
-  takesRest: boolean;
-};
-
-export const emptyDraft: AddressDraft = { typed: "", picked: null, isNew: false, newDomain: "", takesRest: false };
 
 type DomainOption = { name: string; note?: string };
 

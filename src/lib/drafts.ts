@@ -88,10 +88,10 @@ async function fromRow(row: DraftRow): Promise<SavedDraft> {
   return { ...stored, attachments, ...place };
 }
 
-export async function listDrafts(userId: string) {
+export async function listDrafts(userId: string, limit: number) {
   const { rows } = await db.listRows<DraftRow>({
     ...table,
-    queries: [Query.equal("user_id", userId), Query.orderDesc("$updatedAt"), Query.limit(200)],
+    queries: [Query.equal("user_id", userId), Query.orderDesc("$updatedAt"), Query.limit(limit)],
     total: false
   });
   return Promise.all(rows.map(fromRow));

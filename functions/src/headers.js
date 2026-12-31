@@ -48,6 +48,7 @@ export function senderOf(email) {
   const phrase = raw.match(/^([\s\S]*?)<[^<>]*>\s*$/)?.[1].trim() ?? "";
   const name = decodeWords(phrase.replace(/^"([\s\S]*)"$/, "$1").replace(/\\(.)/g, "$1"))
     // Angle brackets in a name could be read as an address. Bidi control characters are used to disguise text
+    // eslint-disable-next-line no-control-regex -- Strip ASCII controls from the display name.
     .replace(/[<>\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, " ")
     .replace(/\s+/g, " ")
     .trim()

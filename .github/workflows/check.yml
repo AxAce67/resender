@@ -23,8 +23,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm install --ignore-scripts --omit=dev
+      - run: npm ci --ignore-scripts --omit=dev
         working-directory: functions
-      - run: npm run lint
+      - run: npm run lint -- --max-warnings=0
       - run: npm run build
-      - run: npm run test:seal
+      - run: npm test
+      - run: npx playwright install --with-deps chromium firefox webkit --only-shell
+      - run: npm run test:ui

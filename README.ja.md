@@ -103,8 +103,10 @@ docker build -t resender-web \
 ## 開発
 
 - `npm run lint`、`npm run build`
-- `npm run test:seal`（暗号化。接続は要らない）
-- `npm run test:functions`（`.env.local` のAppwriteに一時データを作り、最後に消す）
+- `npm test`（暗号化、添付の削除、容量計算、メールの一括操作をオフラインで確認）
+- `npx playwright install chromium firefox webkit --only-shell` の後に `npm run test:ui`（ローカルのデモとテスト用の応答を使用）
+- `npm run test:functions` は `.env.local` のAppwriteに毎回専用DBとバケットを作成し、終了時に削除します。ユーザー管理は同じプロジェクトで一時アカウントを使います。DB・バケットを作成・削除できるキーが必要です。強制終了時はログの `qa_` で始まるIDを確認してください。
+- 関数の依存関係は `functions/package-lock.json` で固定します。更新時は `functions/` で `npm install` を実行し、ロックファイルも含めてください。
 
 ## ライセンス
 

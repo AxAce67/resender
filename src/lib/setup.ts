@@ -15,3 +15,13 @@ export const rememberPage = (path: string) => {
   lastPage = path;
 };
 export const getLastPage = () => lastPage;
+
+export type AddressDraft = {
+  typed: string;
+  picked: string | null;
+  isNew: boolean;
+  newDomain: string;
+  takesRest: boolean;
+};
+
+export const emptyDraft: AddressDraft = { typed: "", picked: null, isNew: false, newDomain: "", takesRest: false };

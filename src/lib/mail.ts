@@ -7,8 +7,10 @@ import { sealFile, createFileKey } from "../../functions/src/seal";
 import { deleteDraft, newDraftId, saveDraft } from "./drafts";
 import { rememberFile } from "./files";
 import { parseAddress } from "./format";
+import { applyBatches, finishDeletion } from "./mail-batches";
 import { changeStored, readStored, removeStored, startMailStore, toSearchable } from "./mail-store";
 import { getOwner, openAttachment, openEmail, openSummary } from "./open-rows";
+import { collectPages } from "./row-pages";
 import { databaseId } from "./place";
 
 export type EmailSummary = Models.Row & {
@@ -215,12 +217,15 @@ export async function listThread(userId: string, threadId: string) {
 }
 
 export async function listAttachments(emailIds: string[]) {
-  const { rows } = await db.listRows<Attachment>({
-    databaseId,
-    tableId: "attachments",
-    queries: [Query.equal("email_id", emailIds), Query.limit(500)],
-    total: false
-  });
+  if (!emailIds.length) return [];
+  const rows = await collectPages(500, (limit, cursor) =>
+    db.listRows<Attachment>({
+      databaseId,
+      tableId: "attachments",
+      queries: [Query.equal("email_id", emailIds), Query.limit(limit), ...(cursor ? [Query.cursorAfter(cursor)] : [])],
+      total: false
+    })
+  );
   return Promise.all(rows.map(openAttachment));
 }
 
@@ -232,12 +237,15 @@ export async function countSidebar(userId: string) {
       queries: [Query.equal("user_id", userId), ...queries]
     });
   const [unread, drafts, failed] = await Promise.all([
-    list("emails", [
-      Query.equal("folder", "inbox"),
-      Query.equal("is_read", false),
-      Query.select(["$id", "mailboxes"]),
-      Query.limit(500)
-    ]),
+    collectPages(500, (limit, cursor) =>
+      list("emails", [
+        Query.equal("folder", "inbox"),
+        Query.equal("is_read", false),
+        Query.select(["$id", "mailboxes"]),
+        Query.limit(limit),
+        ...(cursor ? [Query.cursorAfter(cursor)] : [])
+      ])
+    ),
     list("drafts", [Query.select(["$id"]), Query.limit(1)]),
     list("emails", [
       Query.equal("folder", "sent"),
@@ -247,15 +255,16 @@ export async function countSidebar(userId: string) {
     ])
   ]);
   const byMailbox: Record<string, number> = {};
-  for (const id of unread.rows.flatMap(({ mailboxes }) => mailboxes ?? [])) byMailbox[id] = (byMailbox[id] ?? 0) + 1;
-  return { unreadInbox: unread.total, drafts: drafts.total, failed: failed.total, byMailbox };
+  for (const id of unread.flatMap(({ mailboxes }) => mailboxes ?? [])) byMailbox[id] = (byMailbox[id] ?? 0) + 1;
+  return { unreadInbox: unread.length, drafts: drafts.total, failed: failed.total, byMailbox };
 }
 
-export async function updateEmails(ids: string[], changes: EmailChanges) {
-  for (let i = 0; i < ids.length; i += 100) {
-    await callApi("PATCH", "/emails", { ids: ids.slice(i, i + 100), changes });
-  }
-  changeStored(ids, () => changes);
+export function updateEmails(ids: string[], changes: EmailChanges) {
+  return applyBatches(
+    ids,
+    (batch) => callApi("PATCH", "/emails", { ids: batch, changes }),
+    (batch) => changeStored(batch, () => changes)
+  );
 }
 
 export function refreshMails(queryClient: QueryClient) {
@@ -268,27 +277,34 @@ export function refreshAfterDeleting(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: ["usage"] });
 }
 
-export async function deleteForever(ids: string[]) {
-  await callApi("POST", "/emails/delete", { ids });
-  removeStored(({ $id }) => ids.includes($id));
+const deleteSelection = (selection: { ids: string[] } | { folder: "trash" | "spam" }) =>
+  finishDeletion(() => callApi<{ isDone: boolean }>("POST", "/emails/delete", selection));
+
+export function deleteForever(ids: string[]) {
+  return applyBatches(
+    ids,
+    (batch) => deleteSelection({ ids: batch }),
+    (batch) => {
+      const deleted = new Set(batch);
+      removeStored((mail) => deleted.has(mail.$id) && (mail.folder === "trash" || mail.folder === "spam"));
+    }
+  );
 }
 
 export async function emptyFolder(folder: "trash" | "spam") {
-  for (;;) {
-    const { isDone } = await callApi<{ isDone: boolean }>("POST", "/emails/delete", { folder });
-    if (isDone) break;
-  }
+  await deleteSelection({ folder });
   removeStored((mail) => mail.folder === folder);
 }
 
-export async function labelEmails(ids: string[], id: string, on: boolean) {
-  for (let i = 0; i < ids.length; i += 100) {
-    await callApi("PATCH", "/emails", { ids: ids.slice(i, i + 100), changes: { label: { id, on } } });
-  }
-  changeStored(ids, ({ labels }) => {
-    const others = (labels ?? []).filter((label) => label !== id);
-    return { labels: on ? [...others, id] : others };
-  });
+export function labelEmails(ids: string[], id: string, on: boolean) {
+  return applyBatches(
+    ids,
+    (batch) => callApi("PATCH", "/emails", { ids: batch, changes: { label: { id, on } } }),
+    (batch) => changeStored(batch, ({ labels }) => {
+      const others = (labels ?? []).filter((label) => label !== id);
+      return { labels: on ? [...others, id] : others };
+    })
+  );
 }
 
 const UPLOAD_PIECE = 5 * 1024 * 1024;

@@ -9,35 +9,54 @@ const limitBytes = () => (Number(process.env.STORAGE_LIMIT_MB) || 500) * 1024 * 
 
 export const byteSize = (...texts) => texts.reduce((sum, text) => sum + Buffer.byteLength(text ?? ""), 0);
 
-export async function listAll(db, tableId, userId, columns, limit = PAGE) {
-  const all = [];
+export async function* rowPages(db, tableId, filters, columns, limit = PAGE) {
+  let cursor;
   for (;;) {
     const { rows } = await db.listRows({
       databaseId: DB,
       tableId,
       queries: [
-        Query.equal("user_id", userId),
+        ...filters,
         Query.select(["$id", ...columns]),
         Query.limit(limit),
-        ...(all.length ? [Query.cursorAfter(all.at(-1).$id)] : [])
+        ...(cursor ? [Query.cursorAfter(cursor)] : [])
       ],
       total: false
     });
-    all.push(...rows);
-    if (rows.length < limit) return all;
+    yield rows;
+    if (rows.length < limit) return;
+    cursor = rows.at(-1).$id;
   }
 }
 
 async function usedBytes(db, userId) {
-  const [uploads, attachments, ...texts] = await Promise.all([
-    listAll(db, "uploads", userId, ["size"]),
-    listAll(db, "attachments", userId, ["file_id", "size"]),
-    ...["emails", "drafts", "templates"].map((tableId) => listAll(db, tableId, userId, ["size"]))
+  const filters = [Query.equal("user_id", userId)];
+  // Keep only the sizes of unique files. Text rows can be summed one page at a time.
+  const files = new Map();
+  async function countUploads() {
+    for await (const rows of rowPages(db, "uploads", filters, ["size"])) {
+      for (const { $id, size } of rows) if (!files.has($id)) files.set($id, size);
+    }
+  }
+  async function countAttachments() {
+    for await (const rows of rowPages(db, "attachments", filters, ["file_id", "size"])) {
+      // Attachment size takes precedence regardless of which query finishes first.
+      for (const { file_id, size } of rows) if (file_id) files.set(file_id, size);
+    }
+  }
+  async function textSize(tableId) {
+    let total = 0;
+    for await (const rows of rowPages(db, tableId, filters, ["size"])) {
+      for (const row of rows) total += row.size ?? 0;
+    }
+    return total;
+  }
+  const [emails, drafts, templates] = await Promise.all([
+    textSize("emails"), textSize("drafts"), textSize("templates"), countUploads(), countAttachments()
   ]);
-  // A file can be an upload and belong to several emails, but it is stored once
-  const files = new Map(uploads.map(({ $id, size }) => [$id, size]));
-  for (const { file_id, size } of attachments) if (file_id) files.set(file_id, size);
-  return [...files.values(), ...texts.flat().map(({ size }) => size ?? 0)].reduce((sum, size) => sum + size, 0);
+  let total = emails + drafts + templates;
+  for (const size of files.values()) total += size;
+  return total;
 }
 
 export const getUsage = async ({ db, userId }) => ({ used: await usedBytes(db, userId), limit: limitBytes() });

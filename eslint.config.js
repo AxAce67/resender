@@ -7,6 +7,18 @@ import tseslint from "typescript-eslint";
 export default defineConfig(
   { ignores: ["dist", "node_modules", "supabase"] },
   {
+    files: ["functions/src/**/*.js", "functions/test/**/*.mjs", "scripts/**/*.mjs"],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      globals: Object.fromEntries([
+        "AbortSignal", "Blob", "Buffer", "CompressionStream", "DecompressionStream", "FormData", "Response",
+        "TextDecoder", "TextEncoder", "URL", "URLSearchParams", "atob", "btoa", "console",
+        "crypto", "fetch", "process", "setTimeout"
+      ].map((name) => [name, "readonly"]))
+    },
+    rules: { "no-unused-vars": ["error", { ignoreRestSiblings: true }] }
+  },
+  {
     files: ["**/*.{ts,tsx}"],
     extends: [
       js.configs.recommended,

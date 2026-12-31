@@ -27,6 +27,7 @@ export const fileInfo = (fileId: string) => known.get(fileId) ?? { key: null, ty
 
 export async function loadFile(fileId: string) {
   const response = await fetch(storage.getFileDownload({ bucketId, fileId }), {
+    redirect: "error",
     headers: { "X-Appwrite-Project": import.meta.env.VITE_APPWRITE_PROJECT_ID, "X-Appwrite-JWT": await getJwt() }
   });
   if (!response.ok) throw new UserError(t.files.downloadFailed, { cause: response.status });

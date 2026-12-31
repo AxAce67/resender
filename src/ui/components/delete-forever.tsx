@@ -15,10 +15,12 @@ export function DeleteForeverDialog({ mails, onClose, onDone }: DeleteForeverDia
       busyLabel={t.common.deleting}
       onClose={onClose}
       onConfirm={async () => {
-        const ids = mails.map(({ $id }) => $id);
-        for (let i = 0; i < ids.length; i += 100) await deleteForever(ids.slice(i, i + 100));
+        try {
+          await deleteForever(mails.map(({ $id }) => $id));
+        } finally {
+          refreshAfterDeleting(queryClient);
+        }
         onDone();
-        refreshAfterDeleting(queryClient);
         notify(t.deleteForever.done);
       }}
     >

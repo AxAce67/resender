@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { siteKey } from "../../lib/signup";
 import { lang } from "../../lib/i18n";
 
 type Turnstile = {
@@ -13,7 +14,6 @@ declare global {
 }
 
 const SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-export const siteKey: string | undefined = import.meta.env.VITE_TURNSTILE_SITE_KEY || undefined;
 
 let loading: Promise<Turnstile> | null = null;
 

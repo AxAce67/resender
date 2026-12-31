@@ -12,7 +12,7 @@ export function readUnsubscribe(headers) {
   const url = targets.find((value) => /^https:\/\//i.test(value) && URL.canParse(value) && value.length <= 2000);
   const mailto = targets.find((value) => /^mailto:[^@?]+@[^@?]+/i.test(value) && value.length <= 2000);
   if (!url && !mailto) return null;
-  const oneClick = Boolean(url) && /one-click/i.test(header(headers, "list-unsubscribe-post"));
+  const oneClick = Boolean(url) && /^list-unsubscribe\s*=\s*one-click$/i.test(header(headers, "list-unsubscribe-post").trim());
   return { url: url ?? null, mailto: mailto ?? null, oneClick };
 }
 
@@ -83,7 +83,11 @@ export async function unsubscribe({ db, userId, body }) {
   const email = await getRowOrNull(db, "emails", String(body.id ?? ""));
   if (email?.user_id !== userId) throw new HttpError(404, "emailNotFound");
   const { url, oneClick } = JSON.parse(email.unsubscribe || "{}");
-  if (!oneClick || !url || !URL.canParse(url) || new URL(url).port) {
+  const target = typeof url === "string" && URL.canParse(url) ? new URL(url) : null;
+  if (
+    email.spam_reason || email.folder === "spam" || email.auth_result === "fail" ||
+    oneClick !== true || target?.protocol !== "https:" || target.port || target.username || target.password
+  ) {
     throw new HttpError(400, "cannotUnsubscribe");
   }
   const status = await transport.post(url).catch(() => 0);

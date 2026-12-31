@@ -1,123 +1,112 @@
-import {
-  LinearFilter,
-  LinearMipmapLinearFilter,
-  Mesh,
-  OrthographicCamera,
-  RepeatWrapping,
-  Scene,
-  ShaderMaterial,
-  SphereGeometry,
-  TextureLoader,
-  Vector3,
-  WebGLRenderer
-} from "three";
+// An orthographic sphere can be drawn directly from screen coordinates. One triangle
+// covers the canvas, with the sphere center at its bottom and room for the atmosphere.
+const vertex = `#version 300 es
+out vec2 point;
+void main() {
+  vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+  point = vec2(p.x, (p.y + 1.0) * 0.5) * 1.04;
+  gl_Position = vec4(p, 0.0, 1.0);
+}`;
 
-/** The box shows the upper half of the globe, with this much room around it for the air */
-const MARGIN = 1.04;
-const SWAY = 0.16;
-const SWAY_MS = 60_000;
-
-const vertexShader = `
-  varying vec2 vUv;
-  varying vec3 vNormal;
-  void main() {
-    vUv = uv;
-    vNormal = normalize(mat3(modelMatrix) * normal);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-
-const groundShader = `
-  uniform sampler2D day;
-  uniform sampler2D lights;
-  uniform vec3 sun;
-  varying vec2 vUv;
-  varying vec3 vNormal;
-  void main() {
-    vec3 normal = normalize(vNormal);
-    float facing = max(normal.z, 0.0);
-    float height = dot(normal, sun);
-    float daylight = smoothstep(-0.12, 0.55, height);
-    float ground = texture2D(day, vUv).r;
-    float city = texture2D(lights, vUv).r;
-    float color = ground * (0.13 + daylight * 0.62);
-    color += pow(city, 1.1) * 1.5 * (1.0 - daylight);
-    float rim = pow(1.0 - facing, 3.5);
-    color += rim * (0.04 + 0.5 * smoothstep(-0.35, 0.7, height));
-    gl_FragColor = vec4(vec3(min(color, 1.0)), 1.0);
-  }
-`;
-
-const airShader = `
-  uniform vec3 sun;
-  varying vec3 vNormal;
-  void main() {
-    vec3 normal = normalize(vNormal);
-    float depth = clamp(-normal.z / 0.27, 0.0, 1.0);
-    float lit = smoothstep(-0.35, 0.8, dot(normalize(vec3(normal.xy, 0.0)), sun));
-    gl_FragColor = vec4(vec3(1.0), pow(depth, 4.0) * (0.03 + lit * 0.45));
-  }
-`;
+const fragment = `#version 300 es
+precision highp float;
+in vec2 point;
+out vec4 color;
+uniform sampler2D day;
+uniform sampler2D lights;
+uniform float tilt;
+uniform float turn;
+const float pi = 3.14159265;
+void main() {
+  float radius = length(point);
+  float edge = fwidth(radius);
+  if (radius > 1.04) discard;
+  vec3 sun = normalize(vec3(0.86, 0.42, -0.3));
+  vec3 normal = vec3(point, sqrt(max(0.0, 1.0 - radius * radius)));
+  // Undo the axial tilt, then rotate the texture in longitude.
+  float y = normal.y * cos(tilt) + normal.z * sin(tilt);
+  float z = normal.z * cos(tilt) - normal.y * sin(tilt);
+  vec2 uv = vec2(0.5 - (turn + atan(z, normal.x)) / (2.0 * pi),
+                 0.5 - asin(clamp(y, -1.0, 1.0)) / pi);
+  float height = dot(normal, sun);
+  float daylight = smoothstep(-0.12, 0.55, height);
+  float value = texture(day, uv).r * (0.13 + daylight * 0.62);
+  value += pow(texture(lights, uv).r, 1.1) * 1.5 * (1.0 - daylight);
+  value += pow(1.0 - normal.z, 3.0) * (0.04 + 0.5 * smoothstep(-0.35, 0.7, height));
+  float depth = clamp(sqrt(max(0.0, 1.0 - radius * radius / (1.04 * 1.04))) / 0.27, 0.0, 1.0);
+  float lit = smoothstep(-0.35, 0.8, dot(normalize(point), sun.xy));
+  float air = pow(depth, 4.0) * (0.03 + lit * 0.45);
+  color = mix(vec4(vec3(min(value, 1.0)), 1.0), vec4(air), smoothstep(1.0-edge, 1.0+edge, radius));
+}`;
 
 export async function drawEarth(canvas: HTMLCanvasElement, home: [number, number]) {
-  const loader = new TextureLoader();
-  const renderer = new WebGLRenderer({
-    canvas,
-    alpha: true,
-    antialias: true,
-    powerPreference: "low-power",
-    // Fails without a graphics chip, where moving would be slow
-    failIfMajorPerformanceCaveat: true
+  const gl = canvas.getContext("webgl2", {
+    antialias: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: true
   });
-  const [day, lights] = await Promise.all(
-    ["/earth/day.webp", "/earth/lights.webp"].map((url) => loader.loadAsync(url))
-  );
-  for (const texture of [day, lights]) {
-    texture.wrapS = RepeatWrapping;
-    texture.minFilter = LinearMipmapLinearFilter;
-    texture.magFilter = LinearFilter;
-    texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  if (!gl) throw new Error("WebGL2 unavailable");
+  const images = await Promise.all(["day", "lights"].map(async (name) => {
+    const image = new Image();
+    image.src = `/earth/${name}.webp`;
+    await image.decode();
+    return image;
+  }));
+  const program = gl.createProgram();
+  if (!program) throw new Error("Cannot create globe program");
+  const textures: WebGLTexture[] = [];
+  const dispose = () => {
+    for (const texture of textures) gl.deleteTexture(texture);
+    gl.deleteProgram(program);
+  };
+  try {
+    for (const [index, source] of [vertex, fragment].entries()) {
+      const shader = gl.createShader(index ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
+      if (!shader) throw new Error("Cannot create globe shader");
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+      gl.deleteShader(shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error("Cannot link globe program");
+    gl.useProgram(program);
+    for (const [index, image] of images.entries()) {
+      const texture = gl.createTexture();
+      if (!texture) throw new Error("Cannot create globe texture");
+      textures.push(texture);
+      gl.activeTexture(gl.TEXTURE0 + index);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.uniform1i(gl.getUniformLocation(program, index ? "lights" : "day"), index);
+    }
+    if (gl.getError() !== gl.NO_ERROR) throw new Error("Cannot load globe textures");
+  } catch (error) {
+    dispose();
+    throw error;
   }
 
-  const sun = { value: new Vector3(0.86, 0.42, -0.3).normalize() };
-  const scene = new Scene();
-  const camera = new OrthographicCamera(-MARGIN, MARGIN, MARGIN, 0, -2, 2);
-  const shape = new SphereGeometry(1, 160, 120);
-  const ground = new Mesh(
-    shape,
-    new ShaderMaterial({
-      vertexShader,
-      fragmentShader: groundShader,
-      uniforms: { day: { value: day }, lights: { value: lights }, sun }
-    })
-  );
-  const air = new Mesh(
-    shape,
-    new ShaderMaterial({ vertexShader, fragmentShader: airShader, uniforms: { sun }, transparent: true, side: 1 })
-  );
-  air.scale.setScalar(MARGIN);
-  scene.add(air, ground);
-
-  const [latitude, longitude] = home.map((degrees) => (degrees * Math.PI) / 180);
-  // Home sits near the upper edge, where the page leaves the globe uncovered
-  ground.rotation.order = "XYZ";
-  ground.rotation.x = latitude - 0.8;
-  const facing = -longitude - Math.PI / 2;
-
+  const [latitude, longitude] = home.map((degrees) => degrees * Math.PI / 180);
+  gl.uniform1f(gl.getUniformLocation(program, "tilt"), latitude - 0.8);
+  const turn = gl.getUniformLocation(program, "turn");
   let frame = 0;
-  function render(now: number) {
-    ground.rotation.y = facing + Math.sin((now / SWAY_MS) * 2 * Math.PI) * SWAY;
-    renderer.render(scene, camera);
-  }
-  function loop(now: number) {
+  const render = (now: number) => {
+    gl.uniform1f(turn, -longitude - Math.PI / 2 + Math.sin(now / 60_000 * 2 * Math.PI) * 0.16);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  const loop = (now: number) => {
     render(now);
     frame = requestAnimationFrame(loop);
-  }
-  function resize() {
-    renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
-    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+  };
+  const resize = () => {
+    const ratio = Math.min(1.5, devicePixelRatio);
+    canvas.width = Math.round(canvas.clientWidth * ratio);
+    canvas.height = Math.round(canvas.clientHeight * ratio);
+    gl.viewport(0, 0, canvas.width, canvas.height);
     render(performance.now());
-  }
+  };
   const resizing = new ResizeObserver(resize);
   resizing.observe(canvas);
   const watching = new IntersectionObserver(([entry]) => {
@@ -131,6 +120,6 @@ export async function drawEarth(canvas: HTMLCanvasElement, home: [number, number
     cancelAnimationFrame(frame);
     resizing.disconnect();
     watching.disconnect();
-    for (const item of [day, lights, shape, ground.material, air.material, renderer]) item.dispose();
+    dispose();
   };
 }

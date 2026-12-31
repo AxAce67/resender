@@ -43,7 +43,7 @@ const client = new Client()
 const functions = new Functions(client);
 const proxy = new Proxy(client);
 
-const common = { runtime: "node-22", timeout: 30, commands: "npm install --omit=dev", logging: true };
+const common = { runtime: "node-22", timeout: 30, commands: "npm ci --omit=dev --ignore-scripts", logging: true };
 const targets = [
   {
     functionId: "mail-api",
@@ -107,7 +107,7 @@ const notFound = (error) => {
 const workDir = mkdtempSync(join(tmpdir(), "resender-"));
 const archive = join(workDir, "code.tar.gz");
 try {
-  execFileSync("tar", ["-czf", archive, "-C", "functions", "package.json", "src"], {
+  execFileSync("tar", ["-czf", archive, "-C", "functions", "package.json", "package-lock.json", "src"], {
     env: { ...process.env, COPYFILE_DISABLE: "1" }
   });
 

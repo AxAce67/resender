@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,15 +11,16 @@ import { lang, t } from "../../lib/i18n";
 import { AuthLayout } from "../components/auth-layout";
 import { FormField } from "../components/form-field";
 
+const requestSchema = z.object({ email: z.email(t.resetPassword.badEmail) });
+
 function RequestForm() {
-  const schema = useMemo(() => z.object({ email: z.email(t.resetPassword.badEmail) }), [lang]);
   const [serverError, setServerError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting }
-  } = useForm({ resolver: zodResolver(schema), defaultValues: { email: "" } });
+  } = useForm({ resolver: zodResolver(requestSchema), defaultValues: { email: "" } });
 
   const onSubmit = handleSubmit(async ({ email }) => {
     setServerError(null);
@@ -66,14 +67,11 @@ function readAddress() {
   }
 }
 
+const resetSchema = z
+  .object({ email: z.email(t.resetPassword.badAddress), password: newPassword, confirm: z.string() })
+  .refine((values) => values.password === values.confirm, { path: ["confirm"], error: t.resetPassword.mismatch });
+
 function NewPasswordForm({ userId, secret }: { userId: string; secret: string }) {
-  const schema = useMemo(
-    () =>
-      z
-        .object({ email: z.email(t.resetPassword.badAddress), password: newPassword, confirm: z.string() })
-        .refine((values) => values.password === values.confirm, { path: ["confirm"], error: t.resetPassword.mismatch }),
-    [lang]
-  );
   const [serverError, setServerError] = useState<string | null>(null);
   const { signIn } = useAuth();
   const [address] = useState(readAddress);
@@ -83,7 +81,7 @@ function NewPasswordForm({ userId, secret }: { userId: string; secret: string })
     handleSubmit,
     formState: { errors, isSubmitting }
   } = useForm({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(resetSchema),
     defaultValues: { email: address, password: "", confirm: "" }
   });
 

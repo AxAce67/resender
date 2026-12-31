@@ -7,10 +7,10 @@ import { createAccount, toErrorMessage } from "../../lib/appwrite";
 import { readPassword } from "../../../functions/src/seal";
 import { useAuth } from "../../lib/auth-context";
 import { newPassword } from "../../lib/password";
-import { isSignupOpen } from "../../lib/signup";
+import { isSignupOpen, siteKey } from "../../lib/signup";
 import { AuthLayout } from "../components/auth-layout";
 import { FormField } from "../components/form-field";
-import { HumanCheck, siteKey } from "../components/human-check";
+import { HumanCheck } from "../components/human-check";
 import { t } from "../../lib/i18n";
 
 const schema = z

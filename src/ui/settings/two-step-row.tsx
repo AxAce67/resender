@@ -9,7 +9,8 @@ import { createQr } from "../../lib/qr";
 import { finishTwoStep, readCode, replaceRecoveryCodes, startTwoStep, turnTwoStepOff } from "../../lib/two-step";
 import { CodeField } from "../components/code-field";
 import { Dialog } from "../components/dialog";
-import { copyText, SaveCodes } from "../components/save-codes";
+import { copyText } from "../../lib/copy-text";
+import { SaveCodes } from "../components/save-codes";
 
 function QrCode({ text }: { text: string }) {
   const { size, path } = useMemo(() => {

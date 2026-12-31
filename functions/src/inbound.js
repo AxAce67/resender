@@ -97,6 +97,23 @@ async function findThreadId(db, userId, apiKey, candidates) {
   return parent?.thread_id ?? null;
 }
 
+// Reserve and store the same number of bytes, even if the response omits Content-Length.
+async function downloadAttachment(url, size) {
+  const target = new URL(url);
+  if (target.protocol !== "https:" || target.username || target.password) throw new Error("Invalid attachment URL");
+  const response = await fetch(target.href, { redirect: "error", signal: AbortSignal.timeout(15_000) });
+  if (!response.ok || !response.body) throw new Error(`Attachment download returned ${response.status}`);
+  const content = Buffer.alloc(size);
+  let offset = 0;
+  for await (const chunk of response.body) {
+    if (offset + chunk.length > size) throw new Error("Attachment exceeds declared size");
+    content.set(chunk, offset);
+    offset += chunk.length;
+  }
+  if (offset !== size) throw new Error("Incomplete attachment");
+  return content;
+}
+
 async function saveAttachment({ db, storage, key }, userId, rowId, attachment) {
   const id = stableId(rowId, attachment.id);
   if (await getRowOrNull(db, "attachments", id)) return;
@@ -111,9 +128,7 @@ async function saveAttachment({ db, storage, key }, userId, rowId, attachment) {
   // Each attempt stores its own file, because the same event can arrive twice at once and every attempt has another key
   const fileId = canStore ? ID.unique() : null;
   if (canStore) {
-    const response = await fetch(attachment.download_url);
-    if (!response.ok) throw new Error(`Attachment download returned ${response.status}`);
-    const content = Buffer.from(await response.arrayBuffer());
+    const content = await downloadAttachment(attachment.download_url, size);
     await storage.createFile({
       bucketId: BUCKET,
       fileId,
@@ -255,7 +270,8 @@ export default async ({ req, res, log, error }) => {
           })
         : { folder, is_read: false, labels: [] };
     const date = email.created_at ?? new Date().toISOString();
-    const sizes = attachments.map((item) => Number(item.size) || 0).filter((bytes) => bytes <= MAX_FILE_BYTES);
+    const sizes = attachments.map((item) => Number(item.size));
+    if (sizes.some((size) => !Number.isSafeInteger(size) || size < 0)) throw new Error("Invalid attachment size");
     const key = await getCurrentKey(db, userId);
     const content = await contentColumns(key, userId, rowId, {
       subject: (email.subject ?? "").slice(0, MAX_LINE),
@@ -304,7 +320,7 @@ export default async ({ req, res, log, error }) => {
       );
       return true;
     };
-    const total = sizes.reduce((sum, bytes) => sum + bytes, content.size);
+    const total = sizes.reduce((sum, bytes) => sum + (bytes <= MAX_FILE_BYTES ? bytes : 0), content.size);
     if (!(await withSpace(db, userId, total, save))) return res.json({ ignored: true });
     log(`Saved ${rowId}`);
     if (sorted.folder === "inbox" && !sorted.is_read) {

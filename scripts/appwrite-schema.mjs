@@ -1,6 +1,8 @@
-// Creates the Appwrite database and tables. Safe to run repeatedly: it only adds what is missing.
+// Adds missing schema objects, reconciles permissions and allows room for encrypted files.
 // Usage: npm run appwrite:schema
-import { AppwriteException, Client, Permission, Role, Storage, TablesDB } from "node-appwrite";
+import { MAX_FILE_BYTES } from "../functions/src/lib.js";
+import { FILE_OVERHEAD } from "../functions/src/seal.js";
+import { AppwriteException, Client, Storage, TablesDB } from "node-appwrite";
 
 const { VITE_APPWRITE_ENDPOINT, VITE_APPWRITE_PROJECT_ID, APPWRITE_API_KEY } = process.env;
 if (!VITE_APPWRITE_ENDPOINT || !VITE_APPWRITE_PROJECT_ID || !APPWRITE_API_KEY) {
@@ -311,7 +313,7 @@ for (const { tableId, name, rowSecurity, columns, indexes } of tables) {
     () => db.createTable({ ...target, name, rowSecurity, permissions: [] })
   );
   // Only the server may create rows. Older versions let the browser do it
-  if (table.$permissions.length) {
+  if (table.$permissions.length || table.rowSecurity !== rowSecurity) {
     await db.updateTable({ ...target, name, rowSecurity, permissions: [] });
     console.log(`Closed: table ${tableId}`);
   }
@@ -335,6 +337,7 @@ for (const { tableId, name, rowSecurity, columns, indexes } of tables) {
   await waitUntilReady(tableId, () => db.listIndexes(target), "indexes");
 }
 
+const storedLimit = MAX_FILE_BYTES + FILE_OVERHEAD;
 const bucket = {
   bucketId,
   name: databaseId === "mail" ? "Attachments" : bucketId,
@@ -344,19 +347,21 @@ const bucket = {
 const { $permissions, ...current } = await ensure(
   "bucket attachments",
   () => storage.getBucket({ bucketId }),
-  () => storage.createBucket({ ...bucket, maximumFileSize: 25 * 1024 * 1024 })
+  () => storage.createBucket({ ...bucket, maximumFileSize: storedLimit })
 );
-if ($permissions.length) {
+// Only migrate the old default. Keep any custom limits set by the operator.
+const oldLimit = current.maximumFileSize === MAX_FILE_BYTES;
+if ($permissions.length || !current.fileSecurity || oldLimit) {
   const { enabled, maximumFileSize, allowedFileExtensions, compression, encryption, antivirus } = current;
   await storage.updateBucket({
     ...bucket,
     enabled,
-    maximumFileSize,
+    maximumFileSize: oldLimit ? storedLimit : maximumFileSize,
     allowedFileExtensions,
     compression,
     encryption,
     antivirus
   });
-  console.log("Closed: bucket attachments");
+  console.log("Updated: bucket attachments");
 }
 console.log("Done: the schema is up to date");

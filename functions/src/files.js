@@ -1,6 +1,7 @@
 // Uploads from the browser, already encrypted. Appwrite takes files in 5 MB pieces, and so does this.
-import { ID, Permission, Query, Role } from "node-appwrite";
-import { BUCKET, DB, HttpError, MAX_FILE_BYTES, getRowOrNull } from "./lib.js";
+import { ID, Permission, Role } from "node-appwrite";
+import { BUCKET, HttpError, MAX_FILE_BYTES, getRowOrNull } from "./lib.js";
+import { deleteUnusedFiles } from "./file-references.js";
 import { FILE_OVERHEAD } from "./seal.js";
 import { deleteFile, reserve } from "./usage.js";
 
@@ -14,6 +15,8 @@ async function storePiece(key, userId, id, { size, start }, content) {
   const endpoint = process.env.APPWRITE_FUNCTION_API_ENDPOINT.replace(/^http:/, "https:");
   const response = await fetch(`${endpoint}/storage/buckets/${BUCKET}/files`, {
     method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(20_000),
     headers: {
       "x-appwrite-project": process.env.APPWRITE_FUNCTION_PROJECT_ID,
       "x-appwrite-key": key,
@@ -68,15 +71,10 @@ export async function deleteUploads({ db, storage, userId, body }) {
   if (!Array.isArray(ids) || ids.length > 50 || ids.some((id) => typeof id !== "string")) {
     throw new HttpError(400, "badAttachments");
   }
+  const owned = [];
   for (const id of new Set(ids)) {
-    if ((await getRowOrNull(db, "uploads", id))?.user_id !== userId) continue;
-    const { rows } = await db.listRows({
-      databaseId: DB,
-      tableId: "attachments",
-      queries: [Query.equal("file_id", id), Query.limit(1)],
-      total: false
-    });
-    if (!rows.length) await deleteFile({ db, storage }, id);
+    if ((await getRowOrNull(db, "uploads", id))?.user_id === userId) owned.push(id);
   }
+  await deleteUnusedFiles({ db, storage, userId }, owned);
   return { ok: true };
 }

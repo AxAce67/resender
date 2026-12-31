@@ -20,7 +20,6 @@ const MAX_EMAILS = 20;
 const MAX_FILES = 100;
 const MAX_LINE = 16_000;
 
-const text = (value, max) => (typeof value === "string" ? value.slice(0, max) : "");
 const messageId = (value) => (/^<[^<>\s]{1,996}>$/.test(value) ? value : null);
 const addresses = (list) =>
   (Array.isArray(list) ? list : [])

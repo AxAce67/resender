@@ -1,4 +1,4 @@
-// Fakes only Resend; the database and storage are the Appwrite project in .env.local.
+// Resend, Turnstile and Push are simulated. Appwrite uses temporary storage and users.
 // Temporary users and their data are deleted at the end. Run: npm run test:functions
 import { readFileSync, readdirSync } from "node:fs";
 import { en } from "../src/locales/en.js";
@@ -75,8 +75,9 @@ const client = new Client()
 const db = new TablesDB(client);
 const storage = new Storage(client);
 const users = new Users(client);
-const databaseId = process.env.MAIL_DATABASE || "mail";
-const bucketId = databaseId === "mail" ? "attachments" : `${databaseId}_files`;
+const databaseId = process.env.MAIL_DATABASE;
+assert.match(databaseId ?? "", /^qa_[a-f0-9]{20}$/, "Run npm run test:functions to isolate the test data");
+const bucketId = `${databaseId}_files`;
 const secret = `whsec_${randomBytes(24).toString("base64")}`;
 let alice;
 let bob;
@@ -580,6 +581,14 @@ test("receiving", async (t) => {
     resendMock.set("GET /att-1", [503, "down"]);
     assert.equal((await webhook("in-1")).status, 500);
     assert.equal((await list("emails", alice)).length, 0);
+  });
+  await t.test("does not store truncated or oversized downloads", async () => {
+    for (const content of ["abcd", "abcdef"]) {
+      resendMock.set("GET /att-1", [200, content]);
+      assert.equal((await webhook("in-1")).status, 500);
+      assert.equal((await list("attachments", alice)).length, 0);
+      assert.equal((await list("emails", alice)).length, 0);
+    }
   });
   await t.test("stores the body and attachments on retry, without duplicates", async () => {
     resendMock.set("GET /att-1", [200, "hello"]);
@@ -2107,6 +2116,21 @@ test("everything the browser saves goes through the limit", async (t) => {
     assert.ok(await fileExists({ $id: id }));
     await call(userId, "POST /files/delete", { ids: [id] });
     assert.ok(!(await fileExists({ $id: id })));
+    assert.equal(await used(), 0);
+  });
+
+  await t.test("accepts the encrypted size of a 25 MiB file and rejects one more byte", async () => {
+    const size = 25 * MB + seal.FILE_OVERHEAD;
+    assert.equal((await piece(size + 1, 0)).status, 400);
+    let id;
+    for (let index = 0; index < 6; index++) {
+      const result = await piece(size, index, id);
+      assert.equal(result.status, 200, result.errors.join());
+      id = result.data.id;
+      assert.equal(result.data.isDone, index === 5);
+    }
+    assert.equal((await storage.getFile({ bucketId, fileId: id })).sizeOriginal, size);
+    await call(userId, "POST /files/delete", { ids: [id] });
     assert.equal(await used(), 0);
   });
 

@@ -14,13 +14,13 @@ import {
 } from "../../lib/connection";
 import { hasReceived } from "../../lib/mail";
 import { describeMailbox, reassignMails, senderAddress, type Mailbox } from "../../lib/mailboxes";
-import { getLastPage, postponeSetup } from "../../lib/setup";
+import { emptyDraft, getLastPage, postponeSetup, type AddressDraft } from "../../lib/setup";
 import { useResendConfig } from "../../lib/use-resend-config";
 import { Brand } from "../components/brand";
 import { KeyForm, ResendLink } from "../components/connection-parts";
 import { MailboxForm, type MailboxValues } from "../components/mailbox-form";
 import { SignOutDialog } from "../components/sign-out-dialog";
-import { AddressStep, emptyDraft, type AddressDraft } from "../setup/address-step";
+import { AddressStep } from "../setup/address-step";
 import { DnsStep } from "../setup/dns-step";
 import { StepBody } from "../setup/step-body";
 import { locale, t } from "../../lib/i18n";

@@ -104,8 +104,10 @@ The container serves the app on port 8080 and forwards `/webhooks/resend` to the
 ## Development
 
 - `npm run lint`, `npm run build`
-- `npm run test:seal` (encryption; needs no connection)
-- `npm run test:functions` (creates temporary data in the Appwrite project from `.env.local` and deletes it at the end)
+- `npm test` (offline tests for encryption, file cleanup, storage usage and bulk mail actions)
+- Run `npx playwright install chromium firefox webkit --only-shell` once, then `npm run test:ui` for local demo and fixture tests.
+- `npm run test:functions` creates and removes a dedicated database and bucket in the Appwrite project from `.env.local`. It uses temporary accounts in the same project. The key needs permission to create and delete databases and buckets. If interrupted, check the `qa_` ID printed at startup.
+- Deployments install from `functions/package-lock.json`. When changing function dependencies, run `npm install` in `functions/` and include the updated lockfile.
 
 ## License
 

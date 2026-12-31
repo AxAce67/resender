@@ -6,6 +6,7 @@ import { toErrorMessage } from "../../lib/appwrite";
 import { useAuth } from "../../lib/auth-context";
 import { listDrafts, type SavedDraft } from "../../lib/drafts";
 import { formatListDate, parseAddress, splitAddresses } from "../../lib/format";
+import { keepSameList, usePaging } from "../../lib/use-paging";
 import { Avatar } from "../components/avatar";
 import { discardDraft } from "../../lib/discard-draft";
 import { t } from "../../lib/i18n";
@@ -17,11 +18,13 @@ export function DraftsPage() {
   const openId = searchParams.get("open");
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const queryKey = ["drafts", user?.id];
-  const { data, isLoading, error } = useQuery({
+  const { limit, showMore } = usePaging(user?.id ?? "");
+  const queryKey = ["drafts", user?.id, limit];
+  const { data, isLoading, isFetching, error } = useQuery({
     queryKey,
     enabled: Boolean(user),
-    queryFn: () => listDrafts(user!.id)
+    placeholderData: keepSameList(queryKey),
+    queryFn: () => listDrafts(user!.id, limit)
   });
 
   function onDiscard(draft: SavedDraft) {
@@ -100,6 +103,11 @@ export function DraftsPage() {
               );
             })}
           </ul>
+          {data && data.length >= limit && (
+            <button onClick={showMore} disabled={isFetching} className="btn mx-auto mt-4 flex">
+              {isFetching ? t.common.loading : t.mailList.showMore}
+            </button>
+          )}
         </div>
       </section>
       <div className={`min-h-0 min-w-0 ${openId ? "" : "hidden lg:block"}`}>

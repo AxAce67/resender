@@ -1,9 +1,10 @@
 // Runs once a day. Deletes files that no email, draft or template uses, such as attachments
 // of an email that was closed before it was saved, and accounts that were never confirmed.
 import { Query } from "node-appwrite";
+import { findUnused as unusedIds } from "./file-references.js";
 import { removeUser } from "./account.js";
 import { BUCKET, DB, SIGNUP_LABEL, getRowOrNull, isStatus, services } from "./lib.js";
-import { deleteFile, listAll, release } from "./usage.js";
+import { deleteFile, release } from "./usage.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const PAGE = 100;
@@ -14,29 +15,8 @@ const ownersOf = (file) => [
 ];
 
 export async function findUnused(db, files) {
-  const attached = new Set();
-  for (let i = 0; i < files.length; i += PAGE) {
-    const ids = files.slice(i, i + PAGE).map(({ $id }) => $id);
-    const { rows } = await db.listRows({
-      databaseId: DB,
-      tableId: "attachments",
-      queries: [Query.equal("file_id", ids), Query.select(["file_id"]), Query.limit(5000)],
-      total: false
-    });
-    for (const { file_id } of rows) attached.add(file_id);
-  }
-  const rest = files.filter(({ $id }) => !attached.has($id));
-
-  const written = new Map();
-  for (const userId of new Set(rest.flatMap(ownersOf))) {
-    const drafts = await listAll(db, "drafts", userId, ["attachments", "body_html"], PAGE);
-    const templates = await listAll(db, "templates", userId, ["attachments", "body_html"], PAGE);
-    written.set(
-      userId,
-      [...drafts, ...templates].map((row) => `${row.attachments ?? ""}${row.body_html ?? ""}`).join()
-    );
-  }
-  return rest.filter((file) => !ownersOf(file).some((userId) => written.get(userId).includes(file.$id)));
+  const unused = await unusedIds(db, files.map((file) => ({ id: file.$id, owners: ownersOf(file) })));
+  return files.filter((file) => unused.has(file.$id));
 }
 
 export async function listOldFiles(storage, before = Date.now() - DAY) {

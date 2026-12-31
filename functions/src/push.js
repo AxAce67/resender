@@ -17,8 +17,8 @@ const services = [
 
 function isPushService(endpoint) {
   if (typeof endpoint !== "string" || endpoint.length > 2000 || !URL.canParse(endpoint)) return false;
-  const { protocol, hostname, port, username } = new URL(endpoint);
-  return protocol === "https:" && !port && !username && services.some((pattern) => pattern.test(hostname));
+  const { protocol, hostname, port, username, password } = new URL(endpoint);
+  return protocol === "https:" && !port && !username && !password && services.some((pattern) => pattern.test(hostname));
 }
 
 const rowIdOf = (endpoint) => stableId("push", endpoint);

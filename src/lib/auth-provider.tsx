@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppwriteException } from "appwrite";
+import { AuthContext, type AuthUser, type AuthContextValue } from "./auth-context";
 import { account, isAppwriteError } from "./appwrite";
 import { forgetFileAccess } from "./files";
 import { forgetUnsavedDrafts } from "./drafts";
@@ -8,24 +9,6 @@ import { forgetKeys, takePassword } from "./keys";
 import { flushOutbox } from "./outbox";
 import { turnPushOff } from "./push";
 import { forgetTransfer } from "./transfer-state";
-
-type AuthUser = { id: string; email: string; emailVerified: boolean; hasTwoStep: boolean };
-
-type AuthContextValue = {
-  user: AuthUser | null;
-  isLoading: boolean;
-  /** The server can't be reached, so we don't know yet whether anyone is signed in */
-  isOffline: boolean;
-  /** The password was right, and the code of two-step login is still missing */
-  needsCode: boolean;
-  /** Returns false if a code is needed next */
-  signIn: (email: string, password: string) => Promise<boolean>;
-  cancelSignIn: () => Promise<void>;
-  signOut: () => Promise<void>;
-  refreshUser: () => Promise<void>;
-};
-
-const AuthContext = createContext<AuthContextValue | null>(null);
 
 const NEEDS_CODE = "user_more_factors_required";
 
@@ -120,10 +103,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth() {
-  const value = useContext(AuthContext);
-  if (!value) throw new Error("useAuth must be used inside AuthProvider");
-  return value;
 }

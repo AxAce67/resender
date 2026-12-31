@@ -87,6 +87,8 @@ export async function resend(apiKey, path, { method = "GET", body, headers } = {
   const request = () =>
     fetch(`https://api.resend.com${path}`, {
       method,
+      redirect: "error",
+      signal: AbortSignal.timeout(12_000),
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", ...headers },
       body: body && JSON.stringify(body)
     }).catch(() => null);
@@ -127,3 +129,5 @@ export async function findByMessageIds(db, userId, messageIds) {
   });
   return messageIds.map((id) => rows.find((row) => row.message_id === id)).find(Boolean) ?? null;
 }
+
+export const trimmed = (value) => (typeof value === "string" ? value.trim() : "");

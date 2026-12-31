@@ -22,6 +22,8 @@ async function checkHuman(token) {
   if (typeof token !== "string" || !token || token.length > 2048) throw new HttpError(400, "notVerified");
   const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
     method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(8000),
     body: new URLSearchParams({ secret, response: token })
   }).catch(() => null);
   if (!response?.ok) throw new HttpError(503, "verifyUnavailable");

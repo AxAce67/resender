@@ -56,7 +56,7 @@ function HtmlBody({ email, attachments }: { email: Email; attachments: Attachmen
     const images = showImages ? "data: https: http:" : "data:";
     const hideBlocked = showImages ? "" : `img:not([src^="data:"]){display:none}`;
     return `<!doctype html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src ${images}">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; img-src ${images}">
 <meta name="referrer" content="no-referrer"><base target="_blank">
 <style>body{margin:0;font:14px/1.7 "Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP",sans-serif;color:#0d0d0d;overflow-wrap:anywhere}img{max-width:100%;height:auto}${hideBlocked}img[data-cid]{display:none}</style>
 </head><body>${html.replace(PENDING_IMAGE, "data-cid=$1")}</body></html>`;
@@ -142,7 +142,7 @@ export function EmailContent({ email }: { email: Email }) {
   return (
     <>
       {email.html_body ? (
-        <HtmlBody email={email} attachments={attachmentsQuery.data ?? []} />
+        <HtmlBody key={email.$id} email={email} attachments={attachmentsQuery.data ?? []} />
       ) : (
         <p className="whitespace-pre-wrap text-sm leading-7 wrap-anywhere">{email.text_body || t.common.noBody}</p>
       )}

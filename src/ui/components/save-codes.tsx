@@ -1,12 +1,6 @@
 import { Copy, Download } from "lucide-react";
 import { t } from "../../lib/i18n";
-import { notify } from "../../lib/notify";
-
-export const copyText = (text: string) =>
-  navigator.clipboard.writeText(text).then(
-    () => notify(t.twoStep.copied),
-    () => notify(t.twoStep.copyFailed)
-  );
+import { copyText } from "../../lib/copy-text";
 
 type SaveCodesProps = {
   codes: string[];
