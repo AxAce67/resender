@@ -3,6 +3,8 @@ import { ID, Query } from "node-appwrite";
 import { BUCKET, DB, HttpError, isStatus } from "./lib.js";
 
 const PAGE = 5000;
+// Only IDs and sizes. Keep attachment and file-reference scans on their smaller pages.
+const TEXT_PAGE = 10_000;
 // Lets people finish writing when the storage is full
 const DRAFT_ROOM = 10 * 1024 * 1024;
 const limitBytes = () => (Number(process.env.STORAGE_LIMIT_MB) || 500) * 1024 * 1024;
@@ -25,7 +27,9 @@ export async function* rowPages(db, tableId, filters, columns, limit = PAGE) {
     });
     yield rows;
     if (rows.length < limit) return;
-    cursor = rows.at(-1).$id;
+    const next = rows.at(-1).$id;
+    if (!next || next === cursor) throw new Error("Pagination did not advance");
+    cursor = next;
   }
 }
 
@@ -46,7 +50,7 @@ async function usedBytes(db, userId) {
   }
   async function textSize(tableId) {
     let total = 0;
-    for await (const rows of rowPages(db, tableId, filters, ["size"])) {
+    for await (const rows of rowPages(db, tableId, filters, ["size"], TEXT_PAGE)) {
       for (const row of rows) total += row.size ?? 0;
     }
     return total;

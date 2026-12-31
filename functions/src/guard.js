@@ -1,5 +1,5 @@
 // Decides whether a signed-in user may make a request at all: not too often, and only with a confirmed address.
-import { HttpError, getRowOrNull } from "./lib.js";
+import { DB, HttpError, getRowOrNull, isStatus, stableId } from "./lib.js";
 
 const WINDOW = 60_000;
 const DEFAULT_LIMIT = 300;
@@ -22,7 +22,7 @@ const LIMITS = {
 };
 const limitOf = (route) => LIMITS[route] ?? (/ \/connect\//.test(route) ? 60 : DEFAULT_LIMIT);
 
-// Appwrite keeps one process per function, so memory is enough. It starts over when the function is restarted
+// Reject bursts locally before contacting the shared counters.
 const windows = new Map();
 
 function count(key, limit, now) {
@@ -41,6 +41,36 @@ export function limitRate(userId, route, now = Date.now()) {
   }
   count(userId, DEFAULT_LIMIT, now);
   if (limitOf(route) < DEFAULT_LIMIT) count(`${userId} ${route}`, limitOf(route), now);
+}
+
+// All instances use the same minute boundary. Store no address, user ID or request body.
+async function countShared(db, rowId, limit) {
+  const target = { databaseId: DB, tableId: "rate_windows", rowId };
+  const increment = () => db.incrementRowColumn({ ...target, column: "calls", value: 1 });
+  let row;
+  try {
+    row = await increment();
+  } catch (error) {
+    if (!isStatus(error, 404)) throw error;
+    try {
+      await db.createRow({ ...target, data: { calls: 1 }, permissions: [] });
+      return;
+    } catch (conflict) {
+      // Another instance may have created the counter since the first increment.
+      if (!isStatus(conflict, 409)) throw conflict;
+      row = await increment();
+    }
+  }
+  if (!Number.isSafeInteger(row.calls)) throw new Error("Invalid request counter");
+  if (row.calls > limit) throw new HttpError(429, "tooManyRequests");
+}
+
+export async function enforceSharedLimit({ db, userId }, route, now = Date.now()) {
+  const minute = Math.floor(now / WINDOW);
+  const limit = limitOf(route);
+  const checks = [countShared(db, stableId(userId, minute), DEFAULT_LIMIT)];
+  if (limit < DEFAULT_LIMIT) checks.push(countShared(db, stableId(userId, minute, route), limit));
+  await Promise.all(checks);
 }
 
 // Someone who mistyped the address must still be able to leave

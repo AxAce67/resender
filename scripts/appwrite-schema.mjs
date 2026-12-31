@@ -34,6 +34,13 @@ const array = { array: true };
 
 const tables = [
   {
+    tableId: "rate_windows",
+    name: "Request counters",
+    rowSecurity: false,
+    columns: [{ method: "createIntegerColumn", key: "calls", required: true, min: 0 }],
+    indexes: []
+  },
+  {
     // One row per key pair. The private key is locked with the password and the recovery code, which the server never sees
     tableId: "keys",
     name: "Keys",

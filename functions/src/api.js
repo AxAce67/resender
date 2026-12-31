@@ -3,7 +3,7 @@ import { createRecoveryCodes, deleteAccount, resetTwoStep } from "./account.js";
 import { deleteDraft, deleteTemplate, saveDraft, saveTemplate } from "./drafts.js";
 import { deleteUploads, uploadPiece } from "./files.js";
 import { chainKey, createKey, readKeys, relockKey } from "./keys.js";
-import { limitRate, requireConfirmed } from "./guard.js";
+import { enforceSharedLimit, limitRate, requireConfirmed } from "./guard.js";
 import { getUsage } from "./usage.js";
 import { deleteContact, saveContact } from "./contacts.js";
 import { removeDomain, saveConfig } from "./config.js";
@@ -90,6 +90,7 @@ export default async ({ req, res, error }) => {
     }
 
     const context = { ...services(req), userId, body, lang, error, key: req.headers["x-appwrite-key"] };
+    await enforceSharedLimit(context, name);
     await requireConfirmed(context, name);
     return res.json(await route(context));
   } catch (e) {

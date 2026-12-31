@@ -128,7 +128,7 @@ test("quota includes later pages and a late upload lookup cannot override the at
   const context = fixture({
     uploads: [{ ...owned("file"), size: 11 }],
     attachments: [{ ...owned("link"), file_id: "file", size: 10 }],
-    emails: Array.from({ length: 5001 }, (_, i) => ({ ...owned(String(i)), size: 2 })),
+    emails: Array.from({ length: 10001 }, (_, i) => ({ ...owned(String(i)), size: 2 })),
     drafts: [{ ...owned("draft"), size: 5 }],
     templates: [{ ...owned("template"), size: 6 }]
   });
@@ -137,7 +137,7 @@ test("quota includes later pages and a late upload lookup cannot override the at
     if (request.tableId === "uploads") await new Promise((resolve) => setTimeout(resolve, 0));
     return list(request);
   };
-  assert.equal((await getUsage(context)).used, 10023);
+  assert.equal((await getUsage(context)).used, 20023);
 });
 
 test("the API rejects unsigned, unknown and malformed requests before contacting Appwrite", async () => {

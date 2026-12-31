@@ -92,9 +92,18 @@ export async function deleteUnconfirmed(context, before = Date.now() - CONFIRM_W
   return count;
 }
 
+export async function cleanRateWindows(db, now = Date.now()) {
+  await db.deleteRows({
+    databaseId: DB,
+    tableId: "rate_windows",
+    queries: [Query.lessThan("$createdAt", new Date(now - 5 * 60_000).toISOString())]
+  });
+}
+
 export default async ({ req, res, log, error }) => {
   try {
     const context = { ...services(req), error };
+    await cleanRateWindows(context.db).catch((cause) => error(cause.stack ?? String(cause)));
     log(`Deleted ${await deleteUnconfirmed(context)} accounts that were never confirmed`);
     const files = await listOldFiles(context.storage);
     const count = await clean(context, files);

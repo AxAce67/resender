@@ -149,11 +149,14 @@ for (const count of [10000, 50000, 100000]) {
     let calls = 0;
     const db = { listRows: async ({ tableId, queries }) => {
       calls++;
-      const cursor = queries.map(q => JSON.parse(q)).find(q => q.method === "cursorAfter")?.values[0];
+      const parsed = queries.map(q => JSON.parse(q));
+      const cursor = parsed.find(q => q.method === "cursorAfter")?.values[0];
+      const limit = parsed.find(q => q.method === "limit").values[0];
       const start = cursor == null ? 0 : Number(cursor)+1;
-      return { rows: Array.from({ length: tableId === "emails" ? Math.min(5000,count-start) : 0 }, (_, i) => ({ $id: String(start+i), size: 1024 })) };
+      return { rows: Array.from({ length: tableId === "emails" ? Math.min(limit,count-start) : 0 }, (_, i) => ({ $id: String(start+i), size: 1024 })) };
     }};
     expect((await getUsage({ db, userId: "scale" })).used).toBe(count*1024);
+    expect(calls).toBe(count / 10000 + 5);
     console.log({ count, quotaCalls: calls });
   });
 }

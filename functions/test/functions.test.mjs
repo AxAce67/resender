@@ -54,8 +54,8 @@ const { default: api } = await import("../src/api.js");
 const { default: inbound } = await import("../src/inbound.js");
 const { default: wake } = await import("../src/wake.js");
 // Only findUnused and clean are called, with files made here. The handler itself would go through every real file
-const { clean, deleteUnconfirmed, releaseAbandoned } = await import("../src/clean.js");
-const { limitRate } = await import("../src/guard.js");
+const { clean, cleanRateWindows, deleteUnconfirmed, releaseAbandoned } = await import("../src/clean.js");
+const { limitRate, enforceSharedLimit } = await import("../src/guard.js");
 const { default: signup } = await import("../src/signup.js");
 const { transport } = await import("../src/push.js");
 const { transport: web, isPublicAddress, readUnsubscribe } = await import("../src/unsubscribe.js");
@@ -2493,4 +2493,20 @@ test("the same rules decide in the browser and on the server", () => {
   ]) {
     assert.ok(!check(filter), JSON.stringify(filter));
   }
+});
+
+test("independent clients share rate windows and recover in the next minute", async () => {
+  const now = Date.now();
+  const clients = [db, new TablesDB(client)];
+  const request = (i, time = now) =>
+    enforceSharedLimit({ db: clients[i % 2], userId: "rate-shared" }, "POST /push/test", time);
+  for (let i = 0; i < 10; i++) await request(i);
+  await assert.rejects(request(10), { status: 429 });
+  await request(11, now + 60_000);
+  await enforceSharedLimit({ db, userId: "rate-other" }, "POST /push/test", now);
+  const target = { databaseId, tableId: "rate_windows", queries: [Query.limit(1)] };
+  await cleanRateWindows(db);
+  assert.ok((await db.listRows(target)).total > 0);
+  await cleanRateWindows(db, Date.now() + 600_000);
+  assert.equal((await db.listRows(target)).total, 0);
 });
