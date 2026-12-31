@@ -1,6 +1,7 @@
 // The mbox format: emails one after another, each starting with a line like "From sender@example.com Mon Jan 1 …".
 
 const NEWLINE = 10;
+const PREFIX = 300;
 const MAX_MAIL = 80 * 1024 * 1024;
 const FROM = [70, 114, 111, 109, 32];
 
@@ -9,7 +10,7 @@ const isFrom = (bytes: Uint8Array, at: number) => FROM.every((code, index) => by
 /** Tells a separator from a sentence that begins with "From" */
 function isSeparator(bytes: Uint8Array, at: number, lineEnd: number) {
   if (!isFrom(bytes, at)) return false;
-  const line = String.fromCharCode(...bytes.subarray(at, Math.min(lineEnd, at + 300)));
+  const line = String.fromCharCode(...bytes.subarray(at, Math.min(lineEnd, at + PREFIX)));
   return /^From \S+\s+.*\d{1,2}:\d{2}/.test(line) || /^From (\S+@\S+|-|MAILER-DAEMON)\s*$/.test(line);
 }
 
@@ -33,6 +34,8 @@ export async function* readMbox(file: Blob): AsyncGenerator<{ bytes: Uint8Array 
   let read = 0;
   let hasStarted = false;
   let isAfterBlank = true;
+  let continuingLine = false;
+  let skippingSeparator = false;
 
   const keep = (piece: Uint8Array) => {
     size += piece.length;
@@ -54,22 +57,27 @@ export async function* readMbox(file: Blob): AsyncGenerator<{ bytes: Uint8Array 
       let start = 0;
       let lineStart = 0;
       for (;;) {
-        let lineEnd = bytes.indexOf(NEWLINE, lineStart);
-        if (lineEnd === -1) {
-          if (!done || lineStart === bytes.length) break;
-          lineEnd = bytes.length;
-        }
-        if (isAfterBlank && isSeparator(bytes, lineStart, lineEnd)) {
+        const end = bytes.indexOf(NEWLINE, lineStart);
+        const partial = end === -1;
+        // Once the prefix is known, stream the rest of a long line without
+        // repeatedly copying it (e.g. a single-line base64 attachment).
+        if (partial && !done && bytes.length - lineStart < PREFIX) break;
+        const lineEnd = partial ? bytes.length : end;
+        const next = partial ? bytes.length : end + 1;
+        if (!continuingLine && isAfterBlank && isSeparator(bytes, lineStart, lineEnd)) {
           keep(bytes.slice(start, lineStart));
           if (hasStarted && size) yield finish();
           else finish();
           hasStarted = true;
-          start = Math.min(lineEnd + 1, bytes.length);
+          skippingSeparator = true;
         }
+        if (skippingSeparator) start = next;
         const length = lineEnd - lineStart;
-        isAfterBlank = length === 0 || (length === 1 && bytes[lineStart] === 13);
-        lineStart = Math.min(lineEnd + 1, bytes.length);
-        if (lineEnd >= bytes.length) break;
+        isAfterBlank = !continuingLine && (length === 0 || (length === 1 && bytes[lineStart] === 13));
+        continuingLine = partial;
+        if (!partial) skippingSeparator = false;
+        lineStart = next;
+        if (partial) break;
       }
       keep(bytes.slice(start, lineStart));
       rest = bytes.slice(lineStart);

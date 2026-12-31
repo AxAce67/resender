@@ -59,10 +59,13 @@ export async function openEmail(row: Email): Promise<Email> {
   return { ...row, ...head, text_body: words.text, html_body: html };
 }
 
-/** For the search in this browser */
-export async function openWords(row: Sealed) {
+/** Open the row key once for both parts of the local search index. */
+export async function openSearchRow<T extends EmailSummary & Sealed>(row: T, withWords: boolean) {
   const read = await open("emails", row);
-  return read && read !== "locked" ? read<Words>("words") : null;
+  if (!read) return { opened: row, words: null };
+  if (read === "locked") return { opened: { ...row, ...lockedHead() }, words: null };
+  const [head, words] = await Promise.all([read<Head>("head"), withWords ? read<Words>("words") : null]);
+  return { opened: { ...row, ...head }, words };
 }
 
 export async function openAttachment(row: Attachment): Promise<Attachment> {

@@ -14,9 +14,10 @@ import {
 } from "../../functions/src/seal";
 import { account, callApi, isAppwriteError, UserError } from "./appwrite";
 import { isDemo } from "./demo-mode";
-import { catchUp, forgetMailStore } from "./mail-store";
-import { setOwner } from "./open-rows";
-import { forgetDeviceKeys, readDeviceKeys, saveDeviceKeys, type StoredKey } from "./device-keys";
+import { catchUp, resetMailMemory } from "./mail-store";
+import { deletePacks } from "./pack-storage";
+import { getOwner, setOwner } from "./open-rows";
+import { cancelKeyWrites, forgetDeviceKeys, readDeviceKeys, saveDeviceKeys, type StoredKey } from "./device-keys";
 import { t } from "./i18n";
 
 type ServerKey = {
@@ -94,10 +95,11 @@ async function extendChain(userId: string, rows: ServerKey[], held: Map<string, 
   }
 }
 
-async function activate(keys: StoredKey[]) {
+async function activate(userId: string, keys: StoredKey[]) {
   const opened = await Promise.all(
     keys.map(async ({ id, privateKey }) => [id, await importPrivateKey(privateKey)] as const)
   );
+  if (getOwner() !== userId) return;
   ring = new Map(opened);
   current = keys.find(({ isCurrent }) => isCurrent) ?? null;
   typed = null;
@@ -114,8 +116,9 @@ async function finish(userId: string, rows: ServerKey[], held: Map<string, strin
     const privateKey = held.get(id);
     return privateKey ? [{ id, publicKey, isCurrent, privateKey }] : [];
   });
+  if (getOwner() !== userId) return;
   await saveDeviceKeys(userId, keys);
-  await activate(keys);
+  await activate(userId, keys);
 }
 
 const readHeld = async (userId: string) =>
@@ -125,19 +128,22 @@ export async function openKeys(userId: string) {
   setOwner(userId);
   if (isDemo) {
     const { publicKey, privateKey } = await createKeyPair();
-    return activate([{ id: "demo", publicKey, privateKey, isCurrent: true }]);
+    return activate(userId, [{ id: "demo", publicKey, privateKey, isCurrent: true }]);
   }
   const stored = await readDeviceKeys(userId);
-  if (!typed && stored.some(({ isCurrent }) => isCurrent)) return activate(stored);
+  if (getOwner() !== userId) return;
+  if (!typed && stored.some(({ isCurrent }) => isCurrent)) return activate(userId, stored);
 
   const rows = await fetchKeys();
   const now = rows.find(({ isCurrent }) => isCurrent);
+  if (getOwner() !== userId) return;
   if (!now) return setStatus(typed ? "new" : "signInAgain");
   if (!typed) return setStatus("password");
   const held = new Map(stored.map(({ id, privateKey }) => [id, privateKey]));
   const byPassword = await orNull(unlockPrivateKey(typed.key, now.byPassword, now.id));
   if (byPassword) held.set(now.id, byPassword);
   const privateKey = held.get(now.id);
+  if (getOwner() !== userId) return;
   if (!privateKey) return setStatus(now.byRecovery ? "recovery" : "lost");
   if (!byPassword) await relock(now.id, privateKey, typed);
   await finish(userId, rows, held);
@@ -274,20 +280,36 @@ export function checkUnknownKey(userId: string, id: string | null) {
   void (async () => {
     const rows = await fetchKeys();
     const now = rows.find(({ isCurrent }) => isCurrent);
+    if (getOwner() !== userId) return;
     if (now && !ring.has(now.id)) return setStatus("password");
     const row = rows.find((key) => key.id === id);
     if (row?.byNext) await finish(userId, rows, await readHeld(userId));
   })().catch(() => checked.delete(id));
 }
 
-/** On logging out. Nothing readable may stay in this browser */
-export async function forgetKeys() {
+export const SIGNED_OUT = "resender.signedOut";
+
+export function clearSessionMemory() {
+  cancelKeyWrites();
   checked.clear();
   ring = new Map();
   current = null;
   typed = null;
   setStatus("opening");
-  await Promise.all([forgetDeviceKeys(), forgetMailStore()]);
+  setOwner("");
+  resetMailMemory();
+}
+
+/** Only the tab ending the session removes shared storage. */
+export async function forgetKeys() {
+  clearSessionMemory();
+  if (isDemo) return;
+  try {
+    localStorage.setItem(SIGNED_OUT, crypto.randomUUID());
+  } catch {
+    // Storage may be disabled. Still clear this tab and the local databases.
+  }
+  await Promise.all([forgetDeviceKeys(), deletePacks().catch(() => undefined)]);
 }
 
 export const getCurrentKey = () => {

@@ -9,7 +9,7 @@ export type Transfer = {
   progress: number;
   /** Emails that were added or written */
   done: number;
-  /** Already here, or a draft */
+  /** Duplicate or draft on import, locked mail on export */
   skipped: number;
   /** Emails that couldn't be read, or files that couldn't be fetched */
   failed: number;
@@ -42,6 +42,7 @@ export const stopTransfer = () => stop?.abort();
 /** When someone else signs in, the rest of an import must not end up in their mail */
 export function forgetTransfer() {
   stopTransfer();
+  window.removeEventListener("beforeunload", warnBeforeLeaving);
   state = null;
   listeners.forEach((listener) => listener());
 }
@@ -60,7 +61,9 @@ export async function startTransfer(kind: Transfer["kind"], work: (signal: Abort
   } catch (error) {
     if (!signal.aborted) updateTransfer({ error: toErrorMessage(error) });
   } finally {
-    window.removeEventListener("beforeunload", warnBeforeLeaving);
-    if (stop.signal === signal) updateTransfer({ isRunning: false, isCanceled: signal.aborted });
+    if (stop.signal === signal) {
+      window.removeEventListener("beforeunload", warnBeforeLeaving);
+      updateTransfer({ isRunning: false, isCanceled: signal.aborted });
+    }
   }
 }

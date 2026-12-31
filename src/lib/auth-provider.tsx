@@ -5,8 +5,9 @@ import { AuthContext, type AuthUser, type AuthContextValue } from "./auth-contex
 import { account, isAppwriteError } from "./appwrite";
 import { forgetFileAccess } from "./files";
 import { forgetUnsavedDrafts } from "./drafts";
-import { forgetKeys, takePassword } from "./keys";
-import { flushOutbox } from "./outbox";
+import { isDemo } from "./demo-mode";
+import { clearSessionMemory, forgetKeys, SIGNED_OUT, takePassword } from "./keys";
+import { discardOutbox, flushOutbox } from "./outbox";
 import { turnPushOff } from "./push";
 import { forgetTransfer } from "./transfer-state";
 
@@ -58,6 +59,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (isDemo || (!user && !needsCode)) return;
+    function onStorage(event: StorageEvent) {
+      if (event.key !== SIGNED_OUT || !event.newValue) return;
+      // The originating tab clears IndexedDB. Drop this tab's state and timers too.
+      clearSessionMemory();
+      discardOutbox();
+      forgetTransfer();
+      forgetFileAccess();
+      forgetUnsavedDrafts();
+      queryClient.clear();
+      setUser(null);
+      setNeedsCode(false);
+      window.location.replace("/login");
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [user, needsCode, queryClient]);
+
   const refreshUser = useCallback(async () => {
     setUser(await fetchUser());
     setNeedsCode(false);
@@ -88,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await flushOutbox();
     forgetTransfer();
     // Don't show the previous user's mail notifications in this browser
-    await turnPushOff().catch(() => undefined);
+    if (!isDemo) await turnPushOff().catch(() => undefined);
     await account.deleteSession({ sessionId: "current" });
     queryClient.clear();
     forgetFileAccess();

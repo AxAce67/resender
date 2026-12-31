@@ -19,8 +19,11 @@ async function patiently<T>(signal: AbortSignal, request: () => Promise<T>): Pro
   for (let attempt = 0; ; attempt++) {
     signal.throwIfAborted();
     try {
-      return await request();
+      const result = await request();
+      signal.throwIfAborted();
+      return result;
     } catch (error) {
+      signal.throwIfAborted();
       const isBusy =
         error instanceof UserError
           ? error.cause === 429
@@ -44,6 +47,8 @@ const BATCH_CHARS = 1_500_000;
 // What Gmail calls its own labels, in English and Japanese
 const folders = new Map(
   Object.entries({
+    archived: "archive",
+    アーカイブ済み: "archive",
     inbox: "inbox",
     受信トレイ: "inbox",
     sent: "sent",
@@ -59,7 +64,7 @@ const isDraft = (name: string) => /^(drafts?|下書き)$/i.test(name);
 const isUnread = (name: string) => /^(unread|未読)$/i.test(name);
 const isStarred = (name: string) => /^(starred|スター付き)$/i.test(name);
 const isOther = (name: string) =>
-  /^(opened|開封済み|important|重要|archived|アーカイブ済み|chats?|チャット|snoozed|スヌーズ中|scheduled)$/i.test(
+  /^(opened|開封済み|important|重要|chats?|チャット|snoozed|スヌーズ中|scheduled)$/i.test(
     name
   ) || /^(category |カテゴリ)/i.test(name);
 
@@ -68,7 +73,7 @@ function sortMail(names: string[], from: string, domains: string[]) {
   const found = names.map((name) => folders.get(name.toLowerCase()));
   const isOwn = domains.includes(parseAddress(from).address.split("@")[1]?.toLowerCase());
   return {
-    folder: ["trash", "spam", "sent", "inbox"].find((name) => found.includes(name)) ?? (isOwn ? "sent" : "archive"),
+    folder: ["trash", "spam", "sent", "inbox", "archive"].find((name) => found.includes(name)) ?? (isOwn ? "sent" : "archive"),
     isRead: !names.some(isUnread),
     isStarred: names.some(isStarred),
     labels: names.filter(
@@ -93,9 +98,11 @@ async function createLabelFinder(userId: string) {
   };
 }
 
+const usableId = (value: string) => /^<[^<>\s]{1,996}>$/.test(value);
+
 /** Finds what is already here, so that its attachments aren't uploaded for nothing */
 async function findKnown(userId: string, mails: ParsedMail[]) {
-  const ids = [...new Set(mails.map(({ messageId }) => messageId).filter(Boolean))];
+  const ids = [...new Set(mails.map(({ messageId }) => messageId).filter(usableId))];
   if (!ids.length) return new Set<string>();
   const { rows } = await db.listRows<Email>({
     databaseId,
@@ -135,7 +142,7 @@ async function sealMail(
   const key = getCurrentKey();
   const { messageId, from, to, date } = rest;
   // The server gives the email the same ID, which is part of the encryption
-  const isUsable = /^<[^<>\s]{1,996}>$/.test(messageId);
+  const isUsable = usableId(messageId);
   const digest = await makeStableId(from, to, subject, date, text.slice(0, 1000));
   const rowId = await makeStableId(userId, "imported", isUsable ? messageId : digest);
   return {
@@ -185,7 +192,12 @@ export const importMail = (userId: string, domains: string[], files: File[], onD
 
     async function save(progress: number) {
       const known = await patiently(signal, () => findKnown(userId, batch));
-      const fresh = batch.filter(({ messageId }) => !messageId || !known.has(messageId));
+      const fresh = batch.filter(({ messageId }) => {
+        if (!usableId(messageId)) return true;
+        if (known.has(messageId)) return false;
+        known.add(messageId);
+        return true;
+      });
       const emails: unknown[] = [];
       for (const { gmailLabels, files: attached, ...mail } of fresh) {
         const files: UploadedFile[] = [];
@@ -253,19 +265,24 @@ export const exportMail = (userId: string) =>
           queries: [Query.equal("user_id", userId), Query.orderAsc("$id"), Query.limit(25), ...after]
         })
       );
-      const mails = (await Promise.all(rows.map(openEmail))).filter(
-        (mail) => placeOf[mail.folder] && !pendingSchedule(mail) && !mail.isLocked
-      );
+      const eligible = rows.filter((mail) => placeOf[mail.folder] && !pendingSchedule(mail));
+      const mails = (await Promise.all(eligible.map(openEmail))).filter((mail) => !mail.isLocked);
+      signal.throwIfAborted();
+      updateTransfer({ skipped: getTransfer().skipped + eligible.length - mails.length });
       const attachments = mails.length
         ? await patiently(signal, () => listAttachments(mails.map(({ $id }) => $id)))
         : [];
       for (const mail of mails) {
         const files = [];
         for (const file of attachments.filter(({ email_id }) => email_id === mail.$id)) {
-          if (!file.file_id) continue;
+          if (!file.file_id) {
+            updateTransfer({ failed: getTransfer().failed + 1 });
+            continue;
+          }
           try {
             const blob = await patiently(signal, () => loadFile(file.file_id!));
             const data = new Uint8Array(await blob.arrayBuffer());
+            signal.throwIfAborted();
             files.push({ filename: file.filename, type: file.mime_type, contentId: file.content_id, data });
           } catch (error) {
             if (!(error instanceof UserError)) throw error;
@@ -302,6 +319,7 @@ export const exportMail = (userId: string) =>
       if (rows.length < 25) break;
       cursor = rows.at(-1)!.$id;
     }
+    signal.throwIfAborted();
     if (!written.length) throw new UserError(t.transfer.nothing);
     const day = new Date().toLocaleDateString("sv");
     saveBlob(new Blob(written, { type: "application/mbox" }), `resender-${day}.mbox`);

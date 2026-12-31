@@ -4,6 +4,11 @@ type Row = { userId: string; key: CryptoKey; iv: Uint8Array<ArrayBuffer>; data: 
 
 const TABLE = "keys";
 const { subtle } = crypto;
+let generation = 0;
+
+export function cancelKeyWrites() {
+  generation++;
+}
 
 function openDatabase() {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -30,10 +35,14 @@ async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
 
 /** Without storage, as in some private windows, the password is asked for again after a reload */
 export async function saveDeviceKeys(userId: string, keys: StoredKey[]) {
+  const current = generation;
   const key = await subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const data = await subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(keys)));
-  await run("readwrite", (store) => store.put({ userId, key, iv, data } satisfies Row)).catch(() => undefined);
+  await run("readwrite", (store) => {
+    if (current !== generation) throw new Error("Session ended");
+    return store.put({ userId, key, iv, data } satisfies Row);
+  }).catch(() => undefined);
 }
 
 export async function readDeviceKeys(userId: string): Promise<StoredKey[]> {

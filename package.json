@@ -16,7 +16,8 @@
     "test": "node --test functions/test/seal.test.mjs functions/test/mail.test.mjs functions/test/content.test.mjs",
     "test:seal": "node --test functions/test/seal.test.mjs",
     "test:functions": "node --env-file=.env.local scripts/test-functions.mjs",
-    "test:ui": "playwright test"
+    "test:ui": "playwright test",
+    "test:scale": "playwright test -c playwright.scale.config.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.26",

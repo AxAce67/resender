@@ -520,6 +520,7 @@ export const en: Messages = {
   signOut: {
     title: "Log out?",
     nextTime: (email: string) => `Log in with ${email} next time.`,
+    otherTabs: "This signs you out in other tabs in this browser too. Wait for drafts to save and messages to finish sending in those tabs first.",
     pendingMail: "You still have an email you can undo. If you log out, it will be sent right away.",
     failed: "Couldn’t log out. Try again.",
     pending: "Logging out..."
@@ -1108,7 +1109,7 @@ export const en: Messages = {
     },
     export: {
       title: "Export email",
-      text: "Save all your email and attachments in one .mbox file, which other email apps can open. Spam, Trash, drafts and scheduled email aren’t included.",
+      text: "Save all your email and attachments in one .mbox file, which other email apps can open. Spam, Trash, drafts and scheduled email aren’t included. The exported file is unencrypted. Store it somewhere safe.",
       action: "Export",
       running: (n: number) => `Exporting (${n} so far)`,
       done: (n: number) => `Exported ${n} ${n === 1 ? "email" : "emails"}`,
@@ -1121,6 +1122,7 @@ export const en: Messages = {
       "When the export is ready, download it and unzip it.",
       "Choose the .mbox file inside it here."
     ],
+    locked: (n: number) => `${n} locked messages excluded from export`,
     skipped: (n: number) => `Not added, because they were already here or are drafts: ${n}`,
     canceled: "Canceled",
     again: "Choose the same file again to continue where it stopped.",

@@ -30,3 +30,4 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium firefox webkit --only-shell
       - run: npm run test:ui
+      - run: npm run test:scale -- --grep-invert '^(.* )(50000|100000) messages$'

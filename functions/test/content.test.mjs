@@ -69,3 +69,23 @@ test("malformed newsletter metadata cannot interrupt reading the message", () =>
     { kind: "mail", to: "u@example.com", subject: "stop", body: "unsubscribe" });
   assert.equal(unsubscribeTarget(JSON.stringify({ url: "http://example.com", oneClick: true })), null);
 });
+
+test("mbox preserves long unbroken lines and separators across tiny chunks", async () => {
+  const envelope = "From a@example.test Mon Jan 01 00:00:00 2024";
+  const first = "Subject: Long\r\n\r\n" + "x".repeat(100_000) + "\n" + envelope + "\n\n";
+  const second = "Subject: Next\n\n" + "y".repeat(1300);
+  const data = new TextEncoder().encode(envelope + " ".repeat(1024) + "\n" + first + envelope + "\n" + second);
+  for (const size of [73, 300, 4096]) {
+    let offset = 0;
+    const file = { stream: () => new globalThis.ReadableStream({
+      pull(controller) {
+        if (offset >= data.length) return controller.close();
+        controller.enqueue(data.subarray(offset, offset + size));
+        offset += size;
+      }
+    }) };
+    const messages = [];
+    for await (const { bytes } of readMbox(file)) messages.push(toBinary(bytes));
+    assert.deepEqual(messages, [first, second]);
+  }
+});

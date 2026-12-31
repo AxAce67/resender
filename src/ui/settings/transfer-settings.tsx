@@ -23,7 +23,7 @@ function Status({ transfer }: { transfer: Transfer }) {
               ? t.transfer.canceled
               : words.done(done)}
       </p>
-      {skipped > 0 && <p className="text-muted">{t.transfer.skipped(skipped)}</p>}
+      {skipped > 0 && <p className="text-muted">{kind === "export" ? t.transfer.locked(skipped) : t.transfer.skipped(skipped)}</p>}
       {failed > 0 && <p className="text-muted">{words.failed(failed)}</p>}
       {error && <p className="mt-1 text-danger">{error}</p>}
       {!isRunning && kind === "import" && (error || isCanceled) && (

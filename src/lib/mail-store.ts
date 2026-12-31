@@ -5,8 +5,8 @@ import { db } from "./appwrite";
 import { isDemo } from "./demo-mode";
 import { getPrivateKey } from "./keys";
 import type { EmailSummary } from "./mail";
-import { openSummary, openWords } from "./open-rows";
-import { deletePacks, readPacks, writePack } from "./pack-storage";
+import { openSearchRow } from "./open-rows";
+import { readPacks, writePack } from "./pack-storage";
 import { databaseId } from "./place";
 
 export type StoredMail = Omit<EmailSummary, "$sequence" | "$tableId" | "$databaseId" | "$permissions"> & {
@@ -86,11 +86,20 @@ function report(changes: Partial<StoreStatus>) {
 export const useMailStore = () => useSyncExternalStore(subscribe, () => status);
 export const onStoreChange = subscribe;
 
-function packWithRoom() {
-  const counts = new Map<number, number>();
-  for (const { pack } of mails.values()) counts.set(pack, (counts.get(pack) ?? 0) + 1);
-  const last = Math.max(0, ...counts.keys());
-  return (counts.get(last) ?? 0) < PER_PACK ? last : last + 1;
+// Allocate only after decryption, so overlapping updates agree on each mail's pack.
+const members = new Map<number, Set<string>>();
+let lastPack = 0;
+function remember(mail: StoredMail) {
+  const known = mails.get(mail.$id);
+  if (known) mail.pack = known.pack;
+  else if (mail.pack < 0) {
+    if ((members.get(lastPack)?.size ?? 0) >= PER_PACK) lastPack++;
+    mail.pack = lastPack;
+  }
+  lastPack = Math.max(lastPack, mail.pack);
+  if (!members.has(mail.pack)) members.set(mail.pack, new Set());
+  members.get(mail.pack)!.add(mail.$id);
+  mails.set(mail.$id, mail);
 }
 
 function markDirty(pack: number) {
@@ -106,10 +115,11 @@ async function savePacks() {
   const packs = dirty;
   const current = session;
   dirty = new Set();
-  const groups = Map.groupBy(mails.values(), ({ pack }) => pack);
+
   for (const pack of packs) {
     if (current !== session) return;
-    await writePack(pack, groups.get(pack) ?? []).catch(() => undefined);
+    const entries = Array.from(members.get(pack) ?? [], (id) => mails.get(id)!);
+    await writePack(pack, entries).catch(() => undefined);
   }
 }
 
@@ -130,12 +140,12 @@ async function fetchRows(ids: string[], withWords: boolean) {
 
 const canOpenNow = (mail: StoredMail) => Boolean(mail.isLocked && mail.key_id && getPrivateKey(mail.key_id));
 
-async function take(row: Row, pack: number): Promise<StoredMail> {
+async function take(row: Row): Promise<StoredMail> {
   const known = mails.get(row.$id);
-  const opened = await openSummary(row);
+  const withWords = "sealed_words" in row || "text_body" in row;
+  const { opened, words: stored } = await openSearchRow(row, withWords);
   let words = known?.words ?? "";
-  if ("sealed_words" in row || "text_body" in row) {
-    const stored = await openWords(row);
+  if (withWords) {
     const text = stored ? (stored.text ?? stored.search) : (row.text_body ?? row.search_text);
     words = toSearchable((text ?? "").slice(0, MAX_WORDS));
   }
@@ -147,7 +157,7 @@ async function take(row: Row, pack: number): Promise<StoredMail> {
     ) as unknown as StoredMail),
     ...(opened.isLocked && { isLocked: true }),
     words,
-    pack
+    pack: -1
   };
 }
 
@@ -163,28 +173,16 @@ async function update(ids: string[], onProgress?: (count: number) => void) {
       const part = group.slice(i, i + BATCH);
       const rows = await fetchRows(part, withWords);
       if (current !== session) return;
-      let pack = packWithRoom();
-      let room = PER_PACK - [...mails.values()].filter((mail) => mail.pack === pack).length;
-      const places = rows.map(({ $id }) => {
-        const known = mails.get($id);
-        if (known) return known.pack;
-        if (!room) {
-          pack += 1;
-          room = PER_PACK;
-        }
-        room -= 1;
-        return pack;
-      });
-      const taken = await Promise.all(rows.map((row, index) => take(row, places[index])));
+      const taken = await Promise.all(rows.map(take));
       if (current !== session) return;
       for (const mail of taken) {
-        mails.set(mail.$id, mail);
+        remember(mail);
         markDirty(mail.pack);
       }
       const found = new Set(rows.map(({ $id }) => $id));
       forget(part.filter((id) => !found.has(id)));
-      onProgress?.(part.length);
-      report({});
+      if (onProgress) onProgress(part.length);
+      else report({});
     }
   }
 }
@@ -194,6 +192,7 @@ function forget(ids: string[]) {
     const mail = mails.get(id);
     if (!mail) continue;
     mails.delete(id);
+    members.get(mail.pack)?.delete(id);
     markDirty(mail.pack);
   }
 }
@@ -228,10 +227,17 @@ async function synchronize() {
   });
   const isFirst = !status.isReady;
   if (isFirst) report({ total: rows.length, done: rows.length - changed.length });
-  await update(
-    changed.map(({ $id }) => $id),
-    (count) => isFirst && report({ done: Math.min(status.done + count, rows.length) })
-  );
+  let done = rows.length - changed.length;
+  let lastReport = 0;
+  await update(changed.map(({ $id }) => $id), (count) => {
+    done += count;
+    // Every report also re-runs any open search. Show the first batch immediately.
+    const now = performance.now();
+    if (!lastReport || now - lastReport >= 500) {
+      lastReport = now;
+      report(isFirst ? { done } : {});
+    }
+  });
   if (current !== session || !(isFirst || changed.length || gone.length)) return;
   report({ isReady: true, done: rows.length, total: rows.length });
 }
@@ -243,7 +249,6 @@ function becomeWriter() {
     ?.request("resender-mail", async () => {
       if (current !== session) return;
       isWriter = true;
-      for (const { pack } of mails.values()) dirty.add(pack);
       if (dirty.size) markDirty([...dirty][0]);
       await new Promise<void>((resolve) => (releaseLock = resolve));
     })
@@ -251,6 +256,7 @@ function becomeWriter() {
 }
 
 export function startMailStore(userId: string) {
+  if (owner && owner !== userId) resetMailMemory();
   if (ready && owner === userId) return ready;
   owner = userId;
   const current = session;
@@ -258,7 +264,7 @@ export function startMailStore(userId: string) {
     if (!isDemo) {
       const packs = await readPacks<StoredMail[]>(userId).catch(() => new Map<number, StoredMail[]>());
       if (current !== session) return;
-      for (const mail of [...packs.values()].flat()) mails.set(mail.$id, mail);
+      for (const group of packs.values()) for (const mail of group) remember(mail);
     }
     if (mails.size) report({});
     await synchronize();
@@ -285,8 +291,9 @@ export function noteChange(id: string) {
 /** After a pause, such as sleep, changes may have been missed */
 export async function catchUp() {
   if (!ready) return;
+  const current = session;
   await ready;
-  await synchronize();
+  if (current === session) await synchronize();
 }
 
 /** Shows a change that the server has accepted without waiting to hear it back */
@@ -314,12 +321,18 @@ export async function readStored() {
 
 /** Waits until all mail is here */
 export async function readAllStored(userId: string) {
-  await startMailStore(userId);
-  await catchUp();
-  return [...mails.values()];
+  const wasReady = ready && owner === userId && status.isReady;
+  const started = startMailStore(userId);
+  const current = session;
+  await started;
+  if (current === session && wasReady) await catchUp();
+  return current === session ? [...mails.values()] : [];
 }
 
-export async function forgetMailStore() {
+export function resetMailMemory() {
+  owner = "";
+  members.clear();
+  lastPack = 0;
   session += 1;
   window.clearTimeout(timer);
   window.clearTimeout(saveTimer);
@@ -332,5 +345,4 @@ export async function forgetMailStore() {
   releaseLock?.();
   releaseLock = null;
   report({ isReady: false, done: 0, total: 0 });
-  if (!isDemo) await deletePacks().catch(() => undefined);
 }

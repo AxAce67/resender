@@ -152,3 +152,30 @@ test("download the sample PDF and forward it", async ({ page }) => {
   await app.getByRole("button", { name: "Forward", exact: true }).last().click();
   await expect(app.locator("form:has([contenteditable=true])")).toContainText("agenda.pdf");
 });
+
+test("logging out invalidates the other open tab without a second session deletion", async ({ page, context }) => {
+  let deletions = 0;
+  const other = await context.newPage();
+  for (const tab of [page, other]) {
+    await tab.addInitScript(() => localStorage.setItem("resender.codeSent", "sample " + Date.now()));
+    await tab.route("https://appwrite.example.com/**", route => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (path === "/v1/account/sessions/current" && request.method() === "DELETE") {
+        deletions++;
+        return route.fulfill({ status: 204 });
+      }
+      if (path !== "/v1/account") return route.abort();
+      if (deletions) return route.fulfill({ status: 401, json: { type: "user_unauthorized", message: "Guest" } });
+      return route.fulfill({ json: { $id: "sample", email: "sample@example.test", emailVerification: false } });
+    });
+    await tab.goto("/inbox");
+    await expect(tab.getByRole("button", { name: "Log out" })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Log out" }).click();
+  for (const tab of [page, other]) {
+    await expect(tab).toHaveURL(/\/login/);
+    await expect(tab.locator('input[type="email"]')).toBeVisible();
+  }
+  expect(deletions).toBe(1);
+});

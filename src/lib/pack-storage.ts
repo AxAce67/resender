@@ -7,6 +7,7 @@ const { subtle } = crypto;
 
 let database: Promise<IDBDatabase> | null = null;
 let key: CryptoKey | null = null;
+let generation = 0;
 
 function connect() {
   database ??= new Promise((resolve, reject) => {
@@ -19,6 +20,7 @@ function connect() {
       // Another tab is logging out and deletes everything
       request.result.onversionchange = () => {
         request.result.close();
+        generation++;
         database = null;
         key = null;
       };
@@ -43,30 +45,54 @@ async function run<T>(
 }
 
 export async function readPacks<T>(userId: string): Promise<Map<number, T>> {
+  const current = ++generation;
+  key = null;
   const meta = await run<Meta | undefined>("meta", "readonly", (store) => store.get("owner"));
+  if (current !== generation) return new Map();
   if (meta?.userId !== userId) {
+    const next = await subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    if (current !== generation) return new Map();
     await run("packs", "readwrite", (store) => store.clear());
-    key = await subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-    await run("meta", "readwrite", (store) => store.put({ id: "owner", userId, key: key! } satisfies Meta));
+    if (current !== generation) return new Map();
+    await run("meta", "readwrite", (store) => store.put({ id: "owner", userId, key: next } satisfies Meta));
+    if (current === generation) key = next;
     return new Map();
   }
   key = meta.key;
   const packs = new Map<number, T>();
-  for (const { id, iv, data } of await run<Pack[]>("packs", "readonly", (store) => store.getAll())) {
-    const bytes = await subtle.decrypt({ name: "AES-GCM", iv }, key, data);
-    packs.set(id, JSON.parse(new TextDecoder().decode(bytes)) as T);
+  // Bound temporary ciphertext and recover damaged packs from the server individually.
+  const pageSize = 16;
+  let range: IDBKeyRange | undefined;
+  const decoder = new TextDecoder();
+  while (current === generation) {
+    const page = await run<Pack[]>("packs", "readonly", (store) => store.getAll(range, pageSize));
+    for (const { id, iv, data } of page) {
+      if (current !== generation) return new Map();
+      try {
+        const bytes = await subtle.decrypt({ name: "AES-GCM", iv }, meta.key, data);
+        packs.set(id, JSON.parse(decoder.decode(bytes)) as T);
+      } catch {
+        // The next synchronization fetches the missing rows.
+      }
+    }
+    if (page.length < pageSize) break;
+    range = IDBKeyRange.lowerBound(page.at(-1)!.id, true);
   }
+  if (current !== generation) return new Map();
   return packs;
 }
 
 export async function writePack(id: number, content: unknown) {
+  const current = generation;
   if (!key) return;
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const data = await subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(content)));
+  if (current !== generation) return;
   await run("packs", "readwrite", (store) => store.put({ id, iv, data } satisfies Pack));
 }
 
 export async function deletePacks() {
+  generation++;
   key = null;
   (await database?.catch(() => null))?.close();
   database = null;

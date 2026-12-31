@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { isDemo } from "../../lib/demo-mode";
 import { useAuth } from "../../lib/auth-context";
 import { hasUnsentMail } from "../../lib/outbox";
 import { Dialog } from "./dialog";
@@ -13,6 +14,7 @@ export function SignOutDialog({ onClose }: { onClose: () => void }) {
     <Dialog title={t.signOut.title} onClose={onClose}>
       <div className="mt-3 space-y-2 text-sm leading-6 text-muted">
         <p className="wrap-anywhere">{t.signOut.nextTime(user?.email ?? "")}</p>
+        {!isDemo && <p>{t.signOut.otherTabs}</p>}
         {isHoldingMail && <p className="font-medium text-ink">{t.signOut.pendingMail}</p>}
       </div>
       {leave.error && <p className="alert mt-4 text-danger">{t.signOut.failed}</p>}

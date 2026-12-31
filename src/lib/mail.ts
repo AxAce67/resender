@@ -8,7 +8,7 @@ import { deleteDraft, newDraftId, saveDraft } from "./drafts";
 import { rememberFile } from "./files";
 import { parseAddress } from "./format";
 import { applyBatches, finishDeletion } from "./mail-batches";
-import { changeStored, readStored, removeStored, startMailStore, toSearchable } from "./mail-store";
+import { type StoredMail, changeStored, readStored, removeStored, startMailStore, toSearchable } from "./mail-store";
 import { getOwner, openAttachment, openEmail, openSummary } from "./open-rows";
 import { collectPages } from "./row-pages";
 import { databaseId } from "./place";
@@ -147,6 +147,21 @@ export function listLabeled(userId: string, labelId: string, mailboxId: string, 
   );
 }
 
+// Mail updates replace objects, so old normalized fields expire with their mail.
+const searchFields = new WeakMap<StoredMail, { sender: string; people: string; head: string }>();
+
+function fieldsFor(mail: StoredMail) {
+  const known = searchFields.get(mail);
+  if (known) return known;
+  const fields = {
+    sender: toSearchable(mail.from_address),
+    people: toSearchable(mail.recipients ?? [mail.to_addresses, mail.cc_addresses].flat().join(", ")),
+    head: toSearchable(`${mail.subject ?? ""}\n${mail.snippet ?? ""}`)
+  };
+  searchFields.set(mail, fields);
+  return fields;
+}
+
 /** Looks through the mail in this browser, because the server can't read it */
 export async function searchEmails(
   userId: string,
@@ -169,12 +184,12 @@ export async function searchEmails(
     if (mailboxId && !mail.mailboxes?.includes(mailboxId)) return false;
     if (after && Date.parse(mail.date) < after) return false;
     if (before && Date.parse(mail.date) >= before.getTime()) return false;
-    const sender = toSearchable(mail.from_address);
-    const people = toSearchable(mail.recipients ?? [mail.to_addresses, mail.cc_addresses].flat().join(", "));
+    if (!words.length && !from && !to) return true;
+    const { sender, people, head } = fieldsFor(mail);
     if (!sender.includes(from) || !people.includes(to)) return false;
-    if (!words.length) return true;
-    const head = toSearchable(`${mail.subject ?? ""}\n${mail.snippet ?? ""}`);
-    return words.every((word) => [head, sender, people, mail.words].some((text) => text.includes(word)));
+    return words.every((word) =>
+      head.includes(word) || sender.includes(word) || people.includes(word) || mail.words.includes(word)
+    );
   });
   return found
     .sort((a, b) => Date.parse(b.sorted_at) - Date.parse(a.sorted_at))

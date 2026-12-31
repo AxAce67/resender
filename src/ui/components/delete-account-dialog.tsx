@@ -5,6 +5,7 @@ import { readPassword } from "../../../functions/src/seal";
 import { forgetUnsavedDrafts } from "../../lib/drafts";
 import { forgetKeys } from "../../lib/keys";
 import { discardOutbox } from "../../lib/outbox";
+import { isDemo } from "../../lib/demo-mode";
 import { turnPushOff } from "../../lib/push";
 import { t } from "../../lib/i18n";
 import { Dialog } from "./dialog";
@@ -34,7 +35,7 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
     discardOutbox();
     forgetUnsavedDrafts();
     await forgetKeys();
-    await turnPushOff().catch(() => undefined);
+    if (!isDemo) await turnPushOff().catch(() => undefined);
     // Loading the page again clears everything kept in memory
     window.location.replace("/login?deleted=1");
   }
